@@ -1,6 +1,6 @@
-# Carta Datum
+# Terra Cognita
 
-A Curious Utilities app for coloring geographic regions, attaching data, and exploring the same state on a 3D globe or projected 2D map.
+A Magna Opera app for coloring geographic regions, attaching data, and exploring the same state on a 3D globe or projected 2D map.
 
 ## Run and verify
 
@@ -19,7 +19,7 @@ npm run verify:offline
 - `npm run prepare:geography` regenerates runtime geography from the checked-in Natural Earth sources.
 - `npm run prepare:hero` regenerates the landing page's coarse land outline (`src/site/hero-land.json`).
 - Hosted deployments must rewrite unknown paths to `index.html`. If they cannot, use `?p=/about`-style routing.
-- The single-file offline build is written to `dist-offline/Carta Datum (offline).html` and opens directly into the workspace.
+- The single-file offline build is written to `dist-offline/Terra Cognita (offline).html` and opens directly into the workspace.
 
 ## Product
 
@@ -37,7 +37,7 @@ npm run verify:offline
 - Share links contain the visualization in the URL hash, including the area of focus and the year on screen. View-only links hide editing controls but are an interface restriction, not encryption.
 - A shared timeline is interactive by default — the dock opens on arrival and the recipient can play, scrub, set the frame rate, and toggle the value labels — or the sharer can withhold the controls and hand over one year. Only the color-scale fitting and the data itself are ever locked.
 - Hosted pages: `/`, `/app`, `/about`, and `/support`. The hash is reserved for share data.
-- Imported boundaries are intentionally unsupported.
+- Present-day geography only. Older projects and links that used a removed workspace open in Explore or Create.
 
 ## Code map
 
@@ -130,10 +130,10 @@ Natural Earth v5 assigns Crimea and Sevastopol to Russia. `SOVEREIGNTY_FIXES` in
 
 ## Brand and design system
 
-Carta Datum is a product of **Curious Utilities**, and the token system keeps that relationship in the files:
+Terra Cognita is a product of **Magna Opera**, and the token system keeps that relationship in the files:
 
-- `src/brand/curious-utilities/colors.css` is the parent source of truth for color, typography, spacing, shape, layout, shadows, focus, and motion. It is copied from the handoff unmodified.
-- `src/brand/carta-datum/carta-datum.css` `@import`s the parent and adds the product's cartographic roles. Preserve that import rather than copying values across, so Carta Datum inherits future Curious Utilities changes.
+- `src/brand/magna-opera/colors.css` is the parent source of truth for color, typography, spacing, shape, layout, shadows, focus, and motion. It is copied from the handoff unmodified.
+- `src/brand/carta-datum/carta-datum.css` `@import`s the parent and its `compatibility/cu-aliases.css`, then adds the product's cartographic roles. Preserve that import rather than copying values across, so Terra Cognita inherits future Magna Opera changes.
 
 Use `--cu-*` for shared brand decisions — color, type, spacing, radii, shadows, focus, motion — and `--cd-*` for mapping roles: `--cd-land`, `--cd-water`, `--cd-grid`, `--cd-boundary`, `--cd-selection`, `--cd-no-data`, `--cd-tooltip`, `--cd-tooltip-text`. Do not add a second theme system or a parallel set of hard-coded interface colors.
 
@@ -143,8 +143,12 @@ The intentional exception is `src/palette.js`. WebGL materials, SVG attributes, 
 
 **Theme.** `data-theme="light"` / `"dark"` on `<html>`, applied by the inline bootstrap in `index.html` before React runs so there is no flash of the wrong theme. With no explicit choice the attribute is absent and the OS preference decides. The bootstrap reads the active project's `themePreference`, with a legacy `idg-state` fallback.
 
-**Logo and favicon.** The Coordinate Globe mark lives in `src/assets/` as light and dark pairs. `src/site/Brand.jsx` puts both variants in the DOM and swaps them in CSS, not JavaScript, for the same no-flash reason; `ResponsiveBrand` collapses the horizontal lockup — which carries the CURIOUS UTILITIES endorsement — to the standalone mark before it crowds the map controls. `src/favicon.js` redraws the same artwork with literal colors for the resolved theme and rasterizes it, because SVG favicons do not follow an in-app theme choice and some browsers ignore them. `public/` holds the static `.ico`/`.png` fallbacks, which the offline builder inlines.
+**Logo and favicon.** The Coordinate Globe mark lives in `src/assets/` as light and dark pairs. `src/site/Brand.jsx` puts both variants in the DOM and swaps them in CSS, not JavaScript, for the same no-flash reason; `ResponsiveBrand` collapses the horizontal lockup — which carries the MAGNA OPERA endorsement — to the standalone mark before it crowds the map controls. `src/favicon.js` redraws the same artwork with literal colors for the resolved theme and rasterizes it, because SVG favicons do not follow an in-app theme choice and some browsers ignore them. `public/` holds the static `.ico`/`.png` fallbacks, which the offline builder inlines.
 
 ## Tests
 
 `npm test` runs 11 suites covering choropleths, timelines, labels, focus, the landing globe, geography, globe geometry, CSV parsing, store persistence/history/projects, share validation, and region picking. The geometry suite checks area, world coverage, shared-edge subdivision, layer placement, border alignment, lakes, and open-water spill. Run the complete command set above after changes affecting data, rendering, export, branding, or offline packaging.
+
+## Password-protected admin portal
+
+The `/admin` portal provides server-managed feature flags and staged content releases. See [Admin setup and API](docs/ADMIN.md) for `.env` setup, HTTPS deployment, storage, and backend helpers. Run `npm run test:admin` for the focused integration suite.

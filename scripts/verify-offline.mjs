@@ -1,9 +1,11 @@
 import { readFileSync, statSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { gunzipSync } from 'node:zlib';
+import { DATA_FILES } from '../src/datasets.js';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const file = resolve(root, 'dist-offline/Carta Datum (offline).html');
+const file = resolve(root, 'dist-offline/Terra Cognita (offline).html');
 const html = readFileSync(file, 'utf8');
 
 const failures = [];
@@ -20,11 +22,25 @@ assert(html.indexOf('window.__IDG_DATA__') < html.indexOf('type="module"'), 'dat
 assert(html.includes('data:font/woff2;base64,'), 'bundled fonts were not inlined');
 assert(html.includes('preserveDrawingBuffer'), 'globe PNG buffer preservation is missing');
 
+// Decode every embedded payload and compare with its registered source file.
+// A mention of an asset name in application code is not embedding evidence.
+const payloadMatch = html.match(/var P = (\{[^\n]+\});/);
+assert(!!payloadMatch, 'missing embedded payload map');
+if (payloadMatch) {
+  const payloads = JSON.parse(payloadMatch[1]);
+  for (const [key, path] of Object.entries(DATA_FILES)) {
+    try {
+      const decoded = gunzipSync(Buffer.from(payloads[key], 'base64'));
+      assert(decoded.equals(readFileSync(resolve(root, 'public', path))), `embedded ${key} differs from source`);
+    } catch { assert(false, `missing or invalid embedded ${key}`); }
+  }
+}
+
 if (failures.length) {
   console.error(failures.map((f) => `FAIL: ${f}`).join('\n'));
   process.exitCode = 1;
 } else {
   console.log(`PASS: ${file}`);
   console.log(`SIZE: ${(statSync(file).size / 1048576).toFixed(2)} MB`);
-  console.log('ASSETS: scripts, styles, fonts, and four Natural Earth datasets are inline');
+  console.log('ASSETS: scripts, styles, fonts, and all registered geography assets are inline');
 }

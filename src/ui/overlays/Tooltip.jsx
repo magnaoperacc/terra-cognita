@@ -1,3 +1,4 @@
+import { CountryIndicators } from '../panels/CountryExplorer.jsx';
 import { useEffect, useRef } from 'react';
 
 import { formatCell, prefixFor, withPrefix } from '../../choropleth.js';
@@ -34,17 +35,19 @@ export function Tooltip({ hover, regionsByKey, data: dataProp }) {
     if (!hover) return undefined;
     const place = (x, y) => {
       const node = box.current;
-      if (node) node.style.transform = `translate(${x + 14}px, ${y + 14}px)`;
+      if (node) node.style.transform = `translate(${Math.max(8, Math.min(x + 14, window.innerWidth - node.offsetWidth - 8))}px, ${Math.max(8, Math.min(y + 14, window.innerHeight - node.offsetHeight - 8))}px)`;
     };
     place(pointer.x, pointer.y);
     const move = (e) => place(e.clientX, e.clientY);
     window.addEventListener('mousemove', move, { passive: true });
-    return () => window.removeEventListener('mousemove', move);
+    const resize = new ResizeObserver(() => place(pointer.x, pointer.y));
+    if (box.current) resize.observe(box.current);
+    return () => { window.removeEventListener('mousemove', move); resize.disconnect(); };
   }, [hover]);
   // Subscribing to the timeline here is what makes an open tooltip follow the
   // year: the frame changes, this re-renders, and the headline value moves with
   // it rather than showing whatever year was current when the pointer arrived.
-  const { data: stored, timeline, frameIndex, choropleth } = useStore((s) => s);
+  const { data: stored, timeline, frameIndex, choropleth, destination, atlas } = useStore((s) => s);
   const data = dataProp || stored;
   if (!hover) return null;
 
@@ -62,6 +65,9 @@ export function Tooltip({ hover, regionsByKey, data: dataProp }) {
 
   const r = regionsByKey.get(hover);
   if (!r) return null;
+  if (destination === 'explore' && !atlas) return <div className="tooltip country-tooltip" ref={box}>
+    <strong>{r.name}</strong><CountryIndicators regionKey={r.key} compact />
+  </div>;
   const entry = data[r.key] || {};
   const timed = hasTimeline(timeline);
   const series = timeline.label || 'Value';
@@ -89,7 +95,6 @@ export function Tooltip({ hover, regionsByKey, data: dataProp }) {
     <div className="tooltip" ref={box}>
       <strong>{r.name}</strong>
       <div className="dim small">{regionCodes(r).join(' · ')}</div>
-
       {timed && <>
         <div className="tt-year">{year}</div>
         {active != null && active !== '' ? (

@@ -1,4 +1,4 @@
-import { scaleDiverging, scaleLog, scaleQuantile, scaleSequential } from 'd3-scale';
+import { scaleDiverging, scaleQuantile, scaleSequential, scaleSequentialLog } from 'd3-scale';
 import { interpolateRgb } from 'd3-interpolate';
 import {
   interpolateBlues,
@@ -251,6 +251,7 @@ export function buildColorModel(data, choropleth, palette, fields = analyzeField
   const interpolator = reverseInterpolator(ramp.fn, !!choropleth.reverse);
   const clamped = values.map((v) => Math.max(min, Math.min(max, v)));
   let scale;
+  const logScale = ramp.kind !== 'diverging' && choropleth.scale === 'log' && min > 0 && max > 0;
   let midpoint = choropleth.midpoint == null || choropleth.midpoint === '' ? (min + max) / 2 : Number(choropleth.midpoint);
   midpoint = Math.max(min, Math.min(max, Number.isFinite(midpoint) ? midpoint : (min + max) / 2));
   if (ramp.kind === 'diverging') {
@@ -258,8 +259,8 @@ export function buildColorModel(data, choropleth, palette, fields = analyzeField
   } else if (choropleth.scale === 'quantile') {
     const colors = Array.from({ length: 7 }, (_, i) => interpolator(i / 6));
     scale = scaleQuantile().domain(clamped).range(colors);
-  } else if (choropleth.scale === 'log' && min > 0 && max > 0) {
-    scale = scaleLog().domain([min, max]).range([interpolator(0), interpolator(1)]).clamp(true);
+  } else if (logScale) {
+    scale = scaleSequentialLog(interpolator).domain([min, max]).clamp(true);
   } else {
     scale = scaleSequential(interpolator).domain([min, max]).clamp(true);
   }
@@ -279,7 +280,7 @@ export function buildColorModel(data, choropleth, palette, fields = analyzeField
       midpoint: ramp.kind === 'diverging' ? midpoint : null,
       labels: [
         withPrefix(formatNumber(min), prefixFor(choropleth, meta.field)),
-        withPrefix(ramp.kind === 'diverging' ? formatNumber(midpoint) : formatNumber((min + max) / 2), prefixFor(choropleth, meta.field)),
+        withPrefix(formatNumber(ramp.kind === 'diverging' ? midpoint : logScale ? Math.sqrt(min * max) : (min + max) / 2), prefixFor(choropleth, meta.field)),
         withPrefix(formatNumber(max), prefixFor(choropleth, meta.field))
       ],
       noData

@@ -1,3 +1,5 @@
+import { adminStore } from './server/admin/store.mjs';
+import { adminBackend } from './scripts/admin-dev-plugin.mjs';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { viteSingleFile } from 'vite-plugin-singlefile';
@@ -5,10 +7,12 @@ import { viteSingleFile } from 'vite-plugin-singlefile';
 export default defineConfig(({ mode }) => {
   const offline = mode === 'offline';
   return {
-    plugins: [react(), ...(offline ? [viteSingleFile({ removeViteModuleLoader: true })] : [])],
+    plugins: [adminBackend(), react(), ...(offline ? [viteSingleFile({ removeViteModuleLoader: true })] : [])],
     define: {
       __OFFLINE_BUILD__: JSON.stringify(offline)
     },
+    server: { fs: { deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/admin-data/**', '**/review-data/**', `${adminStore.directory}/**`] }, host: '127.0.0.1', port: 5173, strictPort: true },
+    preview: { host: '127.0.0.1', port: 4173, strictPort: true },
     build: {
       outDir: offline ? 'dist-offline' : 'dist',
       rollupOptions: offline ? {} : {

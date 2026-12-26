@@ -4,6 +4,8 @@ import { activeProjectId, newProjectId, readProject, readProjects, removeProject
 import { useSyncExternalStore } from 'react';
 import { DEFAULT_MAP_COLORS } from './palette.js';
 import { focusFor, normalizeFocus } from './focus.js';
+import { DESTINATIONS, destinationFor, sceneSlice, withoutHistory } from './workspace.js';
+import { normalizeDataset } from './datasets.js';
 
 // ---------------------------------------------------------------------------
 // Tiny external store with undo/redo and local persistence. Only clean,
@@ -17,6 +19,9 @@ function systemTheme() {
 }
 
 const defaults = {
+  destination: 'explore',
+  workspaceScenes: {},
+  atlas: null,
   // document (undoable)
   points: [],
   derived: [],
@@ -44,7 +49,7 @@ const defaults = {
   themePreference: 'system', // 'system' | 'light' | 'dark'
   view: 'globe',       // 'globe' | 'map'
   projection: 'naturalEarth',
-  detail: 'countries', // 'countries' | 'provinces'
+  detail: 'countries', // registered political dataset ID
   layers: { rivers: false, lakes: true, graticule: false },
   mapColors: DEFAULT_MAP_COLORS,
   // Rotations per minute, 0 for a still globe. This is exactly the unit
@@ -156,10 +161,13 @@ function restore() {
       migratingLegacy = !!saved;
     }
     if (!saved || typeof saved !== 'object') return defaults;
+    saved = withoutHistory(saved);
     const themePreference = ['light', 'dark'].includes(saved.themePreference) ? saved.themePreference : 'system';
     return {
       ...defaults,
       ...saved,
+      destination: destinationFor(saved),
+      workspaceScenes: saved.workspaceScenes && typeof saved.workspaceScenes === 'object' ? saved.workspaceScenes : {},
       data: saved.data && typeof saved.data === 'object' ? saved.data : {},
       points: normalizePoints(saved.points),
       derived: normalizeDerived(saved.derived),
@@ -183,7 +191,7 @@ function restore() {
       theme: themePreference === 'system' ? systemTheme() : themePreference,
       selection: null,
       playing: false,
-      frameIndex: 0,
+      frameIndex: Math.max(0, Math.min(normalizeTimeline(saved.timeline).years.length - 1, Number(saved.frameIndex) || 0)),
       webglOk: true,
       viewOnly: false,
       staticTimeline: false,
@@ -197,11 +205,12 @@ function restore() {
 let state = restore();
 let past = [];
 let future = [];
+let sceneHistory = {};
 const listeners = new Set();
 
 function persist() {
   try {
-    const { webglOk, selection, playing, frameIndex, viewOnly, staticTimeline, saveError, ...clean } = state;
+    const { webglOk, selection, playing, viewOnly, staticTimeline, saveError, ...clean } = state;
     // The active series is deliberately duplicated in memory — at the top level
     // and inside `series` — so every reader sees the shape it always saw. In
     // storage that duplicate is pure waste against an uncompressed quota: a
@@ -253,7 +262,7 @@ export function getState() { return state; }
 export function subscribe(l) { listeners.add(l); return () => listeners.delete(l); }
 
 function docSlice(s) {
-  return { data: s.data, timeline: s.timeline, choropleth: s.choropleth, sources: s.sources, focus: s.focus, points: s.points, derived: s.derived };
+  return { data: s.data, timeline: s.timeline, choropleth: s.choropleth, sources: s.sources, focus: s.focus, points: s.points, derived: s.derived, atlas: s.atlas, shareMeta: s.shareMeta };
 }
 
 function snapshotLike(s, snapshot) {
@@ -264,6 +273,29 @@ function snapshotLike(s, snapshot) {
 export function set(patch) {
   state = { ...state, ...patch };
   emit(patch);
+}
+
+/** Swap destination context without replacing a project or spending an undo step. */
+export function switchDestination(destination) {
+  if (!DESTINATIONS.includes(destination) || state.viewOnly || destination === state.destination) return;
+  const previous = state.destination;
+  const scenes = { ...state.workspaceScenes, [previous]: sceneSlice(state) };
+  const scene = { ...sceneSlice(structuredClone(defaults)), ...(scenes[destination] || {}) };
+  scene.detail = normalizeDataset(scene.detail);
+  scene.timeline = normalizeTimeline(scene.timeline);
+  scene.points = normalizePoints(scene.points);
+  scene.derived = normalizeDerived(scene.derived);
+  scene.choropleth = { ...defaults.choropleth, ...scene.choropleth };
+  scene.sources = { data: null, series: {}, ...scene.sources };
+  if (!scene.data || typeof scene.data !== 'object') scene.data = {};
+  scene.frameIndex = Math.max(0, Math.min(scene.timeline.years.length - 1, Number(scene.frameIndex) || 0));
+  delete scenes[destination];
+  sceneHistory[previous] = { past, future };
+  ({ past, future } = sceneHistory[destination] || { past: [], future: [] });
+  const compatible = state.detail === scene.detail;
+  state = { ...state, ...scene, destination, workspaceScenes: scenes, playing: false,
+    ...(compatible ? { selection: state.selection, focus: state.focus } : {}) };
+  emit();
 }
 
 /** Update document state, pushing an undo step. */
@@ -297,6 +329,7 @@ export function canRedo() { return future.length > 0; }
 /** Replace the whole document (share-link load, JSON import). */
 export function loadDocument(doc, viewPatch = {}, { snapshotView = true } = {}) {
   const snapshot = docSlice(state);
+  for (const key of ['destination', 'workspaceScenes']) if (Object.hasOwn(doc, key)) snapshot[key] = state[key];
   if (snapshotView) {
     for (const key of ['view', 'detail', 'projection', 'layers', 'mapColors']) {
       if (Object.hasOwn(viewPatch, key)) snapshot[key] = state[key];
@@ -307,6 +340,13 @@ export function loadDocument(doc, viewPatch = {}, { snapshotView = true } = {}) 
   future = [];
   state = { ...state, ...doc, ...viewPatch };
   emit();
+}
+
+// Clear only the active project's user data; geography and releases stay installed.
+export function clearCurrentData() {
+  commit({ data: {}, points: [], derived: [], sources: { data: null, series: {} },
+    timeline: structuredClone(defaults.timeline), choropleth: structuredClone(defaults.choropleth) });
+  set({ playing: false, frameIndex: 0 });
 }
 
 // --- region data helpers ---------------------------------------------------
@@ -375,9 +415,9 @@ export function saveProject(name = projectName) {
 export function createProject(name = 'Untitled project', duplicate = false) {
   if (!saveProject()) return false;
   projectId = newProjectId(); projectName = name.trim() || 'Untitled project';
-  if (!duplicate) state = { ...defaults, theme: state.theme, themePreference: state.themePreference, onboarded: true, webglOk: state.webglOk, view: state.webglOk ? 'globe' : 'map' };
+  if (!duplicate) state = { ...defaults, destination: 'create', theme: state.theme, themePreference: state.themePreference, onboarded: true, webglOk: state.webglOk, view: state.webglOk ? 'globe' : 'map' };
   else state = { ...state, viewOnly: false, staticTimeline: false };
-  past = []; future = [];
+  past = []; future = []; sceneHistory = {};
   return saveProject();
 }
 export function openProject(id) {
@@ -389,7 +429,7 @@ export function openProject(id) {
   const webglOk = state.webglOk;
   state = { ...restore(), webglOk };
   if (!webglOk) state.view = 'map';
-  past = []; future = [];
+  past = []; future = []; sceneHistory = {};
   listeners.forEach((listener) => listener());
   return true;
 }
@@ -401,7 +441,7 @@ export function deleteProject(id) {
     if (next) { selectProject(next.id); projectId = next.id; projectName = next.name; state = restore(); }
     else { projectId = newProjectId(); projectName = 'Untitled project'; state = { ...defaults, onboarded: true }; saveProject(); }
     state = { ...state, webglOk, view: webglOk ? state.view : 'map' };
-    past = []; future = [];
+    past = []; future = []; sceneHistory = {};
   }
   state = { ...state }; listeners.forEach((listener) => listener());
 }

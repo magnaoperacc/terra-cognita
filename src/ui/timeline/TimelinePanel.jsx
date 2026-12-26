@@ -14,7 +14,7 @@ import { DISMISS_LEVEL } from '../dismiss.js';
 
 // --- timeline -------------------------------------------------------------------
 
-export function TimelinePanel({ onPickCSV, onAddCSV, onDownloadTemplate, onClose, readOnly = false }) {
+export function TimelinePanel({ onPickCSV, onAddCSV, onDownloadTemplate, onClose, readOnly = false, curated = false }) {
   const { timeline, playing, frameIndex } = useStore((s) => s);
   const loaded = hasTimeline(timeline);
   const index = clampIndex(timeline, frameIndex);
@@ -55,15 +55,15 @@ export function TimelinePanel({ onPickCSV, onAddCSV, onDownloadTemplate, onClose
   // scrubbing mid-playback picks up from wherever the user dropped the handle.
   useEffect(() => {
     if (!playing) return undefined;
-    if (!hasTimeline(getState().timeline)) { set({ playing: false }); return undefined; }
+    if (!hasTimeline(timeline)) { set({ playing: false }); return undefined; }
     const ms = Math.max(100, seconds * 1000);
     let id = 0;
 
     const tick = () => {
       const s = getState();
-      const count = s.timeline.years.length;
+      const count = timeline.years.length;
       if (!count) { set({ playing: false }); return; }
-      set({ frameIndex: (clampIndex(s.timeline, s.frameIndex) + 1) % count });
+      set({ frameIndex: (clampIndex(timeline, s.frameIndex) + 1) % count });
     };
 
     // Stopped while the tab is hidden. A timer keeps firing in a background
@@ -82,7 +82,7 @@ export function TimelinePanel({ onPickCSV, onAddCSV, onDownloadTemplate, onClose
       clearInterval(id);
       document.removeEventListener('visibilitychange', sync);
     };
-  }, [playing, seconds, timeline.years.length]);
+  }, [playing, seconds, timeline]);
 
   // The dock is full-width and its height changes with wrapping, so it measures
   // itself and the stage lifts the legend clear of it.
@@ -127,18 +127,18 @@ export function TimelinePanel({ onPickCSV, onAddCSV, onDownloadTemplate, onClose
             }} />
           <span className="dim">sec / frame</span>
         </label>
-        {!readOnly && (
+        {!curated && !readOnly && (
           <button className="btn primary" onClick={onPickCSV}
             title={loaded ? 'Import a CSV that replaces the series on screen' : 'Import a CSV of region codes by year'}>
             {loaded ? 'Replace series' : 'Import timeline CSV'}
           </button>
         )}
-        {loaded && !readOnly && onAddCSV && (
+        {!curated && loaded && !readOnly && onAddCSV && (
           <button className="btn" onClick={onAddCSV} title="Import another measure and keep this one">
             Add series
           </button>
         )}
-        {loaded && !readOnly && (
+        {!curated && loaded && !readOnly && (
           <button className="btn subtle" onClick={() => {
             const st = getState();
             const series = { ...(st.timeline.series || {}) };
@@ -161,7 +161,7 @@ export function TimelinePanel({ onPickCSV, onAddCSV, onDownloadTemplate, onClose
               stood there saying "Series: Value" when there was only one thing it
               could possibly mean. With one dataset loaded the legend already
               names it; with several, the only useful question is which. */}
-          {seriesNames.length > 1 && (
+          {!curated && seriesNames.length > 1 && (
             <label className="control-label inline series-pick" title="Switch which imported series is playing">
               <span className="dim">Series</span>
               <select value={timeline.label} onChange={(e) => chooseSeries(e.target.value)}>

@@ -1,5 +1,6 @@
-/* Carta Datum — Curious Utilities sub-brand aliases and product tokens */
-@import url("../curious-utilities/colors.css");
+/* Terra Cognita — Magna Opera sub-brand aliases and product tokens */
+@import url("../magna-opera/colors.css");
+@import url("../magna-opera/compatibility/cu-aliases.css");
 
 :root {
   /* Keep the parent system authoritative. */

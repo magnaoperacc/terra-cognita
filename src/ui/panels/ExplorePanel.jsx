@@ -94,8 +94,8 @@ export function FocusSection({ regions, focus, focused, detail, onFocus, onClear
 
 // --- explore panel ---------------------------------------------------------------
 
-export function ExplorePanel({ projections, webglOk, regions = [], focus, focused, onFocus, onClearFocus, onRefit, onDraw, drawing }) {
-  const { view, projection, detail, layers, rotationsPerMinute } = useStore((s) => s);
+export function ExplorePanel({ projections, webglOk, regions = [], focus, focused, onFocus, onClearFocus, onRefit, onDraw, drawing, children }) {
+  const { view, projection, detail, layers, rotationsPerMinute, destination, viewOnly } = useStore((s) => s);
   return (
     <>
       <div className="panel-section">
@@ -141,7 +141,8 @@ export function ExplorePanel({ projections, webglOk, regions = [], focus, focuse
         )}
       </div>
 
-      <div className="panel-section">
+      {children}
+      {destination === 'create' && !viewOnly && <div className="panel-section">
         <h3>Detail</h3>
         <div className="btn-group wide">
           <button className={`btn ${detail === 'countries' ? 'active' : ''}`}
@@ -152,7 +153,7 @@ export function ExplorePanel({ projections, webglOk, regions = [], focus, focuse
         <div className="dim small">
           {detail === 'countries' ? '251 countries.' : '4,596 states, provinces, and other first-level subdivisions.'}
         </div>
-      </div>
+      </div>}
 
       <FocusSection
         regions={regions}

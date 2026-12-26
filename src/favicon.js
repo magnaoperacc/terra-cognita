@@ -24,6 +24,8 @@ function markup({ bg, globe, cursor, outline }) {
     `fill="none" stroke="${globe}" stroke-width="2.5" stroke-linecap="round"/>` +
     `<path d="M34 30v25l6-6 5 10 6-3-5-9h9L34 30Z" fill="${cursor}" stroke="${outline}" ` +
     `stroke-width="2" stroke-linejoin="round"/>` +
+    `<circle fill="${globe}" cx="48.25" cy="14.75" r="3.25"/>` +
+    `<circle fill="${globe}" cx="11.75" cy="43.25" r="3.25"/>` +
     `</svg>`;
 }
 

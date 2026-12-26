@@ -1,3 +1,4 @@
+import { ColorPicker } from '../common/ColorPicker.jsx';
 import { DerivedFields } from './DerivedFields.jsx';
 
 
@@ -71,18 +72,15 @@ export function ChoroplethPanel({ fields }) {
               <div className="dim small">Colors are stretched across the field&rsquo;s own extremes.</div>
               <div className="custom-ramp-stops">
                 <label><span className="dim" title={formatFull(meta.min)}>Low · {formatNumber(meta.min)}</span>
-                  <input type="color" value={custom.low}
-                    onInput={(e) => updateCustom({ low: e.currentTarget.value })}
+                  <ColorPicker label="Low ramp" value={custom.low}
                     onChange={(e) => updateCustom({ low: e.currentTarget.value })} /></label>
                 {custom.mid && (
                   <label><span className="dim">Middle</span>
-                    <input type="color" value={custom.mid}
-                      onInput={(e) => updateCustom({ mid: e.currentTarget.value })}
+                    <ColorPicker label="Mid ramp" value={custom.mid}
                       onChange={(e) => updateCustom({ mid: e.currentTarget.value })} /></label>
                 )}
                 <label><span className="dim" title={formatFull(meta.max)}>High · {formatNumber(meta.max)}</span>
-                  <input type="color" value={custom.high}
-                    onInput={(e) => updateCustom({ high: e.currentTarget.value })}
+                  <ColorPicker label="High ramp" value={custom.high}
                     onChange={(e) => updateCustom({ high: e.currentTarget.value })} /></label>
               </div>
               <label className="check">
@@ -114,7 +112,7 @@ export function ChoroplethPanel({ fields }) {
         {meta?.kind === 'categorical' && (
           <div className="category-list">
             {meta.categories.map((category, index) => (
-              <label key={category}><span title={category}>{category}</span><input type="color"
+              <label key={category}><span title={category}>{category}</span><ColorPicker label={String(category)}
                 value={choropleth.categoryColors?.[category] || schemeTableau10[index % schemeTableau10.length]}
                 onChange={(e) => update({ categoryColors: { ...(choropleth.categoryColors || {}), [category]: e.target.value } })} /></label>
             ))}

@@ -1,0 +1,26 @@
+# Terra Cognita: tech stack and core functionality
+
+Terra Cognita is a browser-based geographic exploration and map-making application. The product name is **Terra Cognita**; `carta-datum` and `idg-*` still appear in internal package and storage identifiers. The public site and workspace share one application bundle.
+
+## Tech stack
+
+| Layer | Implementation |
+| --- | --- |
+| Client | React 18 with JavaScript/JSX, built by Vite 5. Styling is CSS with Magna Opera design tokens; Geist and IBM Plex Mono are bundled locally. |
+| 2D geography | SVG map renderer using D3 geographic projections, scales, selection, and zoom. Runtime geography is prepared from Natural Earth data as TopoJSON. |
+| 3D geography | WebGL globe using Three.js and `globe.gl`, with custom merged geometry, coloring, overlays, and picking. The app falls back to 2D if WebGL is unavailable. |
+| Data and state | Shared app store and timeline modules; named projects use browser `localStorage`. A validated, optional published World Bank snapshot update is cached in IndexedDB. CSV/JSON parsing, choropleths, calculations, and exports run mainly in the browser. |
+| Server | A Node.js server serves the built app and provides session-protected Admin APIs, feature flags, and staged releases. |
+| Packaging | Standard hosted Vite build plus a single-file offline HTML build with embedded assets. The offline file supports the workspace but has no live Admin service or network update path. |
+
+## Core functionality
+
+- **Explore:** Browse present-day countries on the map or globe; search, select, focus, and inspect country details. A bundled, dated World Bank WDI catalog provides GDP, population, GDP per capita, and life-expectancy timelines, charts, tables, choropleths, and country comparisons. Country profile facts are also bundled; source links may open externally.
+- **Create:** Import CSV/JSON data, review region matching, add points or derived fields, choose colors/labels/projections, and build numeric or categorical choropleths. Save named local projects, undo/redo edits, share a state through a URL, or export data and images. Image and animation formats include PNG, JPEG, GIF, and WebM where supported.
+- **Admin:** Password-protected controls for feature flags and staged content. Production promotion is an explicit Admin operation.
+
+## Architecture pointers for agents
+
+`src/App.jsx` coordinates the workspace; `src/workspace.js` and `src/store.js` hold destination and document state. `src/MapView.jsx` and `src/GlobeView.jsx` render the same geography/data model. `src/geo.js`, `src/datasets.js`, `src/timeline.js`, `src/choropleth.js`, and `src/focus.js` supply the common geographic and coloring behavior. `src/worldBank.js` and `src/countryInsights.js` support Explore. `src/share.js` and `src/exporter.js` handle sharing and output. `server/` contains the Node Admin service. Extend these shared paths when adding features so map, globe, timeline, saved projects, and exports remain consistent.
+
+Start locally with `npm install` and `npm run dev`. Main checks are `npm run lint`, `npm test`, `npm run build`, `npm run build:offline`, and `npm run verify:offline`; see `README.md` and `docs/ADMIN.md` for setup and operational details.

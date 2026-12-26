@@ -1,3 +1,4 @@
+import { ColorPicker } from '../common/ColorPicker.jsx';
 import { getMapPalette } from '../../palette.js';
 
 
@@ -24,8 +25,7 @@ export function AppearancePanel() {
         {rows.map(([key, label, help]) => (
           <div className="appearance-row" key={key}>
             <label>
-              <input type="color" value={resolved[key]}
-                onInput={(e) => update(key, e.currentTarget.value)}
+              <ColorPicker label={label} value={resolved[key]}
                 onChange={(e) => update(key, e.currentTarget.value)} />
               <span><strong>{label}</strong><small>{help}</small></span>
             </label>

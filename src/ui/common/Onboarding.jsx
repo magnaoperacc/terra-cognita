@@ -23,7 +23,7 @@ export function Onboarding({ onExplore, onImport, onExample }) {
   return (
     <div className="onboarding" ref={ref} role="region" aria-label="Getting started">
       <div className="onboarding-head">
-        <strong>Welcome to Carta Datum</strong>
+        <strong>Welcome to Terra Cognita</strong>
         <button className="icon-btn" onClick={onExplore} title="Dismiss" aria-label="Dismiss">✕</button>
       </div>
       <p className="dim small">Start anywhere — nothing you do here leaves your browser.</p>

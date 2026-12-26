@@ -19,7 +19,8 @@ export function exampleDataset(regions) {
   for (const region of regions) {
     const area = geoArea(region.feature) * EARTH_RADIUS_KM ** 2;
     if (!Number.isFinite(area) || area <= 0) continue;
-    data[region.key] = { fields: [{ k: EXAMPLE_FIELD, v: String(Math.round(area)) }] };
+    // Keep sub-km² regions (Vatican) at 1 so the log scale's minimum stays positive.
+    data[region.key] = { fields: [{ k: EXAMPLE_FIELD, v: String(Math.max(1, Math.round(area))) }] };
   }
   return data;
 }

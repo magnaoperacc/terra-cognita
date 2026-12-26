@@ -3,7 +3,7 @@ import { useState } from 'react';
 
 
 
-import { useStore } from '../../store.js';
+import { useStore, clearCurrentData } from '../../store.js';
 
 
 
@@ -23,8 +23,9 @@ import { useStore } from '../../store.js';
  * map, the legend and the switcher all follow.
  */
 export function LoadedData({ onDelete }) {
-  const { data, timeline, sources, points } = useStore((s) => s);
+  const { data, timeline, sources, points, derived } = useStore((s) => s);
   const rows = [];
+  if (derived.length) rows.push({ id: 'derived', label: 'Calculated data', detail: `${derived.length} calculations` });
   if (points.length) rows.push({ id: 'points', label: 'Point data', detail: `${points.length} points` });
   const regionCount = Object.keys(data || {}).length;
   if (regionCount) {
@@ -48,6 +49,8 @@ export function LoadedData({ onDelete }) {
   return (
     <div className="panel-section">
       <h3>Loaded data</h3>
+      <button className="btn" onClick={clearCurrentData}>Clear all current data</button>
+      <p className="dim small">Removes this project’s values, colors, points, and time series. You can Undo.</p>
       <ul className="loaded-list">
         {rows.map((row) => (
           <li key={row.id} className="loaded-row">
@@ -76,6 +79,7 @@ export function DataPanel({
   // closes again, because there is nothing further to show once the dialog is
   // up.
   const [mode, setMode] = useState(null);
+  const { sources } = useStore(s => s);
 
   const chooseMode = (next) => {
     if (next === 'upload') { setMode(null); onPickJSON(); return; }
@@ -89,11 +93,11 @@ export function DataPanel({
         <div className="json-menu">
           <button className="btn primary" aria-expanded={mode === 'paste'}
             onClick={() => setMode(mode ? null : 'menu')}>
-            Load JSON <span aria-hidden="true">▾</span>
+            Paste or upload <span aria-hidden="true">▾</span>
           </button>
           {mode === 'menu' && (
             <div className="json-menu-list" role="group" aria-label="Load JSON">
-              <button className="btn" onClick={() => chooseMode('paste')}>Paste JSON</button>
+              <button className="btn" onClick={() => chooseMode('paste')}>Paste CSV / JSON</button>
               <button className="btn" onClick={() => chooseMode('upload')}>Upload</button>
             </div>
           )}
@@ -106,7 +110,7 @@ export function DataPanel({
       {mode === 'paste' && (
         <div className="json-paste">
           <textarea value={draft} onChange={(e) => setDraft(e.target.value)}
-            aria-label="JSON to load"
+            aria-label="CSV or JSON to load"
             aria-invalid={!!jsonError}
             placeholder={'{\n  "USA": { "fields": [{ "k": "GDP", "v": "$27.4T" }] }\n}'} />
           {/* Kept on screen when it fails: the point of pasting is to correct
@@ -121,6 +125,9 @@ export function DataPanel({
       )}
 
       <LoadedData onDelete={onDeleteLoaded} />
+      <section className="panel-section"><h3>Matching & validation</h3><p className="dim small">CSV uploads are reviewed before import. Check the key column, skipped identifiers and empty observations; missing values remain absent.</p>
+        {[sources.data, ...Object.values(sources.series || {})].filter(source => source?.matching).map((source, index) => <details key={index}><summary>{source.name || 'Pasted data'} · {source.matching.matched} matched · {source.matching.missed.length} unmatched</summary><p>{source.matching.years ? `${source.matching.years} observation years.` : 'Region fields matched against the current geography.'}</p><ul>{source.matching.missed.map((key, i) => <li key={i}>{key}</li>)}</ul></details>)}
+      </section>
 
       <div className="panel-section">
         <h3>Example CSVs</h3>

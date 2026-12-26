@@ -8,16 +8,16 @@ import { EXPORT_FORMATS } from '../../exporter.js';
 // --- share & export ----------------------------------------------------------
 
 export const META_FIELDS = [
-  ['title', 'Title', 'Global GDP, 1975–2024'],
+  ['title', 'Title', 'Your map title'],
   ['description', 'Description', 'What a reader should know before looking.'],
-  ['source', 'Source', 'World Bank, WDI'],
-  ['date', 'Date', '2026-08-30'],
+  ['source', 'Source', 'Your dataset’s source'],
+  ['date', 'Date', 'YYYY-MM-DD'],
   ['author', 'Author', 'Your name']
 ];
 
 export function SharePanel({
-  onCopyLink, onExport, onCancelExport, onOpenData, exporting, progress, options, setOptions,
-  timeline, view, readOnly, shareOptions, setShareOptions, meta, setMeta
+  onCopyLink, onExport, onCancelExport, onOpenData, onExportJSON, onExportCSV, exporting, progress, options, setOptions,
+  urlExportEnabled = true, timeline, view, readOnly, shareOptions, setShareOptions, meta, setMeta, credits = []
 }) {
   const timed = hasTimeline(timeline);
   const update = (patch) => setOptions({ ...options, ...patch });
@@ -25,7 +25,8 @@ export function SharePanel({
   const gif = ['gif', 'webm'].includes(options.format);
   return (
     <>
-      <div className="panel-section">
+      {!!credits.length && <div className="panel-section"><h3>Data attribution</h3><p className="dim small">World Bank provider credits, observation year, vintage and terms are included in image exports and data files.</p><details><summary>Inspect included sources</summary>{credits.map(credit => <p className="small" key={credit.source_url}>{credit.attribution} · {credit.license}</p>)}</details></div>}
+      {urlExportEnabled && <div className="panel-section">
         <h3>Link</h3>
         <button className="btn primary wide" onClick={onCopyLink}>
           {shareOptions?.viewOnly ? '🔗 Copy view-only link' : '🔗 Copy shareable link'}
@@ -76,7 +77,7 @@ export function SharePanel({
             </p>
           </div>
         )}
-      </div>
+      </div>}
 
       <div className="panel-section export-subsection">
         <h3>Export</h3>
@@ -187,13 +188,15 @@ export function SharePanel({
             Export {format.label}
           </button>
         )}
-        <div className="dim small">Every export carries the Curious Utilities mark in the top-right corner.</div>
+        <div className="dim small">Standard image exports carry the Terra Cognita mark in the top-right corner.</div>
 
         <h4>Data files</h4>
-        <button className="btn wide" onClick={onOpenData}>Open import &amp; export…</button>
+        <button className="btn wide" onClick={onExportJSON}>Download JSON project</button>
+        <button className="btn wide" onClick={onExportCSV}>{timed ? 'Download observation CSV' : 'Download CSV values'}</button>
+        {!readOnly && <button className="btn wide" onClick={onOpenData}>Open Create…</button>}
         <div className="dim small">
-          JSON and CSV downloads of the dataset itself stay beside the importer, so a file you
-          export is a file you can load straight back in.
+          JSON preserves the editable project and its sources. Timeline CSV lists observations,
+          units and provenance for analysis; use JSON to restore a complete timeline project.
         </div>
 
         <div className="dim small">Exporting the {view === 'globe' ? '3D globe' : '2D map'} exactly as it is framed right now.</div>

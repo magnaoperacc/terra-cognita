@@ -1,10 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
   <style>
-    .bg{fill:#FCFBF7}.globe{fill:none;stroke:#2F6FED}.cursor{fill:#171A18;stroke:#FCFBF7}
-    @media(prefers-color-scheme:dark){.bg{fill:#111417}.globe{stroke:#6EA8FF}.cursor{fill:#fff;stroke:#111417}}
+    .point{fill:#2F6FED}.bg{fill:#FCFBF7}.globe{fill:none;stroke:#2F6FED}.cursor{fill:#171A18;stroke:#FCFBF7}
+    @media(prefers-color-scheme:dark){.point{fill:#6EA8FF}.bg{fill:#111417}.globe{stroke:#6EA8FF}.cursor{fill:#fff;stroke:#111417}}
   </style>
   <rect class="bg" width="64" height="64" rx="13"/>
   <circle class="globe" cx="30" cy="29" r="19" stroke-width="4"/>
   <path class="globe" d="M11 29h38M30 10c7 6 10 12 10 19S37 42 30 48M30 10c-7 6-10 12-10 19s3 13 10 19" stroke-width="2.5" stroke-linecap="round"/>
   <path class="cursor" d="M34 30v25l6-6 5 10 6-3-5-9h9L34 30Z" stroke-width="2" stroke-linejoin="round"/>
+  <circle class="point" cx="48.25" cy="14.75" r="3.25"/>
+  <circle class="point" cx="11.75" cy="43.25" r="3.25"/>
 </svg>

@@ -1,5 +1,6 @@
 import { normalizeDerived } from './timeline.js';
 import { normalizePoints } from './points.js';
+import { usedHistory, withoutHistory } from './workspace.js';
 // ---------------------------------------------------------------------------
 // Shareable links: JSON → gzip → base64url → URL hash (#d=...).
 // Uses native CompressionStream/DecompressionStream (no library needed).
@@ -65,9 +66,15 @@ export function sanitizePayload(payload) {
       .filter(([key]) => !forbiddenKeys.has(key))
       .map(([key, entry]) => [key, clean(entry, depth + 1)]));
   }
-  const safe = clean(payload);
+  let safe = clean(payload);
+  // `retiredHistory` lets the app say why an old History link shows today's map.
+  const retiredHistory = usedHistory(safe) || safe.retiredHistory === true;
+  if (retiredHistory || safe.dataset_id !== undefined || safe.as_of !== undefined || safe.workspaceScenes) {
+    safe = withoutHistory(safe);
+    if (retiredHistory) safe.retiredHistory = true;
+  }
   const source = (value) => plainObject(value) && typeof value.kind === 'string'
-    ? { kind: value.kind, name: typeof value.name === 'string' ? value.name : '' } : null;
+    ? { ...value, kind: value.kind, name: typeof value.name === 'string' ? value.name : '' } : null;
   safe.sources = {
     data: source(safe.sources?.data),
     series: Object.fromEntries(Object.entries(plainObject(safe.sources?.series) ? safe.sources.series : {})
@@ -81,6 +88,14 @@ export function sanitizePayload(payload) {
       fields: (Array.isArray(entry.fields) ? entry.fields : []).filter(plainObject)
         .map((field) => ({ k: String(field.k ?? ''), v: String(field.v ?? '') }))
     }]));
+  if (plainObject(safe.workspaceScenes)) {
+    safe.workspaceScenes = Object.fromEntries(Object.entries(safe.workspaceScenes)
+      .filter(([key, scene]) => ['explore', 'create', 'history'].includes(key) && plainObject(scene))
+      .map(([key, scene]) => {
+        const { workspaceScenes, retiredHistory, ...kept } = sanitizePayload({ ...scene, workspaceScenes: undefined });
+        return [key, kept];
+      }));
+  } else delete safe.workspaceScenes;
   return safe;
 }
 
@@ -110,6 +125,9 @@ export async function encodeState(s, { viewOnly = false, meta = null, interactiv
     viewOnly: viewOnly || undefined,
     meta: meta && Object.values(meta).some(Boolean) ? meta : undefined,
     data: s.data,
+    destination: s.destination,
+    atlas: s.atlas || undefined,
+    sources: s.sources,
     points: s.points?.length ? s.points : undefined,
     derived: s.derived?.length ? s.derived : undefined,
     timeline: s.timeline,
@@ -153,13 +171,15 @@ export async function decodeState(encoded) {
   }
   if (!payload || typeof payload !== 'object') throw new Error('the link does not contain a visualization');
   if (payload.v !== 1) {
-    throw new Error(`this link was made by a newer version of Carta Datum (format ${payload.v})`);
+    throw new Error(`this link was made by a newer version of Terra Cognita (format ${payload.v})`);
   }
   return sanitizePayload(payload);
 }
 
 export async function buildShareUrl(state, options) {
   const encoded = await encodeState(state, options);
-  const base = location.href.split('#')[0];
+  const base = new URL(location.href);
+  base.hash = '';
+  base.searchParams.delete('admin');
   return `${base}#d=${encoded}`;
 }

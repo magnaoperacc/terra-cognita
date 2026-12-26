@@ -3,7 +3,7 @@ import reactHooks from 'eslint-plugin-react-hooks';
 export default [
   { ignores: ['node_modules/**', 'dist/**', 'dist-offline/**', '_*.mjs'] },
   {
-    files: ['src/**/*.{js,jsx}', 'scripts/**/*.mjs', 'tests/**/*.mjs'],
+    files: ['src/**/*.{js,jsx}', 'scripts/**/*.mjs', 'server/**/*.{js,mjs}', 'tests/**/*.mjs'],
     languageOptions: { ecmaVersion: 'latest', sourceType: 'module', parserOptions: { ecmaFeatures: { jsx: true } } },
     plugins: { 'react-hooks': reactHooks },
     rules: {

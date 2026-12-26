@@ -1,20 +1,16 @@
 // Post-build step for the self-contained offline HTML.
-// vite-plugin-singlefile already inlined JS/CSS; this script embeds the four
-// Natural Earth datasets (gzip+base64) and a decoder that exposes them as
+// vite-plugin-singlefile already inlined JS/CSS; this script embeds the registered
+// geography assets (gzip+base64) and a decoder that exposes them as
 // promises on window.__IDG_DATA__, which src/geo.js checks before fetching.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { DATA_FILES } from '../src/datasets.js';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
-const DATASETS = {
-  countries: 'public/data/ne_10m_admin_0_countries_dissolved.topo.json',
-  provinces: 'public/data/ne_10m_admin_1_states_provinces_sharp.topo.json',
-  rivers: 'public/data/ne_50m_rivers_lake_centerlines.topo.json',
-  lakes: 'public/data/ne_10m_lakes_ranked.topo.json'
-};
+const DATASETS = Object.fromEntries(Object.entries(DATA_FILES).map(([key, path]) => [key, `public/${path}`]));
 
 const payloads = {};
 for (const [name, path] of Object.entries(DATASETS)) {
@@ -59,6 +55,6 @@ html = html
   .replace(/\.?\/favicon-16\.png/, inlineAsset('public/favicon-16.png', 'image/png'))
   .replace(/\.?\/apple-touch-icon\.png/, inlineAsset('public/apple-touch-icon.png', 'image/png'));
 
-const outPath = resolve(root, 'dist-offline/Carta Datum (offline).html');
+const outPath = resolve(root, 'dist-offline/Terra Cognita (offline).html');
 writeFileSync(outPath, html);
 console.log(`WROTE ${outPath} (${(html.length / 1048576).toFixed(2)} MB)`);

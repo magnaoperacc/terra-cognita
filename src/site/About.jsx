@@ -1,4 +1,5 @@
-import { SitePage, CURIOUS_UTILITIES_URL } from './SiteChrome.jsx';
+import { ParentBrand } from './Brand.jsx';
+import { SitePage } from './SiteChrome.jsx';
 
 // Replace the `href` values below with real accounts. They are intentionally
 // left as placeholders rather than guesses — a wrong profile link is worse than
@@ -15,23 +16,24 @@ export default function About({ path }) {
   return (
     <SitePage
       path={path}
-      title="About Carta Datum"
+      title="About Terra Cognita"
       lead="A passion project about geography, data, and looking at the world properly."
     >
       <div className="site-shell prose">
+        <ParentBrand original />
         <p>
-          Carta Datum is my passion project. I’m obsessed with geography and data, and I
+          Terra Cognita is my passion project. I’m obsessed with geography and data, and I
           wasn’t able to find a tool that brought together the flexibility, visual quality,
           and ease of exploration I wanted—so I started building one.
         </p>
         <p>
-          Carta Datum is for anyone who wants to understand the world spatially. It combines
+          Terra Cognita is for anyone who wants to understand the world spatially. It combines
           interactive 3D and 2D maps, custom datasets, choropleths, timelines, and shareable
           exports in one browser-based workspace.
         </p>
         <p>
-          Carta Datum is part of{' '}
-          <a href={CURIOUS_UTILITIES_URL} target="_blank" rel="noreferrer">Curious Utilities</a>,
+          Terra Cognita is part of{' '}
+          <span>Magna Opera</span>,
           where I make other focused tools for exploring data and answering interesting
           questions.
         </p>

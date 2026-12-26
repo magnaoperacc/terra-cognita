@@ -1,4 +1,8 @@
-import { GIFEncoder, applyPalette, quantize } from 'gifenc';
+import { wrapCredits } from './provenance.js';
+import * as gifenc from 'gifenc';
+// Vite resolves the ESM named exports; Node resolves the CommonJS object.
+// The ESM default is the encoder function itself, not that object.
+const { GIFEncoder, applyPalette, quantize } = gifenc.GIFEncoder ? gifenc : gifenc.default;
 
 // ---------------------------------------------------------------------------
 // Image export.
@@ -184,7 +188,7 @@ export function drawLabels(ctx, labels, chrome, { k, width, height, scale }) {
   ctx.restore();
 }
 
-/** The Curious Utilities mark, top-right, on every export. */
+/** The Terra Cognita mark, top-right, on every export. */
 export function drawWatermark(ctx, logo, { width, scale = 1 }) {
   if (!logo) return;
   const size = Math.max(40 * scale, Math.min(96 * scale, width * 0.055));
@@ -199,7 +203,7 @@ export function drawWatermark(ctx, logo, { width, scale = 1 }) {
  * One finished frame: the view, then the legend, the caption and the mark.
  * `source` is the canvas a view just rendered into.
  */
-export function composeFrame({ source, background, chrome, legend, caption, meta, logo, labels, viewWidth, maxWidth }) {
+export function composeFrame({ source, background, chrome, legend, caption, meta, logo, labels, viewWidth, maxWidth, credits = [], creditReserve = credits }) {
   const ratio = maxWidth && source.width > maxWidth ? maxWidth / source.width : 1;
   const width = Math.round(source.width * ratio);
   const height = Math.round(source.height * ratio);
@@ -207,6 +211,12 @@ export function composeFrame({ source, background, chrome, legend, caption, meta
   canvas.width = width;
   canvas.height = height;
   const ctx = canvas.getContext('2d');
+  const creditScale = Math.max(1, width / 1000);
+  ctx.font = `${11 * creditScale}px ${FONT}`;
+  const creditRows = wrapCredits(ctx, credits, width - 24 * creditScale);
+  const reservedRows = wrapCredits(ctx, creditReserve, width - 24 * creditScale);
+  const creditHeight = creditRows.length ? (Math.max(creditRows.length, reservedRows.length) * 15 + 16) * creditScale : 0;
+  canvas.height = height + Math.ceil(creditHeight);
 
   // JPEG and GIF have no alpha, and a transparent PNG of a dark globe is
   // unreadable on a light page, so every export gets the view's own backdrop.
@@ -237,6 +247,11 @@ export function composeFrame({ source, background, chrome, legend, caption, meta
     });
   }
   drawWatermark(ctx, logo, { width, scale: chromeScale });
+  if (creditHeight) {
+    ctx.fillStyle = chrome.surface; ctx.fillRect(0, height, width, creditHeight);
+    ctx.fillStyle = chrome.text; ctx.font = `${11 * creditScale}px ${FONT}`; ctx.textBaseline = 'top';
+    creditRows.forEach((line, i) => ctx.fillText(line, 12 * creditScale, height + (8 + i * 15) * creditScale));
+  }
   return canvas;
 }
 

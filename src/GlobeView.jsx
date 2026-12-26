@@ -1,5 +1,5 @@
 import { useRegionKeyboard } from './useRegionKeyboard.js';
-import { memo, useCallback, useEffect, useMemo, useRef } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Globe from 'globe.gl';
 import {
   Color, Group, LessEqualDepth, LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial,
@@ -105,7 +105,7 @@ function GlobeView({ regions, rivers, lakes, onSelect, onHover, colorForRegion, 
     const el = elRef.current;
     let globe;
     try {
-      globe = Globe({ rendererConfig: { preserveDrawingBuffer: true, antialias: true } })(el);
+      globe = Globe({ rendererConfig: { preserveDrawingBuffer: true, antialias: true, stencil: true } })(el);
     } catch (e) {
       console.error('WebGL init failed', e);
       set({ webglOk: false, view: 'map' });
@@ -117,6 +117,7 @@ function GlobeView({ regions, rivers, lakes, onSelect, onHover, colorForRegion, 
     // Regions live in one merged mesh, so globe.gl's per-object hover
     // raycasting has nothing useful to find and only costs frame time.
     globe.enablePointerInteraction(false);
+    globe.controls().minDistance = globe.getGlobeRadius() * 1.00404;
 
     // Size is driven from three sources, not one. ResizeObserver callbacks are
     // delivered as part of the rendering steps, so a tab that is not painting —
@@ -142,11 +143,7 @@ function GlobeView({ regions, rivers, lakes, onSelect, onHover, colorForRegion, 
     window.addEventListener('orientationchange', remeasure);
     document.addEventListener('visibilitychange', remeasure);
     globe.width(el.clientWidth).height(el.clientHeight);
-    // globe.gl ships a 0.05 / 125,000 frustum — a 2.5-million range that throws
-    // away most of the depth buffer. Nothing is ever drawn nearer than the
-    // globe's own surface, and the camera cannot get closer than a fraction of
-    // a radius, so a near plane two orders of magnitude larger is still safe and
-    // makes every depth comparison on the surface far less marginal.
+    // Keep a precise ordinary frustum; adapt its near plane during close inspection.
     globe.camera().near = 1;
     globe.camera().far = 10000;
     globe.camera().updateProjectionMatrix();
@@ -209,7 +206,7 @@ function GlobeView({ regions, rivers, lakes, onSelect, onHover, colorForRegion, 
       pressed = null;
       if (moved > 4) return;
       const found = featureAt(event);
-      if (found && !found.lake) stateRef.current.onSelect(found.key);
+      stateRef.current.onSelect(found && !found.lake ? found.key : null);
     };
 
     el.addEventListener('pointermove', onPointerMove);
@@ -237,7 +234,13 @@ function GlobeView({ regions, rivers, lakes, onSelect, onHover, colorForRegion, 
     document.addEventListener('visibilitychange', landFlight);
 
     // Anything drawn over the globe in HTML has to follow the camera.
-    const notify = () => watchersRef.current.forEach((fn) => fn());
+    const notify = () => {
+      const camera = globe.camera();
+      const clearance = camera.position.length() - globe.getGlobeRadius() * (1 + ALT.selection);
+      const near = Math.max(0.0001, Math.min(1, clearance * 0.2));
+      if (camera.near !== near) { camera.near = near; camera.updateProjectionMatrix(); }
+      watchersRef.current.forEach((fn) => fn());
+    };
     globe.controls().addEventListener('change', notify);
 
     if (apiRef) {
@@ -263,12 +266,18 @@ function GlobeView({ regions, rivers, lakes, onSelect, onHover, colorForRegion, 
         },
 
         /** The camera's current lat/lng/altitude, for an export to restore. */
+        zoomBy(factor) {
+          if (!(factor > 0) || !Number.isFinite(factor)) return;
+          const pov = globe.pointOfView();
+          globe.pointOfView({ ...pov, altitude: Math.max(0.00404, Math.min(20, pov.altitude / factor)) }, shouldAnimate() ? 240 : 0);
+        },
         pointOfView() {
           return globe.pointOfView();
         },
 
         /** Move the camera directly. `ms` of 0 is an instant cut. */
         flyTo(view, ms = 0) {
+          flightTargetRef.current = ms > 0 ? { ...view } : null;
           globe.pointOfView(view, ms);
         },
 
@@ -361,15 +370,18 @@ function GlobeView({ regions, rivers, lakes, onSelect, onHover, colorForRegion, 
     if (!regions.length) {
       rangesRef.current = null;
       setLayer('land', null);
-      setLayer('borders', null);
       return;
     }
     const radius = globe.getGlobeRadius();
     const surface = buildSurface(regions.map((r) => r.feature), radius, ALT.land, DETAIL.land);
     rangesRef.current = surface?.ranges || null;
-    setLayer('land', surface && surfaceObject(surface.geometry, new MeshBasicMaterial({ vertexColors: true }), RENDER_ORDER.land));
+    setLayer('land', surface && surfaceObject(surface.geometry, new MeshBasicMaterial({ vertexColors: true, depthFunc: LessEqualDepth }), RENDER_ORDER.land));
+  }, [regions, setLayer]);
 
-    const borders = buildLines(regions.map((r) => r.feature.geometry), radius, ALT.borders, DETAIL.land.densify);
+  useEffect(() => {
+    const globe = globeRef.current;
+    if (!globe) return;
+    const borders = buildLines(regions.map((r) => r.feature.geometry), globe.getGlobeRadius(), ALT.borders, DETAIL.land.densify);
     setLayer('borders', borders && lineObject(borders, colorsRef.current.borderColor, RENDER_ORDER.borders));
   }, [regions, setLayer]);
 

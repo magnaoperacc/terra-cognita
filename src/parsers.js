@@ -42,16 +42,24 @@ export function parseCSV(text) {
 /** Name / ISO / admin-code lookup shared by every CSV importer. */
 export function buildMatcher(regions) {
   const byName = new Map(), byCode = new Map();
+  const aliases = new Map();
+  const alias = (text, key) => {
+    if (!text) return;
+    const name = String(text).trim().toLowerCase();
+    aliases.set(name, aliases.has(name) && aliases.get(name) !== key ? null : key);
+  };
   for (const r of regions) {
     byName.set(r.name.toLowerCase(), r.key);
     if (r.iso) byCode.set(r.iso.toLowerCase(), r.key);
     if (r.admin) byCode.set(r.admin.toLowerCase(), r.key);
     byCode.set(r.key.toLowerCase(), r.key);
+    if (r.qid) byCode.set(r.qid.toLowerCase(), r.key);
+    for (const name of [r.name_local, ...(r.aliases || []), ...(r.alias_codes || [])]) alias(name, r.key);
   }
   // Codes win over names, so "Georgia" the country never shadows a state code.
   return (id) => {
     const k = String(id).trim().toLowerCase();
-    return byCode.get(k) ?? byName.get(k) ?? null;
+    return byCode.get(k) ?? byName.get(k) ?? aliases.get(k) ?? null;
   };
 }
 
@@ -155,7 +163,7 @@ function isGenericHeader(text) {
  * number parsing ("1.2M", "18%", "(3,200)") applies exactly as it does to
  * hand-entered fields.
  */
-export function csvToTimeline(text, regions) {
+export function csvToTimeline(text, regions, regionsForYear) {
   const rows = parseCSV(text);
   if (rows.length < 2) throw new Error('Timeline CSV needs a header row plus at least one region row.');
   const cells = yearCells(rows[0]);
@@ -164,6 +172,7 @@ export function csvToTimeline(text, regions) {
   const label = isGenericHeader(first) ? 'Value' : first;
   const match = buildMatcher(regions);
   const years = cells.map((c) => c.year);
+  const matchers = regionsForYear ? new Map(years.map(year => [year, buildMatcher(regionsForYear(year))])) : null;
   const values = {};
   let matched = 0;
   const missed = [];
@@ -171,16 +180,18 @@ export function csvToTimeline(text, regions) {
     const id = (row[0] || '').trim();
     if (!id) continue;
     const key = match(id);
-    if (!key) { missed.push(id); continue; }
-    const byYear = values[key] || (values[key] = {});
+    if (!key && !matchers) { missed.push(id); continue; }
     let any = false;
     for (const c of cells) {
       const v = (row[c.column] ?? '').trim();
       if (!v) continue;
+      const owner = matchers ? matchers.get(c.year)(id) : key;
+      if (!owner) { missed.push(`${id} (${c.year})`); continue; }
+      const byYear = values[owner] || (values[owner] = {});
       byYear[c.year] = v;
       any = true;
     }
-    if (any) matched++; else delete values[key];
+    if (any) matched++;
   }
   return { label, years, values, matched, missed };
 }
@@ -200,7 +211,7 @@ function templateRows(regions, detail) {
   const match = buildMatcher(regions);
   return regions
     .map((r) => {
-      const code = [r.iso, r.admin, r.key].find((c) => c && match(c) === r.key) || r.key;
+      const code = [r.qid, r.iso, r.admin, r.key].find((c) => c && match(c) === r.key) || r.key;
       return {
         code,
         name: r.name,

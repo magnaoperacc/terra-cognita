@@ -1,5 +1,6 @@
 import { feature } from 'topojson-client';
 import { geoArea, geoCentroid } from 'd3-geo';
+import { DATA_FILES, normalizeDataset } from './datasets.js';
 
 // ---------------------------------------------------------------------------
 // Geometry loading + normalization into the internal region format:
@@ -7,13 +8,6 @@ import { geoArea, geoCentroid } from 'd3-geo';
 // Never hold on to live globe.gl objects — regions/features here are plain
 // JSON-safe GeoJSON, cloned before handing to renderers where needed.
 // ---------------------------------------------------------------------------
-
-const DATA_FILES = {
-  countries: 'data/ne_10m_admin_0_countries_dissolved.topo.json',
-  provinces: 'data/ne_10m_admin_1_states_provinces_sharp.topo.json',
-  rivers: 'data/ne_50m_rivers_lake_centerlines.topo.json',
-  lakes: 'data/ne_10m_lakes_ranked.topo.json'
-};
 
 const cache = {};
 
@@ -26,17 +20,20 @@ async function fetchDataset(name) {
   // decoded at startup into plain objects).
   if (typeof window !== 'undefined' && window.__IDG_DATA__ && window.__IDG_DATA__[name]) {
     const data = await window.__IDG_DATA__[name];
-    return decodeDataset(data);
+    return data;
   }
+  if (!Object.hasOwn(DATA_FILES, name)) throw new Error(`Unknown dataset asset ${name}`);
   const res = await fetch(DATA_FILES[name]);
   if (!res.ok) throw new Error(`Failed to load ${name}: HTTP ${res.status}`);
-  return decodeDataset(await res.json());
+  return res.json();
 }
 
-export async function loadRaw(name) {
-  if (!cache[name]) cache[name] = fetchDataset(name);
+export async function loadData(name) {
+  if (!cache[name]) cache[name] = fetchDataset(name).catch(error => { delete cache[name]; throw error; });
   return cache[name];
 }
+
+export async function loadRaw(name) { return decodeDataset(await loadData(name)); }
 
 // --- winding ----------------------------------------------------------------
 // d3-geo treats rings as spherical: a ring wound the wrong way is "everything
@@ -102,10 +99,10 @@ export function toRegions(fc, datasetId) {
   return regions;
 }
 
-/** Load one of the two built-in political boundary datasets. */
+/** Load a registered political dataset. */
 export async function loadRegions(detail) {
-  const fc = await loadRaw(detail === 'provinces' ? 'provinces' : 'countries');
-  return toRegions(fc, detail);
+  const id = normalizeDataset(detail);
+  return toRegions(await loadRaw(id), id);
 }
 
 export function regionCentroid(region) {

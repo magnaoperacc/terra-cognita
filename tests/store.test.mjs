@@ -49,3 +49,18 @@ assert.equal(store.getProjects().find(row=>row.id===originalId).name,'Renamed');
 store.deleteProject(copiedId);
 assert.equal(store.getProjects().length,1);
 console.log('PASS project migration, duplicate, open, rename and delete');
+
+// Clearing the active project is one undo step; map source and other projects survive.
+store.commit({ data: { USA: { color: '#ff0000', fields: [{ k: 'n', v: '4' }] } }, points: [{ id: 'p', lat: 0, lng: 0 }], derived: [{ id: 'calc' }], sources: { data: { name: 'sample' }, series: {} } });
+const beforeClear = structuredClone(store.getState());
+const projectsBeforeClear = store.getProjects().map(p => p.id);
+store.clearCurrentData();
+assert.deepEqual(store.getState().data, {});
+assert.deepEqual(store.getState().timeline.series, {});
+assert.equal(store.getState().points.length, 0);
+assert.equal(store.getState().derived.length, 0);
+assert.equal(store.getState().detail, beforeClear.detail);
+assert.deepEqual(store.getProjects().map(p => p.id), projectsBeforeClear);
+store.undo();
+for (const key of ['data', 'timeline', 'choropleth', 'points', 'derived', 'sources']) assert.deepEqual(store.getState()[key], beforeClear[key]);
+console.log('PASS clear current data and one-step undo');

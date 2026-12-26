@@ -1,3 +1,7 @@
+import { SiteLink } from './SiteChrome.jsx';
+import parentLight from '../brand/magna-opera/logo-mark-light.svg';
+import parentDark from '../brand/magna-opera/logo-mark-dark.svg';
+import parentOriginal from '../brand/magna-opera/logo-original.svg';
 import markLight from '../assets/logo-mark-light.svg';
 import markDark from '../assets/logo-mark-dark.svg';
 
@@ -7,7 +11,7 @@ import markDark from '../assets/logo-mark-dark.svg';
 // Both variants are always in the DOM and swapped in CSS rather than picked in
 // JavaScript: the theme is resolved by `data-theme` / prefers-color-scheme
 // before React runs, so a CSS swap cannot flash the wrong mark on first paint.
-// The horizontal lockup already carries the CURIOUS UTILITIES endorsement, so
+// The horizontal lockup already carries the MAGNA OPERA endorsement, so
 // nothing else should repeat it beside the logo.
 // ---------------------------------------------------------------------------
 
@@ -31,15 +35,17 @@ export function BrandMark({ className = '', alt = '' }) {
   );
 }
 
-/** Horizontal lockup: the mark, the wordmark, and the Curious Utilities endorsement. */
-export function BrandLockup({ className = '', title = 'Carta Datum' }) {
+/** Horizontal lockup: the mark, the wordmark, and the Magna Opera endorsement. */
+export function BrandLockup({ className = '', title = 'Terra Cognita' }) {
   return (
     <span className={`brand-art brand-art-lockup ${className}`}>
-      <img className="brand-light" src={markLight} alt="" />
-      <img className="brand-dark" src={markDark} alt="" />
+      <SiteLink to="/" className="brand-home brand-art" aria-label="Terra Cognita home">
+        <img className="brand-light" src={markLight} alt="" />
+        <img className="brand-dark" src={markDark} alt="" />
+      </SiteLink>
       <span className="brand-words">
-        <span className="brand-word">{title}</span>
-        <span className="brand-endorse">Curious Utilities</span>
+        <SiteLink to="/" className="brand-word">{title}</SiteLink>
+        <SiteLink to="/about" className="brand-endorse">A Magna Opera product</SiteLink>
       </span>
     </span>
   );
@@ -56,7 +62,20 @@ export function ResponsiveBrand({ className = '' }) {
   return (
     <span className={`brand-responsive ${className}`}>
       <BrandLockup className="brand-wide" />
-      <BrandMark className="brand-narrow" alt="Carta Datum, a Curious Utilities project" />
+      <SiteLink to="/" className="brand-narrow" aria-label="Terra Cognita home"><BrandMark /></SiteLink>
     </span>
+  );
+}
+
+/** Parent affiliation, linked to the product About page. */
+export function ParentBrand({ original = false }) {
+  return (
+    <SiteLink to="/about" className="brand-art parent-brand">
+      {original ? <img src={parentOriginal} alt="" /> : <>
+        <img className="brand-light" src={parentLight} alt="" />
+        <img className="brand-dark" src={parentDark} alt="" />
+      </>}
+      <span>A Magna Opera product</span>
+    </SiteLink>
   );
 }

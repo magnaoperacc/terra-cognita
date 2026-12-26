@@ -1,22 +1,15 @@
+import { preparePixelScene } from './pixelMap.js';
+import { PROJECTIONS, exportProjection, geographicBorders } from './mapProjections.js';
+export { PROJECTIONS } from './mapProjections.js';
 import { useRegionKeyboard } from './useRegionKeyboard.js';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { geoPath, geoEquirectangular, geoMercator, geoNaturalEarth1, geoGraticule10 } from 'd3-geo';
-import { geoRobinson, geoWinkel3, geoVanDerGrinten } from 'd3-geo-projection';
+import { geoPath, geoGraticule10 } from 'd3-geo';
 import { select } from 'd3-selection';
 import { zoom, zoomIdentity } from 'd3-zoom';
 import { interpolateZoom } from 'd3-interpolate';
 import { getMapPalette } from './palette.js';
 import { useStore } from './store.js';
 import { boxBounds, boxRing, dimBorderColor, fitTransform, focusBounds, projectedBounds, shouldAnimate } from './focus.js';
-
-export const PROJECTIONS = {
-  equirectangular: { label: 'Equirectangular', make: geoEquirectangular },
-  mercator: { label: 'Mercator', make: geoMercator },
-  naturalEarth: { label: 'Natural Earth', make: geoNaturalEarth1 },
-  robinson: { label: 'Robinson', make: geoRobinson },
-  winkel3: { label: 'Winkel Tripel', make: geoWinkel3 },
-  vanDerGrinten: { label: 'Van der Grinten', make: geoVanDerGrinten }
-};
 
 const SPHERE = { type: 'Sphere' };
 
@@ -115,12 +108,12 @@ function MapView({ regions, rivers, lakes, onSelect, onHover, colorForRegion, fo
   // 3D view when the two lived at different altitudes.
   const bordersPath = useMemo(() => regionPaths.map(({ d }) => d).join(''), [regionPaths]);
   const selectionPath = useMemo(
-    () => (selection ? regionPaths.find(({ r }) => r.key === selection)?.d || '' : ''),
-    [regionPaths, selection]
+    () => (selection ? path(regions.find(r => r.key === selection)?.feature) || '' : ''),
+    [regions, path, selection]
   );
   const focusPath = useMemo(
-    () => (focusKey ? regionPaths.find(({ r }) => r.key === focusKey)?.d || '' : ''),
-    [regionPaths, focusKey]
+    () => (focusKey ? path(regions.find(r => r.key === focusKey)?.feature) || '' : ''),
+    [regions, path, focusKey]
   );
   // A drawn area is an ordinary GeoJSON polygon by the time it reaches the
   // renderer, so it takes the same outline treatment the region focus does.
@@ -224,9 +217,10 @@ function MapView({ regions, rivers, lakes, onSelect, onHover, colorForRegion, fo
 
   const handleMove = useCallback((e) => onHover(resolve(e.target)), [onHover, resolve]);
   const handleClick = useCallback((e) => {
+    if (drawing || e.defaultPrevented) return;
     const key = e.target?.getAttribute?.('data-region-key');
-    if (key) onSelect(key);
-  }, [onSelect]);
+    onSelect(key || null);
+  }, [onSelect, drawing]);
 
   useEffect(() => {
     const outside = (event) => { if (!wrapRef.current?.contains(event.target)) onHover(null); };
@@ -285,8 +279,9 @@ function MapView({ regions, rivers, lakes, onSelect, onHover, colorForRegion, fo
     const svg = select(svgRef.current);
     let lastScale = transformRef.current.k;
     const z = zoom()
-      .scaleExtent([0.8, 40])
+      .scaleExtent([0.8, 160])
       .on('zoom', (e) => {
+        if (e.sourceEvent) { cancelAnimationFrame(flightRef.current); flightTargetRef.current = null; }
         transformRef.current = e.transform;
         if (panRef.current) panRef.current.style.transform = `translate(${e.transform.x}px, ${e.transform.y}px)`;
         if (e.transform.k !== lastScale) {
@@ -376,9 +371,37 @@ function MapView({ regions, rivers, lakes, onSelect, onHover, colorForRegion, fo
     if (!apiRef) return;
     const projectionCache = new Map();
     apiRef.current = {
-      zoomBy(f) {
+      getCamera() {
+        const { w, h } = sizeRef.current, t = transformRef.current;
+        return { k: t.k, x: t.x / w, y: t.y / h };
+      },
+      setCamera(camera) {
+        if (!camera || ![camera.k, camera.x, camera.y].every(Number.isFinite)) return;
         cancelAnimationFrame(flightRef.current);
-        zoomRef.current.scaleBy(select(svgRef.current), f);
+        flightTargetRef.current = null;
+        const { w, h } = sizeRef.current;
+        const t = transformRef.current;
+        if (Math.abs(t.k - camera.k) < 1e-8 && Math.abs(t.x - camera.x * w) < 1e-5 && Math.abs(t.y - camera.y * h) < 1e-5) return;
+        select(svgRef.current).call(zoomRef.current.transform, zoomIdentity.translate(camera.x * w, camera.y * h).scale(camera.k));
+      },
+      pixelMapScene(options, hydro) {
+        const frame = exportProjection(projection, options.km2PerPixel, options.centralMeridian);
+        const exportPath = geoPath(frame.projection);
+        const land = regions.map(r => exportPath(r.feature) || '');
+        const borders = exportPath(geographicBorders(regions.map(r => r.feature)));
+        return preparePixelScene({
+          size: { w: frame.width, h: frame.height }, transform: { k: 1, x: 0, y: 0 },
+          spherePath: exportPath(SPHERE), landPaths: land, bordersPath: borders,
+          riversPath: hydro.rivers ? exportPath(hydro.rivers) : '',
+          lakePaths: hydro.lakes ? hydro.lakes.features.map(f => exportPath(f)) : []
+        });
+      },
+      zoomBy(f) {
+        if (!(f > 0) || !Number.isFinite(f)) return;
+        const t = flightTargetRef.current || transformRef.current;
+        const k = Math.max(0.8, Math.min(160, t.k * f));
+        const ratio = k / t.k, { w, h } = sizeRef.current;
+        applyTransform(zoomIdentity.translate(w / 2 - (w / 2 - t.x) * ratio, h / 2 - (h / 2 - t.y) * ratio).scale(k), true);
       },
       resetView() {
         applyTransform(zoomIdentity, false);
@@ -425,7 +448,7 @@ function MapView({ regions, rivers, lakes, onSelect, onHover, colorForRegion, fo
        * below, lakes/rivers/graticule/borders above — and the region outlines
        * are compiled once into Path2D objects. A frame is then only: blit the
        * base, fill N cached paths with this year's colours, blit the overlay.
-       * The path data itself never changes during a timeline; only the fills do.
+       * Region paths never change during a timeline.
        */
       frameRenderer({ maxWidth, focus = true } = {}) {
         const scale = Math.max(0.5, Math.min(2, maxWidth ? maxWidth / size.w : 2));
@@ -566,7 +589,7 @@ function MapView({ regions, rivers, lakes, onSelect, onHover, colorForRegion, fo
         return () => watchersRef.current.delete(callback);
       }
     };
-  }, [apiRef, size, pal, proj, path, borderColor, focusOutline, selectionPath, spherePath, bordersPath, graticulePath, riversPath, lakePaths, regionPaths, layers.lakes, points, applyTransform]);
+  }, [apiRef, size, pal, proj, projection, regions, path, borderColor, focusOutline, selectionPath, spherePath, bordersPath, graticulePath, riversPath, lakePaths, regionPaths, layers.lakes, points, applyTransform]);
 
   /**
    * Anything drawn over the map in HTML is positioned through the projection,
@@ -585,7 +608,7 @@ function MapView({ regions, rivers, lakes, onSelect, onHover, colorForRegion, fo
   }, [proj, size.w, size.h]);
 
   return (
-    <div className={`view-canvas map-wrap ${drawing ? 'drawing' : ''}`} ref={wrapRef} tabIndex={active ? 0 : -1} role="application" aria-label="Map. Use left and right arrows or a letter to browse regions, Enter to select." onKeyDown={onRegionKey} style={{ background: pal.spaceBg }}>
+    <div className={`view-canvas map-wrap ${drawing ? 'drawing' : ''}`} ref={wrapRef} tabIndex={active ? 0 : -1} role="application" aria-label="Map. Use left and right arrows or a letter to browse regions, Enter to select." onKeyDown={onRegionKey} onClick={handleClick} style={{ background: pal.spaceBg }}>
       <svg
         ref={svgRef}
         width={size.w}
@@ -594,7 +617,7 @@ function MapView({ regions, rivers, lakes, onSelect, onHover, colorForRegion, fo
         onPointerLeave={(e) => { if (e.pointerType !== 'touch') onHover(null); }}
       >
         <g ref={panRef} className="pan-layer">
-        <g ref={gRef} onPointerMove={handleMove} onPointerDown={handleMove} onClick={handleClick}>
+        <g ref={gRef} onPointerMove={handleMove} onPointerDown={handleMove}>
           <path d={spherePath} fill={pal.water} stroke="none" />
           <RegionFills regionPaths={active ? regionPaths : []} colorForRegion={colorForRegion} />
           {layers.lakes && <LakeFills lakePaths={active ? lakePaths : []} water={pal.water} />}

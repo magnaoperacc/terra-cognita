@@ -31,7 +31,7 @@ export default function Support({ path }) {
     <SitePage
       path={path}
       title="Support"
-      lead="How each part of Carta Datum works, and what to do when something looks wrong."
+      lead="How each part of Terra Cognita works, and what to do when something looks wrong."
     >
       <div className="site-shell support-layout">
         <nav className="support-toc" aria-label="On this page">
@@ -139,7 +139,7 @@ CHN,14687744000000,17820460000000,17881782000000`}</pre>
               <li><strong>PNG</strong> and <strong>JPEG</strong> capture the current view at 1×, 2×, or 3× the on-screen resolution.</li>
               <li><strong>GIF</strong> animates a loaded timeline, one frame per year, at the timeline’s own seconds-per-frame. Progress is shown and the export can be cancelled.</li>
               <li>The colour scale and the year stamp are optional. Value labels are drawn exactly as they appear on screen.</li>
-              <li>Every export carries the Carta Datum mark in the top-right corner.</li>
+              <li>Every export carries the Terra Cognita mark in the top-right corner.</li>
             </ul>
             <p>Dataset exports — JSON and CSV of the data itself — live in <strong>Data</strong>, beside the importer.</p>
           </Section>
@@ -176,7 +176,7 @@ CHN,14687744000000,17820460000000,17881782000000`}</pre>
 
           <Section id="offline" title="Offline use">
             <p>
-              Carta Datum can be built as a single self-contained HTML file with the geography,
+              Terra Cognita can be built as a single self-contained HTML file with the geography,
               fonts, styles, and code embedded. Opening it makes no network requests at all — it
               works on a plane, on an air-gapped machine, or from a USB stick.
             </p>

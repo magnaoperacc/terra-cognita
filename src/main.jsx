@@ -1,3 +1,4 @@
+import { refreshFeatureFlags } from './features.js';
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import '@fontsource/geist/latin-400.css';
@@ -11,8 +12,8 @@ import './brand/carta-datum/carta-datum.css';
 import './styles.css';
 import './site/site.css';
 
-createRoot(document.getElementById('root')).render(
+refreshFeatureFlags().then(() => createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <ErrorBoundary><Root /></ErrorBoundary>
   </React.StrictMode>
-);
+));

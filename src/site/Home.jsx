@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import HeroGlobe from './HeroGlobe.jsx';
-import { SitePage, SiteLink, CURIOUS_UTILITIES_URL } from './SiteChrome.jsx';
+import { SitePage, SiteLink } from './SiteChrome.jsx';
 import ExamplePreview from './ExamplePreview.jsx';
 
 const STEPS = [
@@ -95,7 +95,7 @@ export default function Home({ path }) {
         <div className="home-hero-copy">
           <h1>Turn geographic data into an interactive world.</h1>
           <p className="site-lead">
-            Carta Datum puts your own data on a 3D globe and on 2D maps. Import a CSV,
+            Terra Cognita puts your own data on a 3D globe and on 2D maps. Import a CSV,
             colour regions by any field, animate it year by year, and export or share
             the result — all in the browser, with nothing uploaded anywhere.
           </p>
@@ -138,8 +138,8 @@ export default function Home({ path }) {
           <SiteLink to="/support" className="btn large">Read the guide</SiteLink>
         </div>
         <p className="dim small">
-          Carta Datum is part of{' '}
-          <a href={CURIOUS_UTILITIES_URL} target="_blank" rel="noreferrer">Curious Utilities</a>.
+          Terra Cognita is part of{' '}
+          <span>Magna Opera</span>.
         </p>
       </section>
     </SitePage>

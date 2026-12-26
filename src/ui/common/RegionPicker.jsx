@@ -17,7 +17,7 @@ import { regionCodes, searchRegions } from '../../geo.js';
  * `SearchBox`: that one *selects* a region, which opens its data panel, and the
  * two jobs would fight over the same box.
  */
-export function RegionPicker({ regions, onPick, autoFocus = false, placeholder = 'Search for a country or subdivision…' }) {
+export function RegionPicker({ regions, onPick, autoFocus = false, label = 'Search for an area to focus on', placeholder = 'Search for a country or subdivision…' }) {
   const [q, setQ] = useState('');
   const results = q ? searchRegions(regions, q) : [];
   const choose = (region) => { onPick(region); setQ(''); };
@@ -28,7 +28,7 @@ export function RegionPicker({ regions, onPick, autoFocus = false, placeholder =
         value={q}
         autoFocus={autoFocus}
         placeholder={placeholder}
-        aria-label="Search for an area to focus on"
+        aria-label={label}
         onChange={(e) => setQ(e.target.value)}
         onKeyDown={(e) => { if (e.key === 'Enter' && results[0]) choose(results[0]); }}
       />

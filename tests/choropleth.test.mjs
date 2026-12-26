@@ -44,3 +44,25 @@ for (const untouched of ['$1.2T', '18.4%', '42 million', '(3,200)', 'Coastal', '
 }
 
 console.log('PASS numeric parsing, field classification, and number formatting');
+
+// The landing-page example: sub-km² regions stay positive so its log scale
+// holds, and the log scale samples the ramp rather than blending its ends.
+{
+  const { readFileSync } = await import('node:fs');
+  const { interpolateViridis } = await import('d3-scale-chromatic');
+  const { buildColorModel } = await import('../src/choropleth.js');
+  const { decodeDataset, toRegions } = await import('../src/geo.js');
+  const { exampleDataset, EXAMPLE_CHOROPLETH, EXAMPLE_FIELD } = await import('../src/example.js');
+  const regions = toRegions(decodeDataset(JSON.parse(readFileSync('public/data/ne_10m_admin_0_countries_dissolved.topo.json', 'utf8'))), 'countries');
+  const data = exampleDataset(regions);
+  const values = Object.values(data).map(d => Number(d.fields[0].v));
+  assert.ok(data.VAT, 'Vatican kept in the example');
+  assert.ok(Math.min(...values) >= 1, 'every example value is positive');
+  const model = buildColorModel(data, EXAMPLE_CHOROPLETH, { noData: '#ccc', land: '#eee' });
+  assert.ok(model.legend.min > 0, 'log scale has a positive minimum');
+  const { min, max } = model.legend, mid = Math.sqrt(min * max);
+  const probe = { mid: { fields: [{ k: EXAMPLE_FIELD, v: String(mid) }] } };
+  assert.equal(buildColorModel({ ...data, ...probe }, EXAMPLE_CHOROPLETH, { noData: '#ccc', land: '#eee' }).color('mid'), interpolateViridis(0.5), 'geometric midpoint takes the ramp midpoint');
+  assert.ok(new Set(Object.keys(data).map(k => model.color(k))).size > 50, 'example shows a spread of colours');
+  console.log('PASS example dataset log scale');
+}

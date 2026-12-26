@@ -1,3 +1,4 @@
+import { ColorPicker } from './ColorPicker.jsx';
 import { useRef } from 'react';
 import { SWATCHES } from '../../palette.js';
 import { formatCell } from '../../choropleth.js';
@@ -16,12 +17,12 @@ import { FieldEditor } from './FieldEditor.jsx';
 
 // --- region info/edit panel ----------------------------------------------------
 
-export function RegionPanel({ region, onClose, readOnly = false, isFocus = false, onFocus, onClearFocus }) {
+export function RegionPanel({ region, onClose, readOnly = false, isFocus = false, onFocus, onClearFocus, ignoreDismiss, children }) {
   const data = useStore((s) => s.data);
   const entry = data[region.key] || {};
   const fields = entry.fields || [];
   const ref = useRef(null);
-  useDismiss(ref, onClose, { level: DISMISS_LEVEL.region });
+  useDismiss(ref, onClose, { level: DISMISS_LEVEL.region, ignore: ignoreDismiss });
   const titleId = useDialogFocus(ref);
 
   return (
@@ -44,7 +45,7 @@ export function RegionPanel({ region, onClose, readOnly = false, isFocus = false
         )}
       </div>
 
-      {readOnly ? (
+      {children || (readOnly ? (
         <div className="panel-section">
           <h3>Data</h3>
           {(fields.length
@@ -65,14 +66,12 @@ export function RegionPanel({ region, onClose, readOnly = false, isFocus = false
               title={c}
             />
           ))}
-          <label className="swatch custom" title="Custom color">
-            <input
-              type="color"
+          <span title="Custom color">
+            <ColorPicker label="Region"
               value={entry.color || '#888888'}
               onChange={(e) => setRegionColor(region.key, e.target.value)}
             />
-            <span>🎨</span>
-          </label>
+          </span>
         </div>
         <div className="inline-actions">
           <button className="btn subtle" onClick={() => clearRegionColor(region.key)} disabled={!entry.color}>Clear color override</button>
@@ -84,7 +83,7 @@ export function RegionPanel({ region, onClose, readOnly = false, isFocus = false
         <h3>Data fields</h3>
         <FieldEditor regionKey={region.key} fields={fields} />
       </div>
-      </>}
+      </>)}
     </aside>
   );
 }

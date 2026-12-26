@@ -1,5 +1,5 @@
 import { forwardRef, useEffect, useState } from 'react';
-import { BrandLockup } from './Brand.jsx';
+import { BrandLockup, ParentBrand } from './Brand.jsx';
 import { ThemeSwitch } from '../ui.jsx';
 import { navigate } from '../router.js';
 
@@ -10,7 +10,6 @@ const NAV = [
   { path: '/support', label: 'Support' }
 ];
 
-export const CURIOUS_UTILITIES_URL = 'https://curious-utilities.com';
 
 /**
  * An in-app link that still behaves like a link (middle-click, copy, open).
@@ -49,9 +48,9 @@ export function SiteHeader({ path }) {
   return (
     <header className="site-header">
       <div className="site-shell site-header-inner">
-        <SiteLink to="/" className="site-brand" aria-label="Carta Datum home">
+        <span className="site-brand">
           <BrandLockup className="site-brand-lockup" />
-        </SiteLink>
+        </span>
 
         <button
           className="btn site-menu-toggle"
@@ -85,7 +84,7 @@ export function SiteFooter() {
     <footer className="site-footer">
       <div className="site-shell site-footer-inner">
         <div>
-          <strong>Carta Datum</strong>
+          <strong>Terra Cognita</strong>
           <p className="dim small">
             Interactive 2D and 3D maps for your own geographic data. Runs entirely in your
             browser — nothing you import is uploaded anywhere.
@@ -97,9 +96,7 @@ export function SiteFooter() {
           <SiteLink to="/support">Support</SiteLink>
         </nav>
         <div>
-          <a href={CURIOUS_UTILITIES_URL} target="_blank" rel="noreferrer">
-            A Curious Utilities project
-          </a>
+          <ParentBrand />
           <p className="dim small">Geography from Natural Earth (public domain).</p>
         </div>
       </div>
@@ -110,7 +107,7 @@ export function SiteFooter() {
 /** Header, page, footer — the shell every public page shares. */
 export function SitePage({ path, title, lead, children, wide = false }) {
   useEffect(() => {
-    document.title = title ? `${title} · Carta Datum` : 'Carta Datum';
+    document.title = title ? `${title} · Terra Cognita` : 'Terra Cognita';
   }, [title]);
 
   return (

@@ -1,7 +1,7 @@
 /* Public pages: Home, About, Support.
  *
- * Every value here comes from the Curious Utilities parent tokens or the Carta
- * Datum product tokens. The workspace's own chrome stays in styles.css; these
+ * Every value here comes from the Magna Opera parent tokens or the Terra
+ * Cognita product tokens. The workspace's own chrome stays in styles.css; these
  * two only share the token layer, never literal values.
  */
 
@@ -59,7 +59,7 @@
   white-space: nowrap;
 }
 .brand-endorse {
-  color: var(--cu-text-subtle);
+  color: var(--mo-link-text);
   font-family: var(--cu-font-data);
   font-size: var(--cd-brand-endorse);
   font-weight: var(--cu-font-weight-medium);
@@ -432,3 +432,12 @@
   .support-section .anchor { display: none; }
   .link-list li { grid-template-columns: 1fr; gap: var(--cu-space-1); }
 }
+
+.parent-brand { color: var(--mo-text-muted); font-size: var(--mo-text-sm); }
+.parent-brand img { width: 3rem; height: 3rem; flex-shrink: 0; }
+.prose > .parent-brand { margin-bottom: var(--mo-space-5); }
+.site a:not(.btn):not(.site-brand):not(.brand-word):not(.skip-link):not(.hero-globe-link) { color: var(--mo-link-text); }
+
+.brand-word, .brand-endorse, .brand-home, .parent-brand { text-decoration: none; }
+.brand-endorse:hover, .parent-brand:hover { text-decoration: underline; }
+.site .brand-art a.brand-word { color: var(--mo-text); }

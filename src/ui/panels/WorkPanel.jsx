@@ -40,7 +40,7 @@ export function WorkPanel({ title, subtitle, onClose, children, className = '', 
     () => { if (!hasDraft) return true; setDiscarding(true); return false; },
     [hasDraft]
   );
-  useDismiss(ref, onClose, { level: DISMISS_LEVEL.panel, guard });
+  useDismiss(ref, onClose, { level: DISMISS_LEVEL.panel, guard, ignore: () => className.includes('destination-panel') });
 
   return (
     <aside className={`work-panel ${className}`} ref={ref} role="dialog" aria-labelledby={titleId}>

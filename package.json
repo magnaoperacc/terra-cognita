@@ -9,10 +9,15 @@
     "build:offline": "vite build --mode offline && node scripts/build-offline.mjs",
     "prepare:geography": "node scripts/prepare-geography.mjs",
     "verify:offline": "node scripts/verify-offline.mjs",
-    "test": "node tests/choropleth.test.mjs && node tests/timeline.test.mjs && node tests/labels.test.mjs && node tests/focus.test.mjs && node tests/hero.test.mjs && node tests/geography.test.mjs && node tests/globe-geometry.test.mjs && node tests/parsers.test.mjs && node tests/store.test.mjs && node tests/share.test.mjs && node tests/pick.test.mjs",
+    "test": "npm run test:atlas && npm run test:admin && node tests/pixel-map.test.mjs && node tests/choropleth.test.mjs && node tests/timeline.test.mjs && node tests/labels.test.mjs && node tests/focus.test.mjs && node tests/hero.test.mjs && node tests/geography.test.mjs && node tests/globe-geometry.test.mjs && node tests/parsers.test.mjs && node tests/store.test.mjs && node tests/share.test.mjs && node tests/pick.test.mjs",
     "preview": "vite preview",
     "prepare:hero": "node scripts/prepare-hero-land.mjs",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "start": "node server/start.mjs",
+    "test:admin": "node --test tests/admin.test.mjs && node tests/feature-flags.test.mjs",
+    "test:atlas": "node tests/world-bank.test.mjs && node tests/workspace.test.mjs && node tests/country-insights.test.mjs",
+    "prepare:world-bank": "node scripts/prepare-world-bank.mjs",
+    "verify:world-bank": "node scripts/verify-world-bank.mjs"
   },
   "dependencies": {
     "@fontsource/geist": "^5.2.6",
@@ -37,6 +42,7 @@
     "@vitejs/plugin-react": "^4.3.4",
     "eslint": "^9.39.5",
     "eslint-plugin-react-hooks": "^5.2.0",
+    "polygon-clipping": "^0.15.7",
     "topojson-server": "^3.0.1",
     "topojson-simplify": "^3.0.3",
     "vite": "^5.4.11",

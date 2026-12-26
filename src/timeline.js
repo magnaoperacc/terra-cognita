@@ -40,6 +40,20 @@ export function timelineFrame(data, timeline, index, derived = []) {
     const fields = (entry.fields || []).filter((f) => f.k !== label);
     merged[key] = { ...entry, fields: [...fields, { k: label, v }] };
   }
+  // Calculations may refer to another time series. Resolve both operands at
+  // this exact year; absent observations never fall back to another year.
+  const operands = new Set(normalizeDerived(derived).flatMap(item => [item.a, item.b]));
+  for (const label of operands) {
+    const series = timeline.series?.[label];
+    if (!series || label === timeline.label) continue;
+    for (const [key, byYear] of Object.entries(series.values || {})) {
+      const entry = merged[key] || {};
+      const fields = (entry.fields || []).filter(field => field.k !== label);
+      const value = byYear?.[year];
+      if (value != null && value !== '') fields.push({ k: label, v: value });
+      merged[key] = { ...entry, fields };
+    }
+  }
   return applyDerived(merged, timeline, index, derived);
 }
 
