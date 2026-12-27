@@ -17,14 +17,15 @@ import { DISMISS_LEVEL } from '../dismiss.js';
  * a new user nothing, so the workspace opens with three concrete next steps
  * instead.
  */
-export function Onboarding({ onExplore, onImport, onExample }) {
+export function Onboarding({ onDismiss, onExplore, onImport, onExample }) {
   const ref = useRef(null);
-  useDismiss(ref, onExplore, { level: DISMISS_LEVEL.onboarding });
+  // Dismissing only closes the card; the click that did it goes wherever it was aimed.
+  useDismiss(ref, onDismiss, { level: DISMISS_LEVEL.onboarding });
   return (
     <div className="onboarding" ref={ref} role="region" aria-label="Getting started">
       <div className="onboarding-head">
         <strong>Welcome to Terra Cognita</strong>
-        <button className="icon-btn" onClick={onExplore} title="Dismiss" aria-label="Dismiss">✕</button>
+        <button className="icon-btn" onClick={onDismiss} title="Dismiss" aria-label="Dismiss">✕</button>
       </div>
       <p className="dim small">Start anywhere — nothing you do here leaves your browser.</p>
       <div className="onboarding-actions">

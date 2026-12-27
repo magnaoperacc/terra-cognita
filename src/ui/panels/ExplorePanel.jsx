@@ -1,111 +1,13 @@
-import { useState } from 'react';
-
-
-
 import { useStore, set, getState, DEFAULT_RPM } from '../../store.js';
-
-
-import { regionCodes } from '../../geo.js';
-import { isBoxFocus } from '../../focus.js';
-
-import { RegionPicker } from '../common/RegionPicker.jsx';
-import { DETAIL_LABEL } from '../overlays/FocusBar.jsx';
-
-
-/** The same three actions inside Explore, where a focus is first set. */
-export function FocusSection({ regions, focus, focused, detail, onFocus, onClearFocus, onRefit, onDraw, drawing }) {
-  const [changing, setChanging] = useState(false);
-  const drawn = isBoxFocus(focus);
-
-  const drawButton = (
-    <button className={`btn ${drawing ? 'active' : ''}`} onClick={() => { setChanging(false); onDraw(); }}
-      title="Drag a rectangle on the 2D map; the area applies to the globe too">
-      {drawing ? 'Drag on the map…' : 'Draw an area'}
-    </button>
-  );
-
-  if (drawn) {
-    return (
-      <div className="panel-section">
-        <h3>Area of focus</h3>
-        <div className="focus-current">
-          <strong>Drawn area</strong>
-          <span className="dim small cd-coordinate">{focus.name}</span>
-        </div>
-        <div className="inline-actions">
-          <button className="btn subtle" onClick={onRefit}>Refit view</button>
-          {drawButton}
-          <button className="btn subtle" onClick={() => { setChanging(false); onClearFocus(); }}>Clear focus</button>
-        </div>
-        <div className="inline-actions">
-          <button className="btn subtle" aria-expanded={changing} onClick={() => setChanging((v) => !v)}>Focus a region instead</button>
-        </div>
-        {changing && <RegionPicker regions={regions} autoFocus onPick={(r) => { onFocus(r); setChanging(false); }} />}
-      </div>
-    );
-  }
-  // Kept but not drawable: the chip over the map says the same thing, and the
-  // two must never disagree about whether a focus exists.
-  if (focus && !focused) {
-    return (
-      <div className="panel-section">
-        <h3>Area of focus</h3>
-        <div className="focus-current">
-          <strong>{focus.name || focus.key}</strong>
-          <span className="dim small">
-            A {DETAIL_LABEL[focus.detail] || 'stored'} area, so it is not drawn at the {DETAIL_LABEL[detail]} level.
-          </span>
-        </div>
-        <div className="inline-actions">
-          <button className="btn subtle" aria-expanded={changing} onClick={() => setChanging((v) => !v)}>Change focus</button>
-          <button className="btn subtle" onClick={() => { setChanging(false); onClearFocus(); }}>Clear focus</button>
-        </div>
-        {changing && <RegionPicker regions={regions} autoFocus onPick={(r) => { onFocus(r); setChanging(false); }} />}
-      </div>
-    );
-  }
-  return (
-    <div className="panel-section">
-      <h3>Area of focus</h3>
-      {focused ? <>
-        <div className="focus-current">
-          <strong>{focused.name}</strong>
-          <span className="dim small">{regionCodes(focused).join(' · ')}</span>
-        </div>
-        <div className="inline-actions">
-          <button className="btn subtle" onClick={onRefit}>Refit view</button>
-          <button className="btn subtle" aria-expanded={changing} onClick={() => setChanging((v) => !v)}>Change focus</button>
-          {drawButton}
-          <button className="btn subtle" onClick={() => { setChanging(false); onClearFocus(); }}>Clear focus</button>
-        </div>
-        {changing && <RegionPicker regions={regions} autoFocus onPick={(r) => { onFocus(r); setChanging(false); }} />}
-      </> : <>
-        <RegionPicker regions={regions} onPick={onFocus} />
-        <div className="inline-actions">{drawButton}</div>
-        <div className="dim small">
-          Highlights one area and dims the geography around it, in both views. Colors, choropleths
-          and the timeline are untouched. A drawn area is a longitude/latitude rectangle, so it
-          means the same thing on the globe as on the map.
-        </div>
-      </>}
-    </div>
-  );
-}
 
 // --- explore panel ---------------------------------------------------------------
 
-export function ExplorePanel({ projections, webglOk, regions = [], focus, focused, onFocus, onClearFocus, onRefit, onDraw, drawing, children }) {
+export function ExplorePanel({ projections, hasFocus, onDraw, drawing, children }) {
   const { view, projection, detail, layers, rotationsPerMinute, destination, viewOnly } = useStore((s) => s);
   return (
     <>
       <div className="panel-section">
-        <h3>View</h3>
-        <div className="btn-group wide">
-          <button className={`btn ${view === 'globe' ? 'active' : ''}`} disabled={!webglOk}
-            onClick={() => set({ view: 'globe' })}>3D globe</button>
-          <button className={`btn ${view === 'map' ? 'active' : ''}`}
-            onClick={() => set({ view: 'map' })}>2D map</button>
-        </div>
+        <h3>{view === 'map' ? '2D map' : '3D globe'}</h3>
         {view === 'map' && (
           <label className="control-label">Projection
             <select value={projection} onChange={(e) => set({ projection: e.target.value })}>
@@ -155,17 +57,15 @@ export function ExplorePanel({ projections, webglOk, regions = [], focus, focuse
         </div>
       </div>}
 
-      <FocusSection
-        regions={regions}
-        focus={focus}
-        focused={focused}
-        detail={detail}
-        onFocus={onFocus}
-        onClearFocus={onClearFocus}
-        onRefit={onRefit}
-        onDraw={onDraw}
-        drawing={drawing}
-      />
+      {/* Only the way in. Once there is a focus, the bar over the map owns
+          changing, refitting, redrawing and clearing it. */}
+      {!hasFocus && <div className="panel-section">
+        <h3>Area of focus</h3>
+        <div className="dim small">Highlight one area and dim everything around it. Select a region on the map, or draw a rectangle.</div>
+        <div className="inline-actions focus-actions">
+          <button className={`btn ${drawing ? 'active' : ''}`} onClick={onDraw}>{drawing ? 'Drag on the map…' : 'Draw an area'}</button>
+        </div>
+      </div>}
 
       <div className="panel-section">
         <h3>Layers</h3>

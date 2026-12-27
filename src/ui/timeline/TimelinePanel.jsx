@@ -128,7 +128,7 @@ export function TimelinePanel({ onPickCSV, onAddCSV, onDownloadTemplate, onClose
           <span className="dim">sec / frame</span>
         </label>
         {!curated && !readOnly && (
-          <button className="btn primary" onClick={onPickCSV}
+          <button className={`btn ${loaded ? '' : 'primary'}`} onClick={onPickCSV}
             title={loaded ? 'Import a CSV that replaces the series on screen' : 'Import a CSV of region codes by year'}>
             {loaded ? 'Replace series' : 'Import timeline CSV'}
           </button>

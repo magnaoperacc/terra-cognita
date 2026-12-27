@@ -4,6 +4,7 @@ import { atlasDocument, comparisonInfo, indicatorSeries, WDI_CATALOG, wbLabel } 
 import { loadWorldBank, refreshWorldBank } from '../../worldBankCache.js';
 import { yearAt } from '../../timeline.js';
 import { formatNumber } from '../../choropleth.js';
+import { CalculationSelect } from '../common/CalculationSelect.jsx';
 import { RegionPanel } from '../common/RegionPanel.jsx';
 import { download } from '../common/download.jsx';
 import { CountryScatter, TrendChart } from './AtlasCharts.jsx';
@@ -18,11 +19,16 @@ function applyIndicator(snapshot, options, initialize = false) {
   set({ frameIndex: index < 0 ? doc.timeline.years.length - 1 : index, playing: false, onboarded: true, ...(options.mode === 'maps' ? { view: 'map' } : {}) });
 }
 
-export function AtlasPanel({ readOnly, onNotice }) {
+export function AtlasPanel({ readOnly, onNotice, onClear }) {
   const state = useStore();
   const [snapshot, setSnapshot] = useState(null), [error, setError] = useState(''), [attempt, setAttempt] = useState(0);
-  const [query, setQuery] = useState(''), [topic, setTopic] = useState('All'), [busy, setBusy] = useState(false), [aggregate, setAggregate] = useState('WLD');
+  // The snapshot is about 9 MB, so the catalog is drawn from its static list and
+  // the observations are fetched once an indicator is wanted.
+  const [wanted, setWanted] = useState('');
+  const needed = !!wanted || !!state.atlas;
+  const [busy, setBusy] = useState(false), [aggregate, setAggregate] = useState('WLD');
   useEffect(() => {
+    if (!needed) return undefined;
     let live = true;
     loadWorldBank().then(data => {
       if (!live) return;
@@ -30,7 +36,13 @@ export function AtlasPanel({ readOnly, onNotice }) {
 
     }).catch(failure => { if (live) setError(failure.message); });
     return () => { live = false; };
-  }, [attempt]);
+  }, [attempt, needed]);
+  useEffect(() => {
+    if (!snapshot || !wanted) return;
+    setWanted('');
+    try { applyIndicator(snapshot, { a: wanted, b: '', mode: 'single', op: 'ratio' }); setError(''); }
+    catch (failure) { setError(failure.message); }
+  }, [snapshot, wanted]);
   const atlas = state.atlas || { a: WDI_CATALOG[0].code, b: '', mode: 'single', op: 'ratio' };
   const storedA = useMemo(() => Object.entries(state.sources.series || {}).find(([, source]) => source?.code === atlas.a), [state.sources.series, atlas.a]);
   const storedB = useMemo(() => Object.entries(state.sources.series || {}).find(([, source]) => source?.code === atlas.b), [state.sources.series, atlas.b]);
@@ -41,32 +53,29 @@ export function AtlasPanel({ readOnly, onNotice }) {
   const first = useMemo(() => storedA ? { label: storedA[0], ...state.timeline.series[storedA[0]], source: storedA[1] } : snapshot && indicatorSeries(snapshot.indicators[atlas.a]), [state.timeline, storedA, snapshot, atlas.a]);
   const second = useMemo(() => storedB ? { label: storedB[0], ...state.timeline.series[storedB[0]], source: storedB[1] } : snapshot?.indicators[atlas.b] && indicatorSeries(snapshot.indicators[atlas.b]), [state.timeline, storedB, snapshot, atlas.b]);
   const coverage = first ? Object.values(first.values).filter(values => values[year] != null).length : 0;
-  const list = WDI_CATALOG.filter(item => (topic === 'All' || topic === item.topic) && `${item.title} ${item.code} ${item.topic}`.toLowerCase().includes(query.toLowerCase()));
   const aggregateRow = a?.observations.find(row => row.aggregate && row.country === aggregate && row.year === year);
   return <>
-    <p className="atlas-intro">Follow a measure through time. Select a country to see its observations and source notes.</p>
     {error && <div className="callout" role="alert">{error} {!snapshot && <button className="btn" onClick={() => { setError(''); setAttempt(value => value + 1); }}>Retry loading snapshot</button>}</div>}
-    {!snapshot ? !error && <p role="status">Loading the bundled World Bank snapshot…</p> : <>
-      {readOnly && <p className="callout">This presentation uses the observations embedded in its link. Make an editable copy to choose another indicator.</p>}
-      <label className="control-label">Search indicators<input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="GDP, population, health…" /></label>
-      <label className="control-label">Topic<select value={topic} onChange={event => setTopic(event.target.value)}>{['All', 'Economy', 'People', 'Health'].map(value => <option key={value}>{value}</option>)}</select></label>
-      <div className="indicator-catalog" aria-label="WDI indicator catalog">{list.map(item => <button key={item.code} className={`indicator-card ${state.atlas && atlas.a === item.code ? 'active' : ''}`} disabled={readOnly} aria-pressed={!!state.atlas && atlas.a === item.code} onClick={() => change({ a: item.code, mode: 'single', b: '' })}>
-        <strong>{item.title}</strong><span>{item.unit} · {item.topic}</span><small>Latest available: {snapshot.indicators[item.code].latestYear}</small>
-      </button>)}{!list.length && <p>No indicators match this search.</p>}</div>
-      {a && <>
-        <section className="panel-section"><h3>{a.name}</h3><p className="atlas-code">{a.code}</p>
+    {readOnly && <p className="callout">This shared map carries its own data. Make an editable copy to choose another indicator.</p>}
+    <div className="indicator-catalog" aria-label="World Bank indicators">{WDI_CATALOG.map(item => <button key={item.code} className={`indicator-card ${state.atlas && atlas.a === item.code ? 'active' : ''}`} disabled={readOnly} aria-pressed={!!state.atlas && atlas.a === item.code} onClick={() => setWanted(item.code)}>
+      <strong>{item.title}</strong><span>{item.unit}</span>
+    </button>)}</div>
+    {!readOnly && state.atlas && <button className="btn wide" onClick={onClear}>Clear indicator map</button>}
+    {!snapshot ? needed && !error && <p role="status">Loading World Bank data…</p> : <>
+      {a && state.atlas && <>
+        <section className="panel-section"><h3>About this indicator</h3><p className="atlas-code">{a.code}</p>
           <div className="atlas-stats"><span><strong>{coverage}</strong> mapped observations · {year || 'choose a year'}</span><span><strong>{a.latestYear}</strong> latest available year</span></div>
-          <p className="dim small">Unit: {a.unit}. Coverage varies by year. — means no observation; missing values are never interpolated.</p>
+          <p className="dim small">Unit: {a.unit}. Gaps are missing observations, never estimates.</p>
           {!readOnly && <label className="control-label">Map scale<select value={state.choropleth.scale} onChange={event => commit({ choropleth: { ...state.choropleth, scale: event.target.value } })}><option value="linear">Linear</option><option value="log">Logarithmic · positive values</option><option value="quantile">Quantiles</option></select></label>}
           <details><summary>Definition, source & rights</summary><p>{a.definition}</p><p><strong>Providers:</strong> {a.sourceOrganization}</p><p>World Bank · World Development Indicators · API source 2</p><p>Retrieved {a.retrievedAt.slice(0, 10)} · API last updated {a.lastUpdated || 'not supplied'}</p><p><a href={a.url} target="_blank" rel="noreferrer">Indicator and license</a> · <a href={a.termsUrl} target="_blank" rel="noreferrer">Data terms</a> · <a href={a.apiUrl} target="_blank" rel="noreferrer">API observations</a></p><p>{a.licenseCaveat}</p><p className="callout">Values use the World Bank’s statistical economies and the modern map. This crosswalk makes no claim about borders or historical ownership.</p></details>
         </section>
         {!readOnly && <section className="panel-section"><h3>Compare indicators</h3>
           <label className="control-label">Indicator B<select value={atlas.b} onChange={event => change({ b: event.target.value, mode: event.target.value ? 'chart' : 'single' })}><option value="">Choose a second indicator…</option>{WDI_CATALOG.map(item => <option key={item.code} value={item.code}>{wbLabel(item)}</option>)}</select></label>
           {b && <><label className="control-label">Comparison view<select value={atlas.mode} onChange={event => change({ mode: event.target.value })}><option value="single">Indicator A map</option><option value="chart">Country A/B chart</option><option value="maps">Synchronized map A / map B</option><option value="calculate">Calculated map</option></select></label>
-            <label className="control-label">Calculation<select value={atlas.op} onChange={event => change({ op: event.target.value })}><option value="ratio">A / B · ratio</option><option value="difference" disabled={!!comparisonInfo(a, b, 'difference').error}>A − B · difference</option><option value="percent" disabled={!!comparisonInfo(a, b, 'percent').error}>A as % of B</option></select></label>
-            {a.dimension !== b.dimension && <p className="dim small">Different units: subtraction and percentages are unavailable. Ratio units: {comparisonInfo(a, b).unit}.</p>}
-            <p className="dim small">Only overlapping observation years and countries are compared. Missing operands and zero denominators produce no value.</p>
-            {atlas.mode === 'maps' && <p className="callout">Two synchronized 2D maps share projection, pan, zoom, selection and year. The 3D switch shows indicator A on one globe.</p>}
+            {atlas.mode === 'calculate' && <CalculationSelect value={atlas.op} onChange={op => change({ op })} disabled={op => !!comparisonInfo(a, b, op).error} />}
+            {atlas.mode === 'calculate' && a.dimension !== b.dimension && <p className="dim small">Different units: subtraction and percentages are unavailable. Ratio units: {comparisonInfo(a, b).unit}.</p>}
+            <p className="dim small">Compares only the countries and years that both indicators cover.</p>
+            {atlas.mode === 'maps' && <p className="callout">The maps move together. The 3D globe shows indicator A only.</p>}
           </>}
         </section>}
         {atlas.mode === 'chart' && first && second && <CountryScatter a={first} b={second} year={year} selected={state.selection} onSelect={selection => set({ selection, playing: false })} />}
@@ -75,22 +84,24 @@ export function AtlasPanel({ readOnly, onNotice }) {
           <button className="btn" onClick={() => download('world-bank-ingestion-report.json', JSON.stringify({ retrievedAt: snapshot.retrievedAt, crosswalk: snapshot.crosswalk, indicators: Object.fromEntries(Object.entries(snapshot.indicators).map(([code, indicator]) => [code, indicator.report])) }, null, 2), 'application/json')}>Download full report and crosswalk</button>
         </details>
       </>}
-      <p className="dim small">Packaged snapshot: {snapshot.retrievedAt.slice(0, 10)} · {location.protocol === 'file:' ? 'Offline edition · no network required' : 'Bundled locally; browsing does not call the World Bank API'}</p>
+      <details className="panel-section"><summary>Data version · {snapshot.retrievedAt.slice(0, 10)}</summary>
+      <p className="dim small">{location.protocol === 'file:' ? 'Included in this offline copy.' : 'Stored with the app; browsing does not call the World Bank.'}</p>
       {!readOnly && location.protocol !== 'file:' && <button className="btn wide" disabled={busy} onClick={async () => {
         setBusy(true); setError('');
         try { const next = await refreshWorldBank(snapshot); setSnapshot(next); onNotice(next.retrievedAt === snapshot.retrievedAt ? 'You have the latest published snapshot.' : 'New snapshot cached. Choose an indicator to use its updated observations.'); }
         catch (failure) { setError(failure.message); }
         finally { setBusy(false); }
       }}>{busy ? 'Checking published snapshot…' : 'Check for a published data update'}</button>}
+      </details>
     </>}
   </>;
 }
 
-export function AtlasCountryDetail({ region, onClose, onFocus, isFocus, onClearFocus, ignoreDismiss, children }) {
+export function AtlasCountryDetail({ region, onClose, onFocus, isFocus, ignoreDismiss, children }) {
   const state = useStore();
   const year = yearAt(state.timeline, state.frameIndex);
   const names = [state.timeline.label, ...Object.keys(state.timeline.series || {})].filter((name, index, all) => all.indexOf(name) === index);
-  return <RegionPanel region={region} onClose={onClose} readOnly onFocus={onFocus} isFocus={isFocus} onClearFocus={onClearFocus} ignoreDismiss={ignoreDismiss}>
+  return <RegionPanel region={region} onClose={onClose} readOnly onFocus={onFocus} isFocus={isFocus} ignoreDismiss={ignoreDismiss}>
     {children}
     {names.map(label => {
       const series = state.timeline.series[label], source = state.sources.series[label];

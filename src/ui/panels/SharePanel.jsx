@@ -16,8 +16,8 @@ export const META_FIELDS = [
 ];
 
 export function SharePanel({
-  onCopyLink, onExport, onCancelExport, onOpenData, onExportJSON, onExportCSV, exporting, progress, options, setOptions,
-  urlExportEnabled = true, timeline, view, readOnly, shareOptions, setShareOptions, meta, setMeta, credits = []
+  onCopyLink, onExport, onCancelExport, onExportJSON, onExportCSV, exporting, progress, options, setOptions,
+  urlExportEnabled = true, timeline, view, readOnly, shareOptions, setShareOptions, meta, setMeta, credits = [], hasFocus = false, pixelExport = false, children
 }) {
   const timed = hasTimeline(timeline);
   const update = (patch) => setOptions({ ...options, ...patch });
@@ -25,22 +25,18 @@ export function SharePanel({
   const gif = ['gif', 'webm'].includes(options.format);
   return (
     <>
-      {!!credits.length && <div className="panel-section"><h3>Data attribution</h3><p className="dim small">World Bank provider credits, observation year, vintage and terms are included in image exports and data files.</p><details><summary>Inspect included sources</summary>{credits.map(credit => <p className="small" key={credit.source_url}>{credit.attribution} · {credit.license}</p>)}</details></div>}
       {urlExportEnabled && <div className="panel-section">
         <h3>Link</h3>
-        <button className="btn primary wide" onClick={onCopyLink}>
+        <button className="btn wide" onClick={onCopyLink}>
           {shareOptions?.viewOnly ? '🔗 Copy view-only link' : '🔗 Copy shareable link'}
         </button>
-        <div className="dim small">The data, colors, and view travel inside the URL. Open it anywhere to restore this map.</div>
+        <div className="dim small">The whole map travels inside the link, including its data.</div>
         {!readOnly && (
           <label className="check">
             <input type="checkbox" checked={!!shareOptions?.viewOnly}
               onChange={(e) => setShareOptions({ ...shareOptions, viewOnly: e.target.checked })} />
             View only — the recipient can explore but not edit
           </label>
-        )}
-        {!readOnly && !timed && (
-          <div className="dim small">The area of focus and the current view travel with the link.</div>
         )}
         {!readOnly && timed && (
           <>
@@ -49,17 +45,15 @@ export function SharePanel({
                 onChange={(e) => setShareOptions({ ...shareOptions, interactiveTimeline: e.target.checked })} />
               Interactive timeline
             </label>
-            <div className="dim small">
-              {shareOptions?.interactiveTimeline !== false
-                ? 'The dock opens on arrival and the recipient can play, scrub, set the speed, and turn the numbers on. The link opens on the year you are looking at now.'
-                : 'The link opens on the year you are looking at now and stays there. The data still travels with it; only the controls are withheld.'}
-            </div>
+            {shareOptions?.interactiveTimeline === false && <div className="dim small">
+              Opens on the current year with no playback controls. Every year’s data is still in the link.
+            </div>}
           </>
         )}
         {!readOnly && shareOptions?.viewOnly && (
           <div className="share-meta">
             <div className="dim small">
-              Optional. Shown in the banner at the top of the shared view.
+              Optional banner details.
             </div>
             {META_FIELDS.map(([key, label, placeholder]) => (
               <label className="control-label" key={key}>{label}
@@ -71,21 +65,15 @@ export function SharePanel({
               </label>
             ))}
             <p className="callout small">
-              View-only is a restriction in this interface, not encryption. The data still
-              travels inside the link, so anyone determined to read it can. Do not use it for
-              anything confidential.
+              View-only hides the editing controls but does not protect the data: anyone can
+              extract it from the link. Do not share anything confidential this way.
             </p>
           </div>
         )}
       </div>}
 
-      <div className="panel-section export-subsection">
-        <h3>Export</h3>
-        <div className="dim small">
-          An image of the view as it is framed right now, or the dataset itself as a file.
-        </div>
-
-        <h4>Image</h4>
+      <div className="panel-section">
+        <h3>Image or animation</h3>
         <div className="btn-group wide">
           {EXPORT_FORMATS.map((f) => (
             <button key={f.id} className={`btn ${options.format === f.id ? 'active' : ''}`}
@@ -99,11 +87,11 @@ export function SharePanel({
             onChange={(e) => update({ legend: e.target.checked })} />
           Include the color scale and legend
         </label>
-        <label className="check">
-          <input type="checkbox" checked={options.caption} disabled={!timed}
+        {timed && <label className="check">
+          <input type="checkbox" checked={options.caption}
             onChange={(e) => update({ caption: e.target.checked })} />
-          Stamp the year {timed ? '' : '(needs a timeline)'}
-        </label>
+          Stamp the year
+        </label>}
 
         {!gif && (
           <label className="control-label">Resolution
@@ -164,13 +152,13 @@ export function SharePanel({
           <label className="control-label">Title<input value={meta?.title || ''} onChange={(event) => setMeta({ ...(meta || {}), title: event.target.value })} /></label>
           <label className="control-label">Source<input value={meta?.source || ''} onChange={(event) => setMeta({ ...(meta || {}), source: event.target.value })} /></label>
         </div>}
-        <label className="check" title="Leave the focused area's outline and dimming out of the image">
+        {hasFocus && <label className="check" title="Leave the focused area's outline and dimming out of the image">
           <input type="checkbox" checked={options.highlight !== false}
             onChange={(e) => update({ highlight: e.target.checked })} />
           Highlight the area of focus
-        </label>
+        </label>}
 
-        {exporting ? (
+        {exporting && !pixelExport ? (
           <div className="export-progress">
             <div className="dim small" aria-live="polite">
               {exporting}
@@ -184,23 +172,27 @@ export function SharePanel({
             <button className="btn wide" onClick={onCancelExport}>Cancel export</button>
           </div>
         ) : (
-          <button className="btn primary wide" disabled={gif && !timed} onClick={onExport}>
+          <button className="btn primary wide" disabled={!!exporting || (gif && !timed)} onClick={onExport}>
             Export {format.label}
           </button>
         )}
-        <div className="dim small">Standard image exports carry the Terra Cognita mark in the top-right corner.</div>
+        <div className="dim small">Includes a small Terra Cognita mark.</div>
 
-        <h4>Data files</h4>
+      </div>
+
+      {children}
+
+      <div className="panel-section">
+        <h3>Data files</h3>
         <button className="btn wide" onClick={onExportJSON}>Download JSON project</button>
         <button className="btn wide" onClick={onExportCSV}>{timed ? 'Download observation CSV' : 'Download CSV values'}</button>
-        {!readOnly && <button className="btn wide" onClick={onOpenData}>Open Create…</button>}
-        <div className="dim small">
-          JSON preserves the editable project and its sources. Timeline CSV lists observations,
-          units and provenance for analysis; use JSON to restore a complete timeline project.
-        </div>
-
-        <div className="dim small">Exporting the {view === 'globe' ? '3D globe' : '2D map'} exactly as it is framed right now.</div>
+        <div className="dim small">JSON reopens as an editable project. CSV is for analysis.</div>
       </div>
+
+      {!!credits.length && <details className="panel-section">
+        <summary>Included data credits</summary>
+        {credits.map((credit) => <p className="small" key={credit.source_url}>{credit.attribution} · {credit.license}</p>)}
+      </details>}
     </>
   );
 }

@@ -12,7 +12,7 @@ const STEPS = [
   {
     n: '02',
     title: 'Add data',
-    body: 'Drop in a CSV or JSON keyed by ISO code or region name. Download a template listing every code the importer accepts — 251 national, 4,596 subnational.'
+    body: 'Drop in a CSV or JSON keyed by ISO code or region name. Download a template listing every code the importer accepts.'
   },
   {
     n: '03',
@@ -22,38 +22,23 @@ const STEPS = [
   {
     n: '04',
     title: 'Export or share',
-    body: 'Save a PNG, JPEG, or animated GIF, or copy a link that carries the whole visualization. Share it view-only when you want it looked at, not edited.'
+    body: 'Save a PNG, JPEG, or animated GIF, or copy a link that carries the whole visualization. Links can be view-only.'
   }
 ];
 
+// Only what the steps above do not already say.
 const FEATURES = [
   {
-    title: '3D globe and 2D map',
-    body: 'The same data on a WebGL globe or six 2D projections — Natural Earth, Robinson, Winkel Tripel, Mercator, Equirectangular, Van der Grinten.'
+    title: 'World Bank data built in',
+    body: 'Map GDP, population, GDP per capita, and life expectancy by year, and open a guide to any country.'
   },
   {
     title: 'National and subnational',
-    body: '251 countries and 4,596 first-level subdivisions, with full 10m coastlines dissolved from one shared topology so both views agree exactly.'
-  },
-  {
-    title: 'Choropleths that read the data',
-    body: 'Numeric and categorical fields are detected on import. Sequential, diverging, and custom two- or three-colour ramps, with clamps and a live legend.'
-  },
-  {
-    title: 'An area of focus',
-    body: 'Mark one country, state, or province as the subject. Its boundary is outlined and everything around it recedes, in both views and in every export.'
-  },
-  {
-    title: 'Timelines',
-    body: 'One wide CSV — region down the first column, year across the top — becomes an animation. Lock the colour scale so frames stay comparable.'
-  },
-  {
-    title: 'Exports that carry context',
-    body: 'PNG, JPEG, or GIF at up to 3× resolution, with the colour scale, the active year, and value labels drawn exactly as they appear on screen.'
+    body: '251 countries and 4,596 first-level subdivisions, on a 3D globe or six 2D projections.'
   },
   {
     title: 'Private and offline-capable',
-    body: 'Everything runs in your browser. Nothing you import is uploaded, and the whole app can be saved as a single self-contained HTML file.'
+    body: 'Nothing you import is uploaded, and the whole app can be saved as a single self-contained HTML file.'
   }
 ];
 
@@ -116,7 +101,7 @@ export default function Home({ path }) {
 
       <section className="site-shell home-features" aria-label="Features">
         <div className="home-section-head">
-          <h2>What is in it</h2>
+          <h2>Also included</h2>
         </div>
         <div className="feature-grid">
           {FEATURES.map((feature) => (
@@ -137,10 +122,6 @@ export default function Home({ path }) {
           <SiteLink to="/app" className="btn primary large">Go to app</SiteLink>
           <SiteLink to="/support" className="btn large">Read the guide</SiteLink>
         </div>
-        <p className="dim small">
-          Terra Cognita is part of{' '}
-          <span>Magna Opera</span>.
-        </p>
       </section>
     </SitePage>
   );

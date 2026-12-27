@@ -11,7 +11,6 @@ export { Tooltip } from './ui/overlays/Tooltip.jsx';
 export { ThemeSwitch } from './ui/common/ThemeSwitch.jsx';
 export { TimelinePanel } from './ui/timeline/TimelinePanel.jsx';
 export { FocusBar } from './ui/overlays/FocusBar.jsx';
-export { FocusSection } from './ui/panels/ExplorePanel.jsx';
 export { ExplorePanel } from './ui/panels/ExplorePanel.jsx';
 export { FieldSwitch } from './ui/overlays/FieldSwitch.jsx';
 export { WorkPanel } from './ui/panels/WorkPanel.jsx';

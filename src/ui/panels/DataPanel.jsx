@@ -1,4 +1,3 @@
-import { ProjectsPanel } from './ProjectsPanel.jsx';
 import { useState } from 'react';
 
 
@@ -72,42 +71,22 @@ export function LoadedData({ onDelete }) {
 }
 
 export function DataPanel({
-  draft, setDraft, onLoadJSON, onPickCSV, onPickJSON, onExportJSON, onExportCSV,
+  draft, setDraft, onLoadJSON, onPickFile,
   onExample, exampleBusy, onDeleteLoaded, jsonError
 }) {
-  // 'paste' opens the textarea; 'upload' hands straight to the file picker and
-  // closes again, because there is nothing further to show once the dialog is
-  // up.
-  const [mode, setMode] = useState(null);
+  const [pasting, setPasting] = useState(false);
   const { sources } = useStore(s => s);
+  const reports = [sources.data, ...Object.values(sources.series || {})].filter(source => source?.matching);
 
-  const chooseMode = (next) => {
-    if (next === 'upload') { setMode(null); onPickJSON(); return; }
-    setMode(next === mode ? null : next);
-  };
 
   return (
     <>
-      <ProjectsPanel />
       <div className="panel-actions">
-        <div className="json-menu">
-          <button className="btn primary" aria-expanded={mode === 'paste'}
-            onClick={() => setMode(mode ? null : 'menu')}>
-            Paste or upload <span aria-hidden="true">▾</span>
-          </button>
-          {mode === 'menu' && (
-            <div className="json-menu-list" role="group" aria-label="Load JSON">
-              <button className="btn" onClick={() => chooseMode('paste')}>Paste CSV / JSON</button>
-              <button className="btn" onClick={() => chooseMode('upload')}>Upload</button>
-            </div>
-          )}
-        </div>
-        <button className="btn" onClick={onPickCSV}>Upload CSV</button>
-        <button className="btn" onClick={onExportJSON}>Download JSON</button>
-        <button className="btn" onClick={onExportCSV}>Download CSV</button>
+        <button className="btn primary" onClick={onPickFile}>Import CSV or JSON</button>
+        <button className="btn" aria-expanded={pasting} onClick={() => setPasting((v) => !v)}>Paste data</button>
       </div>
 
-      {mode === 'paste' && (
+      {pasting && (
         <div className="json-paste">
           <textarea value={draft} onChange={(e) => setDraft(e.target.value)}
             aria-label="CSV or JSON to load"
@@ -118,22 +97,21 @@ export function DataPanel({
           {jsonError && <div className="warning small" role="alert">{jsonError}</div>}
           <div className="panel-actions">
             <button className="btn primary" disabled={!draft.trim()}
-              onClick={() => { if (onLoadJSON(draft)) setMode(null); }}>Load</button>
-            <button className="btn subtle" onClick={() => setMode(null)}>Cancel</button>
+              onClick={() => { if (onLoadJSON(draft)) setPasting(false); }}>Load</button>
+            <button className="btn subtle" onClick={() => setPasting(false)}>Cancel</button>
           </div>
         </div>
       )}
 
       <LoadedData onDelete={onDeleteLoaded} />
-      <section className="panel-section"><h3>Matching & validation</h3><p className="dim small">CSV uploads are reviewed before import. Check the key column, skipped identifiers and empty observations; missing values remain absent.</p>
-        {[sources.data, ...Object.values(sources.series || {})].filter(source => source?.matching).map((source, index) => <details key={index}><summary>{source.name || 'Pasted data'} · {source.matching.matched} matched · {source.matching.missed.length} unmatched</summary><p>{source.matching.years ? `${source.matching.years} observation years.` : 'Region fields matched against the current geography.'}</p><ul>{source.matching.missed.map((key, i) => <li key={i}>{key}</li>)}</ul></details>)}
-      </section>
+      {!!reports.length && <section className="panel-section"><h3>Matching</h3>
+        {reports.map((source, index) => <details key={index}><summary>{source.name || 'Pasted data'} · {source.matching.matched} matched · {source.matching.missed.length} unmatched</summary><p>{source.matching.years ? `${source.matching.years} observation years.` : 'Region fields matched against the current geography.'}</p><ul>{source.matching.missed.map((key, i) => <li key={i}>{key}</li>)}</ul></details>)}
+      </section>}
 
       <div className="panel-section">
-        <h3>Example CSVs</h3>
+        <h3>CSV templates</h3>
         <div className="dim small">
-          Every code the importer accepts, one row per region, with an empty column to fill in.
-          Codes are ISO 3166-1 alpha-3 for countries and ISO 3166-2 for subdivisions.
+          Every accepted region code, with empty columns to fill in.
         </div>
         <div className="example-grid">
           <button className="btn" disabled={exampleBusy} onClick={() => onExample('countries', 'codes')}>National codes</button>

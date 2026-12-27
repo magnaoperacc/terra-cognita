@@ -15,9 +15,9 @@ export function AppearancePanel() {
   const resolved = getMapPalette(theme, mapColors);
   const update = (key, value) => set({ mapColors: { ...getState().mapColors, [key]: value } });
   const rows = [
-    ['water', 'Water', 'Ocean, rivers, and lakes use one uniform color.'],
-    ['land', 'Default land', 'Used wherever data or a manual override does not set a fill.'],
-    ['border', 'Borders', 'Country and province outlines.']
+    ['water', 'Water', 'Ocean, rivers, and lakes.'],
+    ['land', 'Default land', 'Regions without data.'],
+    ['border', 'Borders', 'Region outlines.']
   ];
   return (
     <div className="appearance-block">

@@ -4,7 +4,6 @@ import { commit, getState, normalizeTimeline, set, useStore } from '../../store.
 import { loadWorldBank } from '../../worldBankCache.js';
 import { countryInsightIndex, countryObservation } from '../../countryInsights.js';
 import { formatNumber } from '../../choropleth.js';
-import { RegionPicker } from '../common/RegionPicker.jsx';
 import { RegionPanel } from '../common/RegionPanel.jsx';
 import { TrendChart } from './AtlasCharts.jsx';
 import { AtlasPanel, AtlasCountryDetail } from './AtlasPanel.jsx';
@@ -30,18 +29,15 @@ export function presentDayEarth() {
     focus: null, shareMeta: null });
   set({ playing: false, frameIndex: 0 });
 }
-export function CountryExplorer({ regions, onPick, readOnly, onNotice }) {
+export function CountryExplorer({ readOnly, onNotice }) {
   const atlas = useStore(s => s.atlas);
-  const [showData, setShowData] = useState(!!atlas);
   return <>
-    <p className="atlas-intro">Explore present-day Earth. Hover over a country for key figures, a historical trend and rankings. Select it for a country guide.</p>
-    <RegionPicker regions={regions} onPick={onPick} label="Search country guides" placeholder="Find a country…" />
-    <p className="dim small">Country guides include location, capital, leading exports and Wikipedia. Observation years vary by source.</p>
-    {atlas && !readOnly && <button className="btn wide" onClick={presentDayEarth}>Return to present-day Earth</button>}
-    <section className="panel-section">
-      <button className="btn wide" aria-expanded={showData} onClick={() => setShowData(value => !value)}>World Bank data maps {showData ? '−' : '+'}</button>
-      {showData && <AtlasPanel readOnly={readOnly} onNotice={onNotice} />}
-    </section>
+    <p className="atlas-intro">Select a country on the map, or search above, for its guide.</p>
+    {/* A shared scene without an indicator has nothing to offer here. */}
+    {(atlas || !readOnly) && <section className="panel-section">
+      <h3>World Bank maps</h3>
+      <AtlasPanel readOnly={readOnly} onNotice={onNotice} onClear={presentDayEarth} />
+    </section>}
   </>;
 }
 
@@ -84,8 +80,8 @@ export function CountryIndicators({ regionKey, compact = false }) {
 const ignoreMapDismiss = target => !!target.closest('.view-canvas');
 export function ExplorerCountryDetail({ region, onClose, onFocus, isFocus }) {
   const atlas = useStore(s => s.atlas);
-  if (atlas) return <AtlasCountryDetail region={region} onClose={onClose} onFocus={onFocus} isFocus={isFocus} onClearFocus={onClose} ignoreDismiss={ignoreMapDismiss}><CountryFacts region={region} /></AtlasCountryDetail>;
-  return <RegionPanel region={region} onClose={onClose} onFocus={onFocus} isFocus={isFocus} onClearFocus={onClose} ignoreDismiss={ignoreMapDismiss} readOnly>
+  if (atlas) return <AtlasCountryDetail region={region} onClose={onClose} onFocus={onFocus} isFocus={isFocus} ignoreDismiss={ignoreMapDismiss}><CountryFacts region={region} /></AtlasCountryDetail>;
+  return <RegionPanel region={region} onClose={onClose} onFocus={onFocus} isFocus={isFocus} ignoreDismiss={ignoreMapDismiss} readOnly>
     <CountryFacts region={region} />
     <CountryIndicators regionKey={region.key} />
   </RegionPanel>;
