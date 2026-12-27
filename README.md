@@ -140,8 +140,8 @@ Natural Earth v5 assigns Crimea and Sevastopol to Russia. `SOVEREIGNTY_FIXES` in
 
 Terra Cognita is a **Magna Opera** project, and the token system keeps that relationship in the files:
 
-- `src/brand/magna-opera/colors.css` is the parent source of truth for color, typography, spacing, shape, layout, shadows, focus, and motion. It is copied from the handoff unmodified.
-- `src/brand/carta-datum/carta-datum.css` `@import`s the parent and its `compatibility/cu-aliases.css`, then adds the product's cartographic roles. Preserve that import rather than copying values across, so Terra Cognita inherits future Magna Opera changes.
+- `src/brand/magna-opera/colors.css` is the parent source of truth for color, typography, spacing, shape, layout, shadows, focus, and motion. Keep it unmodified.
+- `src/brand/terra-cognita/terra-cognita.css` `@import`s the parent and its `compatibility/cu-aliases.css`, then adds the product's cartographic roles. Preserve that import rather than copying values across, so Terra Cognita inherits future Magna Opera changes.
 
 Use `--cu-*` for shared brand decisions — color, type, spacing, radii, shadows, focus, motion — and `--cd-*` for mapping roles: `--cd-land`, `--cd-water`, `--cd-grid`, `--cd-boundary`, `--cd-selection`, `--cd-no-data`, `--cd-tooltip`, `--cd-tooltip-text`. Do not add a second theme system or a parallel set of hard-coded interface colors.
 

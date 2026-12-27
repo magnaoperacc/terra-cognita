@@ -8,7 +8,7 @@ import { AdminStore } from '../server/admin/store.mjs';
 import { adminMiddleware } from '../server/admin/middleware.mjs';
 
 async function fixture(t, options = {}) {
-  const directory = await mkdtemp(join(tmpdir(), 'carta-admin-'));
+  const directory = await mkdtemp(join(tmpdir(), 'terra-admin-'));
   const store = new AdminStore(directory);
   const middleware = adminMiddleware({ store, password: 'test-password', ...options });
   const server = createServer((req, res) => middleware(req, res, () => res.writeHead(404).end()));
@@ -36,7 +36,7 @@ test('server guard, login, CSRF, session cookie and logout', async t => {
   assert.equal((await request('/api/admin/login', { password: 'wrong' })).status, 401);
   assert.equal((await request('/api/admin/login', { password: 'test-password' }, { origin: 'https://evil.example' })).status, 403);
   const response = await login();
-  assert.match(response.headers.get('set-cookie'), /__Host-carta_admin=[0-9a-f]{64}; Path=\/; HttpOnly; Secure; SameSite=Lax; Max-Age=28800/);
+  assert.match(response.headers.get('set-cookie'), /__Host-terra_admin=[0-9a-f]{64}; Path=\/; HttpOnly; Secure; SameSite=Lax; Max-Age=28800/);
   assert.equal(response.headers.get('cache-control'), 'no-store');
   const redirect = await request('/admin'); assert.equal(redirect.status, 302); assert.equal(redirect.headers.get('location'), '/app?admin=1');
   assert.equal((await request('/api/admin/flags', { flag: true }, { origin: 'https://evil.example' })).status, 403);

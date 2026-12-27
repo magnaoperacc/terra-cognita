@@ -224,7 +224,7 @@ function GlobeView({ regions, rivers, lakes, onSelect, onHover, colorForRegion, 
     setTimeout(() => clearInterval(settle), 15000);
 
     const fly = (e) => globe.pointOfView({ lat: e.detail.lat, lng: e.detail.lng, altitude: 1.4 }, 1000);
-    window.addEventListener('idg-fly', fly);
+    window.addEventListener('terra-fly', fly);
 
     const landFlight = () => {
       if (!document.hidden || !flightTargetRef.current) return;
@@ -345,7 +345,7 @@ function GlobeView({ regions, rivers, lakes, onSelect, onHover, colorForRegion, 
 
     return () => {
       clearInterval(settle);
-      window.removeEventListener('idg-fly', fly);
+      window.removeEventListener('terra-fly', fly);
       document.removeEventListener('visibilitychange', landFlight);
       globe.controls().removeEventListener('change', notify);
       el.removeEventListener('pointermove', onPointerMove);
