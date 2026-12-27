@@ -4,7 +4,7 @@ import { createSpin, heroPaths, HERO_SIZE } from './hero.js';
 import land from './hero-land.json';
 
 // ---------------------------------------------------------------------------
-// The turning globe behind the landing page headline, and the way into the app.
+// The turning globe beside the landing page headline, and the way into the app.
 //
 // Its land comes from `scripts/prepare-hero-land.mjs`: the 110m Natural Earth
 // countries dissolved to one shape, simplified hard and rounded to a tenth of a
