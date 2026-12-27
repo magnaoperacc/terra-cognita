@@ -5,6 +5,7 @@ import { loadWorldBank, refreshWorldBank } from '../../worldBankCache.js';
 import { yearAt } from '../../timeline.js';
 import { formatNumber } from '../../choropleth.js';
 import { CalculationSelect } from '../common/CalculationSelect.jsx';
+import { SearchSelect } from '../common/SearchSelect.jsx';
 import { RegionPanel } from '../common/RegionPanel.jsx';
 import { download } from '../common/download.jsx';
 import { CountryScatter, TrendChart } from './AtlasCharts.jsx';
@@ -66,12 +67,15 @@ export function AtlasPanel({ readOnly, onNotice, onClear }) {
         <section className="panel-section"><h3>About this indicator</h3><p className="atlas-code">{a.code}</p>
           <div className="atlas-stats"><span><strong>{coverage}</strong> mapped observations · {year || 'choose a year'}</span><span><strong>{a.latestYear}</strong> latest available year</span></div>
           <p className="dim small">Unit: {a.unit}. Gaps are missing observations, never estimates.</p>
-          {!readOnly && <label className="control-label">Map scale<select value={state.choropleth.scale} onChange={event => commit({ choropleth: { ...state.choropleth, scale: event.target.value } })}><option value="linear">Linear</option><option value="log">Logarithmic · positive values</option><option value="quantile">Quantiles</option></select></label>}
+          {!readOnly && <SearchSelect label="Map scale" value={state.choropleth.scale} onChange={scale => commit({ choropleth: { ...state.choropleth, scale } })}
+            options={[{ value: 'linear', label: 'Linear' }, { value: 'log', label: 'Logarithmic · positive values' }, { value: 'quantile', label: 'Quantiles' }]} />}
           <details><summary>Definition, source & rights</summary><p>{a.definition}</p><p><strong>Providers:</strong> {a.sourceOrganization}</p><p>World Bank · World Development Indicators · API source 2</p><p>Retrieved {a.retrievedAt.slice(0, 10)} · API last updated {a.lastUpdated || 'not supplied'}</p><p><a href={a.url} target="_blank" rel="noreferrer">Indicator and license</a> · <a href={a.termsUrl} target="_blank" rel="noreferrer">Data terms</a> · <a href={a.apiUrl} target="_blank" rel="noreferrer">API observations</a></p><p>{a.licenseCaveat}</p><p className="callout">Values use the World Bank’s statistical economies and the modern map. This crosswalk makes no claim about borders or historical ownership.</p></details>
         </section>
         {!readOnly && <section className="panel-section"><h3>Compare indicators</h3>
-          <label className="control-label">Indicator B<select value={atlas.b} onChange={event => change({ b: event.target.value, mode: event.target.value ? 'chart' : 'single' })}><option value="">Choose a second indicator…</option>{WDI_CATALOG.map(item => <option key={item.code} value={item.code}>{wbLabel(item)}</option>)}</select></label>
-          {b && <><label className="control-label">Comparison view<select value={atlas.mode} onChange={event => change({ mode: event.target.value })}><option value="single">Indicator A map</option><option value="chart">Country A/B chart</option><option value="maps">Synchronized map A / map B</option><option value="calculate">Calculated map</option></select></label>
+          <SearchSelect label="Indicator B" value={atlas.b} onChange={code => change({ b: code, mode: code ? 'chart' : 'single' })}
+            options={[{ value: '', label: 'Choose a second indicator…' }, ...WDI_CATALOG.map(item => ({ value: item.code, label: wbLabel(item) }))]} />
+          {b && <><SearchSelect label="Comparison view" value={atlas.mode} onChange={mode => change({ mode })}
+            options={[{ value: 'single', label: 'Indicator A map' }, { value: 'chart', label: 'Country A/B chart' }, { value: 'maps', label: 'Synchronized map A / map B' }, { value: 'calculate', label: 'Calculated map' }]} />
             {atlas.mode === 'calculate' && <CalculationSelect value={atlas.op} onChange={op => change({ op })} disabled={op => !!comparisonInfo(a, b, op).error} />}
             {atlas.mode === 'calculate' && a.dimension !== b.dimension && <p className="dim small">Different units: subtraction and percentages are unavailable. Ratio units: {comparisonInfo(a, b).unit}.</p>}
             <p className="dim small">Compares only the countries and years that both indicators cover.</p>
@@ -79,7 +83,8 @@ export function AtlasPanel({ readOnly, onNotice, onClear }) {
           </>}
         </section>}
         {atlas.mode === 'chart' && first && second && <CountryScatter a={first} b={second} year={year} selected={state.selection} onSelect={selection => set({ selection, playing: false })} />}
-        {a.retrievedAt === snapshot.retrievedAt && <details className="panel-section"><summary>Aggregates · separate from the map</summary><label className="control-label">World Bank group<select value={aggregate} onChange={event => setAggregate(event.target.value)}>{snapshot.countries.filter(country => country.region.id === 'NA' && a.observations.some(row => row.country === country.id)).map(country => <option key={country.id} value={country.id}>{country.name}</option>)}</select></label><p>{year}: {aggregateRow?.value == null ? '— No observation' : `${formatNumber(aggregateRow.value)} ${a.unit}`}</p><p className="dim small">Aggregate rows are not countries and do not color the map.</p></details>}
+        {a.retrievedAt === snapshot.retrievedAt && <details className="panel-section"><summary>Aggregates · separate from the map</summary><SearchSelect label="World Bank group" value={aggregate} onChange={setAggregate}
+          options={snapshot.countries.filter(country => country.region.id === 'NA' && a.observations.some(row => row.country === country.id)).map(country => ({ value: country.id, label: country.name }))} /><p>{year}: {aggregateRow?.value == null ? '— No observation' : `${formatNumber(aggregateRow.value)} ${a.unit}`}</p><p className="dim small">Aggregate rows are not countries and do not color the map.</p></details>}
         <details className="panel-section"><summary>Ingestion & identity report</summary><p>{a.report.total.toLocaleString()} rows · {a.report.nulls.toLocaleString()} null values · {a.report.aggregateRows.toLocaleString()} aggregate rows excluded from mapping.</p><p>{snapshot.crosswalk.entries.length} explicit country matches. {snapshot.crosswalk.unmatched.map(row => row.worldBankId).join(', ') || 'No unmatched identifiers'}.</p><ul>{snapshot.crosswalk.unmatched.map(row => <li key={row.worldBankId}>{row.name} ({row.worldBankId}): {row.reason}</li>)}</ul><p>{a.report.revisionBaseline ? `${a.report.revisions.length} revised observations since ${a.report.revisionBaseline}.` : 'Initial snapshot; no earlier vintage is available for revision comparison.'}</p>
           <button className="btn" onClick={() => download('world-bank-ingestion-report.json', JSON.stringify({ retrievedAt: snapshot.retrievedAt, crosswalk: snapshot.crosswalk, indicators: Object.fromEntries(Object.entries(snapshot.indicators).map(([code, indicator]) => [code, indicator.report])) }, null, 2), 'application/json')}>Download full report and crosswalk</button>
         </details>

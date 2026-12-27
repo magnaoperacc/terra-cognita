@@ -1,4 +1,5 @@
 import { ColorPicker } from '../common/ColorPicker.jsx';
+import { SearchSelect } from '../common/SearchSelect.jsx';
 import { useState } from 'react';
 import { useStore } from '../../store.js';
 import { exportProjection, qualityValue } from '../../mapProjections.js';
@@ -50,12 +51,8 @@ export function PixelMapPanel({ busy, progress, onExport, onCancelExport }) {
       <button className="btn" aria-label={`Move ${layer} toward bottom`} disabled={index === 0} onClick={() => move(index, -1)}>↑</button>
       <button className="btn" aria-label={`Move ${layer} toward top`} disabled={index === options.order.length - 1} onClick={() => move(index, 1)}>↓</button>
     </li>)}</ol>
-    <label className="control-label">Export
-      <select value={options.output} onChange={e => update({ output: e.target.value })}>
-        <option value="composite">Combined map</option>
-        {PIXEL_LAYERS.map(layer => <option key={layer} value={layer}>{layer} layer (transparent PNG)</option>)}
-      </select>
-    </label>
+    <SearchSelect label="Export" value={options.output} onChange={output => update({ output })}
+      options={[{ value: 'composite', label: 'Combined map' }, ...PIXEL_LAYERS.map(layer => ({ value: layer, label: `${layer} layer (transparent PNG)` }))]} />
     {progress && <div role="status">{progress}<button className="btn wide" onClick={onCancelExport}>Cancel export</button></div>}
     <button className="btn wide" disabled={busy} onClick={() => onExport(options)}>Export pixel PNG</button>
     <p className="dim small">Borders and black outlines use the selected pixel thickness at every resolution. Rivers and lakes use the water color. Labels, shading, and decorations are omitted.</p>

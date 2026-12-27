@@ -2,6 +2,10 @@ import { normalizePoints } from '../../points.js';
 import { useMemo, useState } from 'react';
 import { buildMatcher } from '../../parsers.js';
 import { WorkPanel } from '../panels/WorkPanel.jsx';
+import { SearchSelect } from '../common/SearchSelect.jsx';
+
+const ROLES = [['region', 'Region key'], ['value', 'Value field'], ['color', 'Color'], ['ignore', 'Ignore'], ['latitude', 'Latitude'], ['longitude', 'Longitude']]
+  .map(([value, label]) => ({ value, label }));
 
 export function CSVPreview({ rows, regions, onConfirm, onClose }) {
   const [mapping, setMapping] = useState(() => rows[0].map((header, index) =>
@@ -25,9 +29,8 @@ export function CSVPreview({ rows, regions, onConfirm, onClose }) {
     <p>{rows.length - 1 - missed.length} of {rows.length - 1} rows matched</p>
     <div className="preview-table"><table><thead><tr>{rows[0].map((header, index) => <th key={index}>
       {header || `Column ${index + 1}`}
-      <select aria-label={`Role for ${header || `column ${index + 1}`}`} value={mapping[index]} onChange={(event) => {
-        setMapping(mapping.map((role, i) => i === index ? event.target.value : role));
-      }}><option value="region">Region key</option><option value="value">Value field</option><option value="color">Color</option><option value="ignore">Ignore</option><option value="latitude">Latitude</option><option value="longitude">Longitude</option></select>
+      <SearchSelect hideLabel label={`Role for ${header || `column ${index + 1}`}`} value={mapping[index]} options={ROLES}
+        onChange={(next) => setMapping(mapping.map((role, i) => i === index ? next : role))} />
     </th>)}</tr></thead><tbody>{rows.slice(1, 6).map((row, i) => <tr key={i}>{rows[0].map((_, j) => <td key={j}>{row[j]}</td>)}</tr>)}</tbody></table></div>
     {!valid && <p role="alert">Choose exactly one region key and at most one color column.</p>}
     {missed.length > 0 && <details><summary>Unmatched identifiers ({missed.length})</summary><ul>{missed.map((id, i) => <li key={i}>{id}</li>)}</ul></details>}
