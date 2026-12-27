@@ -1,18 +1,24 @@
+import { useEffect } from 'react';
 import { SitePage, SiteLink } from './SiteChrome.jsx';
 import { CONTACT_LINKS } from './contact.js';
 
 const SECTIONS = [
   ['getting-started', 'Getting started'],
   ['exploring', 'Exploring and selecting regions'],
+  ['world-bank', 'World Bank maps and comparisons'],
   ['importing', 'CSV and JSON import'],
+  ['points', 'Latitude and longitude points'],
   ['colouring', 'Colouring and scales'],
+  ['calculated', 'Calculated fields'],
   ['timelines', 'Timelines'],
+  ['focus', 'Area of focus'],
   ['exporting', 'Exporting'],
-  ['sharing', 'View-only sharing'],
+  ['sharing', 'Share links and view-only'],
   ['mobile', 'Mobile use'],
   ['offline', 'Offline use'],
   ['troubleshooting', 'Troubleshooting'],
-  ['feedback', 'Bug reports and feature requests']
+  // There is nowhere to send a report until contact.js lists somewhere.
+  ...(CONTACT_LINKS.length ? [['feedback', 'Bug reports and feature requests']] : [])
 ];
 
 function Section({ id, title, children }) {
@@ -28,6 +34,13 @@ function Section({ id, title, children }) {
 }
 
 export default function Support({ path }) {
+  // The browser looks for #section before React has drawn it, so a link
+  // straight to a section has to be followed once the page exists.
+  useEffect(() => {
+    const id = location.hash.slice(1);
+    if (id) document.getElementById(id)?.scrollIntoView();
+  }, []);
+
   return (
     <SitePage
       path={path}
@@ -47,77 +60,174 @@ export default function Support({ path }) {
         <div className="prose support-body">
           <Section id="getting-started" title="Getting started">
             <p>
-              Open <SiteLink to="/app">the app</SiteLink>. Nothing is installed and no account is
-              created; the workspace loads a world map and everything after that happens on your
-              machine.
+              Open <SiteLink to="/app">the app</SiteLink>. There is nothing to install and no
+              account to create. The data you import stays in your browser unless you export it
+              or share it.
             </p>
             <p>
-              The workspace has two destinations. <strong>Explore</strong> is for country guides
-              and World Bank maps. <strong>Create</strong> is for your own map, in two
-              steps: <strong>Data</strong> and <strong>Style</strong>. <strong>View</strong> and{' '}
-              <strong>Export</strong> work on either one. Press <kbd>Escape</kbd> to close a panel;{' '}
-              <em>Open panel</em> brings it back.
+              The workspace has two destinations. <strong>Explore</strong> has country guides and
+              World Bank maps. <strong>Create</strong> is for your own map, in two
+              steps: <strong>Data</strong> and <strong>Style</strong>. Each keeps its own map, so
+              switching between them loses nothing. <strong>View</strong> and{' '}
+              <strong>Export</strong> work on whichever one is open.
+            </p>
+            <p>
+              Press <kbd>Escape</kbd> to close a panel; <strong>Open panel</strong> brings back the Explore
+              or Create one. Undo and redo are <kbd>⌘Z</kbd> and <kbd>⇧⌘Z</kbd>, or{' '}
+              <kbd>Ctrl+Z</kbd> and <kbd>Ctrl+Shift+Z</kbd>. They cover data and styling, not
+              View settings.
+            </p>
+            <p>
+              Every dropdown has a search box: open it and type to narrow the list.
             </p>
             <p>
               Your work is saved in this browser automatically. The project menu beside the search
-              box names, duplicates, and switches between saved projects. Undo and redo are{' '}
-              <kbd>⌘Z</kbd> / <kbd>⇧⌘Z</kbd>.
+              box creates, names, duplicates, deletes, and switches between projects.
             </p>
           </Section>
 
           <Section id="exploring" title="Exploring and selecting regions">
             <ul>
-              <li><strong>3D globe</strong> — drag to rotate, scroll to zoom. Set the rotation in turns per minute under <strong>View</strong>; zero holds it still.</li>
-              <li><strong>2D map</strong> — drag to pan, scroll to zoom, and choose from six projections under <strong>View</strong>: Natural Earth, Robinson, Winkel Tripel, Mercator, Equirectangular, and Van der Grinten.</li>
-              <li><strong>Detail</strong> (Create → View) — <em>National</em> shows 251 countries; <em>Subnational</em> shows 4,596 first-level subdivisions (states, provinces, oblasts, prefectures).</li>
-              <li><strong>Hover</strong> shows a region’s values. In Explore it shows key figures, trends, and rankings for the country.</li>
-              <li><strong>Click</strong> opens a country guide in Explore. In Create it opens the region panel, where you can set a manual colour or add your own label/value fields.</li>
-              <li><strong>Search</strong> matches a name, an ISO code, or an administrative code, and flies the globe to the result.</li>
-              <li><strong>Layers</strong> — rivers, lakes, and a graticule, under <strong>View</strong>.</li>
+              <li><strong>3D globe</strong>: drag to rotate, scroll to zoom. Set the rotation in turns per minute under <strong>View</strong>; zero holds it still.</li>
+              <li><strong>2D map</strong>: drag to pan, scroll to zoom, and choose from six projections under <strong>View</strong>: Natural Earth, Robinson, Winkel Tripel, Mercator, Equirectangular, and Van der Grinten.</li>
+              <li><strong>Hover</strong> shows a region’s values. In Explore, before you pick an indicator, it shows key figures, trends, and rankings for the country.</li>
+              <li><strong>Click</strong> in Explore opens a country guide and zooms to the country; closing the guide puts the view back. In Create it opens the region panel, where you can set a manual colour or add your own label and value fields.</li>
+              <li><strong>Search</strong> matches a name, an ISO code, or an administrative code, and opens the result. The view moves to it in Explore and on the globe; in Create, the 2D map highlights it without moving.</li>
+              <li><strong>Detail</strong> (Create → View): <strong>National</strong> shows 251 countries and territories; <strong>Subnational</strong> shows 4,596 first-level subdivisions such as states, provinces, and prefectures.</li>
+              <li><strong>Layers</strong>: rivers, lakes, and a graticule, under <strong>View</strong>.</li>
             </ul>
           </Section>
 
+          <Section id="world-bank" title="World Bank maps and comparisons">
+            <p>
+              In <strong>Explore</strong>, choose GDP, Population, GDP per capita, or Life
+              expectancy. The map opens on the latest year, and the timeline along the bottom goes
+              back to 1960. <strong>Clear indicator map</strong> returns to the plain map.
+            </p>
+            <p>To compare two indicators, choose a second one under <strong>Compare indicators</strong>, then a comparison view:</p>
+            <ul>
+              <li><strong>Country A/B chart</strong> plots each country by both values. Select a point to open that country.</li>
+              <li><strong>Synchronized map A / map B</strong> shows two 2D maps that move together. The 3D globe shows indicator A only.</li>
+              <li><strong>Calculated map</strong> colours countries by A divided by B, A minus B, or A as a percentage of B. The last two need indicators in the same unit, so they are unavailable for the different units offered here.</li>
+            </ul>
+            <p>
+              Comparisons use only the countries and years that both indicators cover. Gaps are
+              missing observations and are never estimated.
+            </p>
+            <p>
+              The figures are a dated copy stored with the app, not a live feed. The retrieval date
+              is above the map, and <strong>Data version</strong> can check for a newer published copy.
+              Definitions, providers, and licence terms are under <strong>Definition, source &amp;
+              rights</strong>.
+            </p>
+          </Section>
+
           <Section id="importing" title="CSV and JSON import">
-            <p>Open <strong>Create → Data</strong> and choose <em>Import CSV or JSON</em>, or drop a file on the map. The importer expects the region in the first column:</p>
-            <pre>{`code,value
+            <p>Open <strong>Create → Data</strong> and choose <strong>Import CSV or JSON</strong>, drop a file on the map, or use <strong>Paste data</strong>. A simple file has one row per region:</p>
+            <pre>{`code,GDP
 USA,29298013000000
 CAN,2242182000000
 Japan,4204494000000`}</pre>
+            <h3>Check the columns</h3>
+            <p>
+              A CSV opens a preview first, with the number of rows that matched and a role for
+              each column:
+            </p>
             <ul>
-              <li>The first column matches an <strong>ISO 3166-1 alpha-3</strong> code (national), an <strong>ISO 3166-2</strong> code (subnational), an administrative code, or the region’s name.</li>
-              <li>A column named <code>color</code>, <code>colour</code>, <code>fill</code>, or <code>hex</code> sets that region’s colour directly.</li>
-              <li>Every other column becomes a data field you can colour by.</li>
-              <li>Numbers may carry units: <code>$1.2T</code>, <code>18.4%</code>, <code>(3,200)</code>, and <code>42 million</code> all parse.</li>
+              <li><strong>Region key</strong> identifies the region. The first column gets this role; if yours is elsewhere, give that column the role and change the first one. Exactly one column must have it.</li>
+              <li><strong>Value field</strong> becomes a field you can colour by.</li>
+              <li><strong>Color</strong> paints the region directly, with a hex code such as <code>#c0392b</code>. A column named <code>color</code>, <code>colour</code>, <code>fill</code>, or <code>hex</code> gets this role.</li>
+              <li><strong>Ignore</strong> leaves the column out.</li>
+              <li><strong>Latitude</strong> and <strong>Longitude</strong> import <a href="#points">points</a> instead of regions.</li>
             </ul>
             <p>
-              Not sure which codes are accepted? <strong>Data → CSV templates</strong> downloads a
-              template with every code the importer recognises — 251 national and 4,596
-              subnational — one row each, with an empty column to fill in.
+              Rows that match nothing are listed in the preview and skipped. Importing again adds to
+              the map: a field with the same name is updated, and the rest are kept.
+            </p>
+            <h3>Naming regions</h3>
+            <p>
+              Codes are the safest choice: three-letter ISO codes such as <code>USA</code> at
+              National detail, and ISO 3166-2 codes such as <code>US-CA</code> at Subnational. Names
+              must match the map’s spelling, so <code>United States of America</code> works and{' '}
+              <code>United States</code> does not. Set the detail level under <strong>View</strong>{' '}
+              before importing.
             </p>
             <p>
-              JSON import takes either a plain object keyed by region, or a full exported
-              workspace. <em>Download JSON project</em>, under <strong>Export</strong>, produces the latter, so an exported file loads
-              straight back in.
+              <strong>Data → CSV templates</strong> downloads every accepted code, national or
+              subnational, with empty columns for one value or for eleven years.
             </p>
+            <h3>Writing numbers</h3>
+            <ul>
+              <li><code>$1.2T</code>, <code>18.4%</code>, <code>(3,200)</code>, and <code>42 million</code> all work. The short forms are K, M, B, and T; brackets mean a negative number.</li>
+              <li>Use a point for decimals. Commas are read as thousands separators, so <code>1,5</code> becomes 15.</li>
+              <li>Columns may be separated by commas, semicolons, or tabs.</li>
+            </ul>
+            <h3>JSON</h3>
+            <p>
+              <strong>Download JSON project</strong>, under <strong>Export</strong>, makes a file that loads
+              straight back in with both your Explore and Create maps. You can also write region
+              data by hand, using codes rather than names:
+            </p>
+            <pre>{`{
+  "USA": { "fields": [{ "k": "GDP", "v": "$27.4T" }] },
+  "CAN": { "color": "#c0392b" }
+}`}</pre>
+            <p>
+              JSON replaces rather than adds: hand-written data replaces your region data, and a
+              project file replaces the whole open project. Choose <strong>New project</strong> in the
+              project menu first to keep both. Undo also brings the previous map back.
+            </p>
+          </Section>
+
+          <Section id="points" title="Latitude and longitude points">
+            <p>A CSV with latitude and longitude columns adds dots to the map and the globe:</p>
+            <pre>{`name,lat,lng,size,color
+Nairobi,-1.29,36.82,8,#1f77b4
+Lima,-12.05,-77.04,5,#e76f51`}</pre>
+            <ul>
+              <li>The coordinates must be decimal degrees, in columns named <code>lat</code> or <code>latitude</code> and <code>lng</code>, <code>lon</code>, or <code>longitude</code>. Columns with other names can be given the role in the preview.</li>
+              <li><code>name</code>, <code>size</code> (2 to 30), and <code>color</code> (a six-digit hex code) are optional.</li>
+              <li>Points keep the size and colour in the file. Ramps and calculated fields apply to regions only.</li>
+              <li>Another import adds more points. Remove them all under <strong>Data → Loaded data</strong>.</li>
+            </ul>
           </Section>
 
           <Section id="colouring" title="Colouring and scales">
             <p>
-              Open <strong>Create → Style</strong>. Numeric and repeated categorical fields are detected
-              automatically after an import and appear in the field list with their own minimum
-              and maximum.
+              Open <strong>Create → Style</strong>. Fields that are mostly numbers, and text fields
+              whose values repeat, are detected automatically. A field needs values for at least two
+              regions. With several fields loaded and no timeline, the <strong>Showing</strong> button over
+              the map switches between them.
             </p>
             <ul>
-              <li><strong>Ramps</strong> — Blues, Viridis, Warm, Red ↔ Blue, Pink ↔ Green, Spectral, or a custom range where you pick the low, optional middle, and high colours.</li>
-              <li><strong>Scales</strong> — linear, quantile, or logarithmic. Log treats zero and negative values as no data.</li>
-              <li><strong>Clamps</strong> — set a minimum or maximum to stop one outlier flattening everything else. “Use the data extremes” resets them.</li>
+              <li><strong>Ramps</strong>: Blues, Viridis, Warm, Red ↔ Blue, Pink ↔ Green, Spectral, or a custom range where you pick the low, optional middle, and high colours. <strong>Reverse ramp</strong> flips any of them.</li>
+              <li><strong>Scales</strong>: linear, quantile, or log, for ramps that run from low to high. Quantile puts a similar number of regions in each of seven colours.</li>
+              <li><strong>Log</strong> treats zero and negative values as no data. If your field contains any, also set a minimum clamp above zero; otherwise the remaining values are coloured on a linear scale.</li>
+              <li><strong>Two-sided ramps</strong> (Red ↔ Blue, Pink ↔ Green, Spectral, and a custom range with a middle colour) have a <strong>Midpoint</strong> instead. They are always linear on each side of it, and the quantile and log settings do not change that.</li>
+              <li><strong>Clamps</strong>: set a minimum or maximum to stop one outlier flattening everything else. <strong>Use the data extremes</strong> resets them.</li>
+              <li><strong>Units</strong>: <strong>Unit shown before</strong> puts a symbol such as $ in front of plain numbers in the legend, tooltip, and map labels. Each field has its own, and it never changes the value.</li>
+              <li><strong>Numbers on the map</strong>: <strong>Show numbers on the map</strong> prints each region’s value, in full or shortened to <code>18.3T</code>. Where labels would overlap, the largest values are kept.</li>
               <li><strong>Categorical fields</strong> get one colour per category, each individually editable.</li>
-              <li><strong>Manual colours win.</strong> A colour set on a region in the region panel always overrides the choropleth for that region.</li>
+              <li><strong>Manual colours win.</strong> A colour set in the region panel or a Color column overrides the ramp for that region.</li>
             </ul>
             <p>
-              <strong>View</strong> sets the default land, water, and border colours. These
-              are theme defaults, not data — they never change a value or a computed colour.
+              <strong>View</strong> sets the default land, water, and border colours. They never
+              change a value or a computed colour.
             </p>
+          </Section>
+
+          <Section id="calculated" title="Calculated fields">
+            <p>
+              <strong>Create → Style → Calculated fields</strong> makes a new field from ones you
+              have loaded. Choose the fields and a calculation, give the result a name, and select{' '}
+              <strong>Add calculated field</strong>. Then pick it under <strong>Field</strong> to map it.
+            </p>
+            <ul>
+              <li><strong>Ratio</strong> is A divided by B, <strong>difference</strong> is A minus B, and <strong>A as % of B</strong> is the ratio times 100.</li>
+              <li><strong>Year-over-year change in A</strong> needs a timeline. It is this year’s value minus last year’s, in the field’s own unit, not a percentage.</li>
+              <li>A region is left blank when a value is missing or the calculation would divide by zero.</li>
+              <li>Only the timeline series on screen can be combined with other fields. To combine two measures, import them as columns of one ordinary CSV.</li>
+            </ul>
           </Section>
 
           <Section id="timelines" title="Timelines">
@@ -126,103 +236,163 @@ Japan,4204494000000`}</pre>
 USA,21375281000000,23725645000000,26054614000000
 CHN,14687744000000,17820460000000,17881782000000`}</pre>
             <ul>
-              <li>The top-left cell names the series. Row-identifying headers such as <code>Country Code</code> are ignored.</li>
-              <li>Any CSV whose header row is mostly four-digit years is detected as a timeline automatically.</li>
-              <li>Playback runs at a <strong>seconds-per-frame</strong> you set. Scrub with the slider at any time.</li>
-              <li><strong>Lock colour scale</strong> (on by default) fits the ramp to every year at once, so a frame change shows the data moving rather than the legend rescaling underneath it.</li>
-              <li><strong>Show numbers</strong> prints each region’s value on the map, in full with thousands separators or shortened to <code>18.3T</code>. Overlapping labels are dropped largest-value-first.</li>
-              <li>The tooltip shows the value for the year you are looking at, with the latest available observation listed separately.</li>
+              <li>Import it like any other CSV. A header row that is mostly four-digit years, with at least two of them, is read as a timeline.</li>
+              <li>The top-left cell names the series. A general heading such as <code>Country Code</code> is ignored, and the series is called “Value”.</li>
+              <li><strong>Replace series</strong> swaps the measure on screen for another file. <strong>Add series</strong> keeps both and lets you switch between them.</li>
+              <li>Playback runs at the <strong>sec / frame</strong> you set. Drag the slider to any year.</li>
+              <li><strong>Lock color scale</strong> (on by default) fits the ramp to every year at once, so the colours show the data moving. The quantile scale is the exception: it regroups regions each year.</li>
+              <li><strong>Show numbers</strong> prints each region’s value for the year on the map.</li>
+              <li>The tooltip shows the value for the year you are looking at. If a region has a more recent one, or none for that year, the latest available is listed separately.</li>
             </ul>
+          </Section>
+
+          <Section id="focus" title="Area of focus">
+            <p>
+              A focus outlines one area, dims everything around it, and moves the view to fit. It
+              never changes the data or the colours inside it.
+            </p>
+            <ul>
+              <li><strong>One region</strong>: click it and choose <strong>Focus on</strong> in its panel. Explore does this for you when you select a country.</li>
+              <li><strong>A rectangle</strong>: choose <strong>View → Draw an area</strong> and drag on the 2D map. It covers every region whose centre falls inside.</li>
+              <li>The bar over the map lets you refit the view, change the focus, or clear it.</li>
+            </ul>
+            <p>
+              The focus is saved with the project and included in share links and exports. To leave
+              it out of an image, switch off <strong>Highlight the area of focus</strong> under{' '}
+              <strong>Export</strong>. Setting a focus stops the globe turning.
+            </p>
           </Section>
 
           <Section id="exporting" title="Exporting">
             <p>Open <strong>Export</strong>.</p>
             <ul>
-              <li><strong>PNG</strong> and <strong>JPEG</strong> capture the current view at 1×, 2×, or 3× the on-screen resolution.</li>
-              <li><strong>GIF</strong> and <strong>WebM</strong> animate a loaded timeline, one frame per year, at the timeline’s own seconds-per-frame. Progress is shown and the export can be cancelled.</li>
-              <li>The colour scale and the year stamp are optional. Value labels are drawn exactly as they appear on screen.</li>
-              <li>Standard image exports carry the Terra Cognita mark in the top-right corner.</li>
+              <li><strong>PNG</strong> and <strong>JPEG</strong> capture the current view at 1×, 2×, or 3× the on-screen resolution. The background is always filled in, not transparent.</li>
+              <li><strong>GIF</strong> and <strong>WebM</strong> animate a loaded timeline, one frame per year, up to 1,000 pixels wide. They start at the timeline’s speed, and you can set a different one. From the globe you can also add a rotation.</li>
+              <li>WebM records in real time, so a long timeline takes as long as it plays. Browsers that cannot record it export a GIF instead. Either export can be cancelled.</li>
+              <li><strong>Include title and source</strong> adds a caption in the top-left corner with the title and source you type. Leave either one blank to omit it.</li>
+              <li>The color scale and the year stamp are optional. Numbers appear if they are switched on for the map.</li>
+              <li>These exports carry a small Terra Cognita mark in the top-right corner. World Bank maps also print their source and licence along the bottom.</li>
             </ul>
-            <p>The same panel downloads the data itself, as a JSON project or a CSV. On the 2D map it also offers a <strong>Pixel map</strong>: the whole world in solid colours with crisp edges.</p>
+            <p>
+              <strong>Download interactive map</strong> saves the current map as one HTML file of
+              about 6 to 8 MB. It opens in any modern browser without a connection, on the view you
+              left it on, with your data, colours, legend, and timeline. Whoever opens it can switch
+              between the globe and the 2D map, change the projection, layers, and field shown, zoom,
+              search, play the timeline, and download images and data, but cannot edit the map.
+            </p>
+            <p>
+              The file holds only the detail level on screen, National or Subnational. Anyone who has
+              it can extract the data, so do not use it for anything confidential.
+            </p>
+            <p>
+              <strong>Pixel map</strong>, on the 2D map only, exports the whole world as a PNG in
+              solid colours with crisp edges, without your data, labels, or the mark. You can choose
+              its colours, border thickness, layers, and resolution.
+            </p>
+            <p>
+              <strong>Data files</strong> downloads a JSON project, which reopens for editing, or a
+              CSV for analysis. With a timeline loaded, the CSV has one row per region and year, so
+              keep the JSON if you want to load the map again.
+            </p>
           </Section>
 
-          <Section id="sharing" title="View-only sharing">
+          <Section id="sharing" title="Share links and view-only">
             <p>
-              <em>Copy shareable link</em> puts the entire visualization — data, colours, scales,
-              projection, and timeline — inside the URL. Anyone who opens it sees your map
-              restored; nothing is stored on a server.
+              <strong>Copy shareable link</strong> puts the map inside the link itself: its data, colours,
+              scales, projection, area of focus, timeline, and current year. Nothing is stored on a
+              server.
             </p>
+            <ul>
+              <li>The link does not save your zoom, pan, or globe position. To make it open on a particular area, set an <a href="#focus">area of focus</a> first.</li>
+              <li>It carries only the map on screen, from Explore or from Create. Use a JSON project to send both.</li>
+              <li>It is a copy. Later changes to your map do not reach people who already have the link, and theirs do not reach you.</li>
+              <li>If the person opening it already has a map in progress, the app offers to save theirs and open yours as a new project.</li>
+            </ul>
             <p>
-              Switch on <strong>View only</strong> before copying and the recipient gets an
-              exploring-but-not-editing version: they can rotate, search, select regions, run the
-              timeline, and switch views, but data, colours, scales, and appearance are locked.
-              A <em>Make an editable copy</em> button turns it back into a normal, independent
-              workspace on their machine.
+              Switch on <strong>View only</strong> before copying to hide the editing controls. You
+              can add a title, description, source, date, and author for the banner. The recipient
+              can explore, search, select regions, and play the timeline, but cannot change the data,
+              the field shown, its ramp and scale, the projection, the map colours, or the layers.
+              They can still switch between the globe and the 2D map, turn the globe, set an area of
+              focus, and download the images and data. Turn off <strong>Interactive
+              timeline</strong> to show a single year without playback controls.
             </p>
             <p className="callout">
-              View-only is an interface restriction, not encryption. The data is embedded in the
-              link itself, so anyone determined to read it can. Do not use it for information that
-              must stay confidential.
+              View-only hides controls; it does not protect the map. The recipient can choose{' '}
+              <strong>Make an editable copy</strong>, and anyone can read the data out of the link. Do not
+              use it for information that must stay confidential.
             </p>
-            <p>Links can get long. Very large datasets are better shared as an exported CSV or JSON file.</p>
+            <p>
+              Links can get long. Above 8,000 characters the app warns you, because some chat and
+              email apps cut links short. Send a JSON project instead.
+            </p>
           </Section>
 
           <Section id="mobile" title="Mobile use">
             <ul>
-              <li>On a phone the toolbar collapses into a compact app bar with bottom navigation for Explore and Create; panels open as bottom sheets.</li>
-              <li>Rotating the device re-measures the map, globe, labels, and legend without a reload.</li>
-              <li>The 3D globe needs WebGL. If it is unavailable the app falls back to the 2D map automatically.</li>
-              <li>Large subnational datasets are heavy on older phones — National detail is noticeably lighter.</li>
+              <li>On a phone, Explore and Create move to the bottom of the screen and panels open as bottom sheets.</li>
+              <li>Rotating the device refits the map without a reload.</li>
+              <li>The 3D globe needs WebGL. If it is unavailable the app uses the 2D map automatically.</li>
+              <li>Subnational detail is a much larger map and can be slow on older phones. National is lighter.</li>
             </ul>
           </Section>
 
           <Section id="offline" title="Offline use">
             <p>
-              Terra Cognita can be built as a single self-contained HTML file with the geography,
-              fonts, styles, and code embedded. Opening it makes no network requests at all — it
-              works on a plane, on an air-gapped machine, or from a USB stick.
+              The hosted app needs a connection to load. To look at a map without one, use{' '}
+              <strong>Download interactive map</strong> under <a href="#exporting">Export</a>. That
+              file can be explored but not edited, so keep a JSON project too if you want to carry on
+              working on the map later.
             </p>
             <p>
-              The offline file always opens directly in the workspace; the public pages are part
-              of the hosted site only.
+              Developers with the source code can build the whole workspace as one HTML file that
+              works without a connection, using <code>npm run build:offline</code>.
             </p>
           </Section>
 
           <Section id="troubleshooting" title="Troubleshooting">
             <dl className="faq">
-              <dt>My CSV imported but some rows were “not found”.</dt>
-              <dd>The first column did not match a code or a name. Download a CSV template from <strong>Data</strong> and compare spellings — it lists every accepted code.</dd>
+              <dt>Some rows in my CSV were “not found”.</dt>
+              <dd>The region column did not match a code or a name. <strong>Data → Matching</strong> lists the rows that were skipped. Use codes from a CSV template, and check that <strong>View → Detail</strong> is National for countries or Subnational for states and provinces.</dd>
 
-              <dt>Everything is grey.</dt>
-              <dd>No field is selected, or the selected field has no numeric values. Open <strong>Style</strong> and pick a field. Regions with no value use the “no data” colour shown in the legend.</dd>
+              <dt>My data loaded but the map did not change colour.</dt>
+              <dd>Open <strong>Style</strong> and check that your field is selected. If it is not listed, fewer than two regions have a value, or too many of the values are not readable as numbers.</dd>
+
+              <dt>Some regions are grey.</dt>
+              <dd>They have no value for this field or year. The legend shows the “No data” colour. On a log scale, zero and negative values count as no data too.</dd>
 
               <dt>One country is dark and everything else is pale.</dt>
-              <dd>An outlier is stretching the scale. Set a maximum clamp, or switch the scale to quantile or log.</dd>
+              <dd>An outlier is stretching the scale. Set a maximum clamp, or use the quantile or log scale with a one-directional ramp such as Blues.</dd>
+
+              <dt>Changing the scale does nothing.</dt>
+              <dd>Two-sided ramps are always linear. Choose Blues, Viridis, Warm, or a custom range without a middle colour.</dd>
 
               <dt>The globe will not appear.</dt>
-              <dd>WebGL is unavailable or disabled. The app switches to the 2D map on its own; every feature except the 3D view still works.</dd>
+              <dd>WebGL is unavailable or disabled, so the app uses the 2D map. Everything except the 3D view still works.</dd>
 
               <dt>A shared link will not open.</dt>
-              <dd>Links break if they are truncated by a chat client or email. Send the whole URL, or export the dataset as a file instead.</dd>
+              <dd>It was probably cut short by a chat or email app. Send the whole link, or a JSON project instead.</dd>
+
+              <dt>The app says my map is too large to save.</dt>
+              <dd>The browser’s storage for this site is full. Export a JSON project to keep your work, then delete projects you no longer need.</dd>
 
               <dt>My work disappeared.</dt>
-              <dd>State is kept in this browser’s local storage for this site. Private windows, cleared site data, and a different browser or device all start empty. Export JSON for anything you want to keep.</dd>
+              <dd>Projects are kept in this browser’s storage for this site. Check the project menu first. Private windows, cleared site data, and a different browser or device all start empty, so export a JSON project for anything you want to keep.</dd>
             </dl>
           </Section>
 
-          <Section id="feedback" title="Bug reports and feature requests">
-            {!!CONTACT_LINKS.length && <p>
-              Bug reports are welcome, especially with the dataset that triggered them. The
-              contact links live on the <SiteLink to="/about">About page</SiteLink>.
-            </p>}
-            <p>Useful things to include in a report:</p>
+          {!!CONTACT_LINKS.length && <Section id="feedback" title="Bug reports and feature requests">
+            <p>
+              Bug reports are welcome. The contact links are on
+              the <SiteLink to="/about">About page</SiteLink>. Useful things to include:
+            </p>
             <ul>
               <li>What you expected and what happened instead.</li>
               <li>2D or 3D, National or Subnational.</li>
               <li>Browser and device.</li>
-              <li>A share link or an exported JSON file that reproduces it.</li>
+              <li>A share link or a JSON project that reproduces it, if the data can be shared.</li>
             </ul>
-          </Section>
+          </Section>}
         </div>
       </div>
     </SitePage>

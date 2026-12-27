@@ -3,7 +3,7 @@ import { exportPixelPNG } from './pixelPng.js';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import MapView, { PROJECTIONS } from './MapView.jsx';
 import { useStore, set, undo, redo, getState, loadDocument, commit, normalizeTimeline, normalizeRotation, setFocus, clearFocus, putSeries, createProject, switchDestination } from './store.js';
-import { loadRegions, loadRaw, labelPoint, regionCentroid } from './geo.js';
+import { loadData, loadRegions, loadRaw, labelPoint, regionCentroid } from './geo.js';
 import { clampIndex, hasTimeline, timelineExtent, timelineFrame, yearAt } from './timeline.js';
 import { codesTemplateCSV, csvToData, csvToTimeline, dataToCSV, isTimelineCSV, timelineTemplateCSV, mergeDataPatch, parseCSV } from './parsers.js';
 import { buildShareUrl, decodeState, sanitizePayload } from './share.js';
@@ -15,6 +15,9 @@ import {
   download, downloadBlob, DataPanel, ChoroplethPanel, Legend, AppearancePanel, ValueLabels,
   WorkPanel, WorkNav, ExplorePanel, Onboarding, FocusBar, FieldSwitch, NumbersPanel
 } from './ui.jsx';
+import { exportedMap } from './exportedMap.js';
+import { buildHTMLExport, exportFilename, exportTitle, loadViewerShell } from './htmlExport.js';
+import { loadWorldBank } from './worldBankCache.js';
 import { CSVPreview } from './ui/overlays/CSVPreview.jsx';
 import { ResponsiveBrand } from './site/Brand.jsx';
 import { consumeExample, exampleDataset, EXAMPLE_CHOROPLETH } from './example.js';
@@ -26,6 +29,7 @@ import logoMarkDark from './assets/logo-mark-dark.svg';
 
 import { DESTINATION_PANELS, destinationFor } from './workspace.js';
 import { ProjectsMenu } from './ui/common/ProjectsMenu.jsx';
+import { HelpLink } from './ui/common/HelpLink.jsx';
 import { CountryExplorer, ExplorerCountryDetail } from './ui/panels/CountryExplorer.jsx';
 import { sourceCredits, observationCSV } from './worldBank.js';
 import { normalizeDataset } from './datasets.js';
@@ -56,6 +60,12 @@ export default function App() {
     if (s.webglOk && s.view === 'globe') setGlobeMounted(true);
   }, [s.webglOk, s.view]);
   const [regions, setRegions] = useState([]);
+  // An exported map holds one detail level, so nothing may load until the map
+  // inside the file has said which.
+  const [opening, setOpening] = useState(!!exportedMap);
+  // Views the file arrives already pointed at, where fitting the focus must not
+  // move them again.
+  const framedViews = useRef(new Set());
   const [loadError, setLoadError] = useState('');
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [rivers, setRivers] = useState(null);
@@ -63,13 +73,11 @@ export default function App() {
   const [hover, setHover] = useState(null);
   const [toast, setToast] = useState('');
   const [loading, setLoading] = useState(true);
-  // An ordinary visit opens on View, which is where the map is set up.
-  //
-  // Two exceptions. A link arrives already composed — its sharer chose the
-  // view, and `applyPayload` decides what (if anything) should be open. And a
-  // first visit belongs to the welcome card, which asks a bigger question than
-  // any panel answers; View opens once that is out of the way.
+  // An ordinary visit opens on the panel of the destination last used. A link
+  // arrives already composed — its sharer chose the view, and `applyPayload`
+  // decides what (if anything) should be open.
   const [panel, setPanel] = useState(() => {
+    if (exportedMap) return null;
     if (typeof location !== 'undefined' && new URLSearchParams(location.search).get('admin') === '1') return 'admin';
     if (typeof location !== 'undefined' && /^#d=/.test(location.hash)) return null;
     return DESTINATION_PANELS[getState().destination] || 'explore';
@@ -99,6 +107,7 @@ export default function App() {
   };
   const [jsonError, setJsonError] = useState('');
   const [exporting, setExporting] = useState('');
+  const [savingHTML, setSavingHTML] = useState(false);
   const [exportingPixels, setExportingPixels] = useState(false);
   const [exportProgress, setExportProgress] = useState(null);
   const [exportOptions, setExportOptions] = useState({
@@ -148,6 +157,17 @@ export default function App() {
     set(patch);
     if (!webglOk) say('WebGL unavailable — using the 2D map.');
 
+    if (exportedMap) {
+      decodeState(exportedMap.state)
+        .then((p) => {
+          if (p.focus) framedViews.current = new Set(Object.keys(exportedMap.views || {}).filter((view) => exportedMap.views[view]));
+          applyPayload(p);
+          setOpening(false);
+        })
+        .catch(() => { setLoading(false); setLoadError('This map file is damaged. Ask for a new copy.'); });
+      return undefined;
+    }
+
     // Pasting a share link into an already-open tab only changes the hash, so
     // the load has to be driven by hashchange as well as by first paint.
     let lastHash = '';
@@ -174,6 +194,7 @@ export default function App() {
 
   // --- dataset loading ---------------------------------------------------------
   useEffect(() => {
+    if (opening) return undefined;
     let dead = false;
     setLoading(true);
     setLoadError('');
@@ -182,7 +203,7 @@ export default function App() {
       .then((r) => { if (!dead) { setRegions(r); setLoading(false); } })
       .catch((e) => { if (!dead) { setLoading(false); setLoadError(`Failed to load map data: ${e.message}`); say(`Failed to load map data: ${e.message}`); } });
     return () => { dead = true; };
-  }, [s.detail, say, loadAttempt]);
+  }, [s.detail, say, loadAttempt, opening]);
 
   useEffect(() => {
     if (s.layers.rivers && !rivers) loadRaw('rivers').then(setRivers).catch(() => say('Failed to load rivers layer.'));
@@ -195,7 +216,8 @@ export default function App() {
   useEffect(() => {
     const onKey = (e) => {
       const mod = e.metaKey || e.ctrlKey;
-      if (!mod || e.key.toLowerCase() !== 'z') return;
+      // Loading a map is itself an undo step; in view-only it would undo to nothing.
+      if (getState().viewOnly || !mod || e.key.toLowerCase() !== 'z') return;
       const tag = document.activeElement?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA') return;
       e.preventDefault();
@@ -505,12 +527,28 @@ export default function App() {
    * The token stops a re-render from re-flying a view that is already there.
    */
   const fitToken = useRef('');
+  // Each view of an exported map opens where it was left. The globe loads
+  // lazily, so its API can arrive some time after it is first shown.
+  const savedViews = useRef({ ...exportedMap?.views });
+  useEffect(() => {
+    if (opening || !regions.length || !savedViews.current[s.view]) return undefined;
+    let timer = 0;
+    const restore = () => {
+      const api = s.view === 'globe' ? globeApi.current : mapApi.current;
+      if (!api) { timer = setTimeout(restore, 50); return; }
+      api.setView(savedViews.current[s.view]);
+      delete savedViews.current[s.view];
+    };
+    restore();
+    return () => clearTimeout(timer);
+  }, [opening, regions, s.view]);
   useEffect(() => {
     const target = focusBox || focused;
     if (!target) { fitToken.current = ''; return; }
     const token = `${focusBox ? `box:${focusBox.west},${focusBox.south},${focusBox.east},${focusBox.north}` : focused.key}|${s.view}`;
     if (fitToken.current === token) return;
     fitToken.current = token;
+    if (framedViews.current.delete(s.view)) return;
     // A beat of slack: a view that has just been switched to, or has just
     // received a new dataset, has not measured itself yet. Scheduled on both a
     // frame and a timer because a share link opened in a background tab gets no
@@ -540,6 +578,25 @@ export default function App() {
       if (url) { setPendingShare(url); setShareCopyError('Your browser could not copy automatically. Select and copy the link below, or download the project.'); }
       else say(`Share failed: ${e.message}`);
     }
+  };
+
+  const saveHTML = async () => {
+    setSavingHTML(true);
+    try {
+      const state = getState();
+      const views = { map: mapApi.current?.getView() || undefined, globe: globeApi.current?.getView() };
+      const html = await buildHTMLExport(state, {
+        shell: await loadViewerShell(),
+        // The figures on screen may be newer than the ones the app shipped with.
+        load: (name) => (name === 'world-bank-wdi' ? loadWorldBank() : loadData(name)),
+        views, flags: featureFlags
+      });
+      const blob = new Blob([html], { type: 'text/html' });
+      downloadBlob(exportFilename(exportTitle(state)), blob);
+      say(`Interactive map saved (${(blob.size / 1e6).toFixed(1)} MB).`);
+    } catch (e) {
+      say(`Could not save the interactive map — ${e.message}.`);
+    } finally { setSavingHTML(false); }
   };
 
   function applyPayload(p) {
@@ -1016,12 +1073,13 @@ export default function App() {
           <ResponsiveBrand />
         </span>
 
-        <WorkNav items={navItems} active={s.destination} onPick={pickDestination} className="work-nav-top" />
+        {!exportedMap && <WorkNav items={navItems} active={s.destination} onPick={pickDestination} className="work-nav-top" />}
 
         <div className="topbar-tail">
           {!s.viewOnly && <HistoryButtons />}
           <button className="btn" onClick={() => pickPanel(panel === 'view' ? null : 'view')} aria-expanded={panel === 'view'}>View</button>
           <button className="btn primary" onClick={() => pickPanel(panel === 'export' ? null : 'export')} aria-expanded={panel === 'export'}>Export ↗</button>
+          <HelpLink className="help-link help-link-top" />
           <ThemeSwitch />
         </div>
       </header>
@@ -1036,7 +1094,7 @@ export default function App() {
           </span>
           {s.shareMeta?.description && <span className="dim small">{s.shareMeta.description}</span>}
           {s.shareMeta?.source && <span className="dim small">Source: {s.shareMeta.source}</span>}
-          <button className="btn primary" onClick={makeEditableCopy}>Make an editable copy</button>
+          {!exportedMap && <button className="btn primary" onClick={makeEditableCopy}>Make an editable copy</button>}
         </div>
       )}
 
@@ -1163,7 +1221,9 @@ export default function App() {
             </>}
             {panel === 'export' && <SharePanel
               credits={sourceCredits(s.sources, yearAt(s.timeline, s.frameIndex))}
-              urlExportEnabled={featureFlags.export_to_url}
+              urlExportEnabled={featureFlags.export_to_url && !exportedMap}
+              onSaveHTML={exportedMap ? undefined : saveHTML}
+              savingHTML={savingHTML}
               onCopyLink={copyShareLink}
               onExport={exportImage}
               onCancelExport={cancelExport}
@@ -1186,6 +1246,7 @@ export default function App() {
               {s.view === 'map' && <PixelMapPanel busy={!!exporting} progress={exportingPixels ? exporting : ''}
                 onExport={exportPixelMap} onCancelExport={cancelExport} />}
             </SharePanel>}
+            <HelpLink className="help-link help-link-panel">Help and guide</HelpLink>
           </WorkPanel>
         )}
 
@@ -1208,7 +1269,7 @@ export default function App() {
       </main>
 
       {panel === 'admin' && !s.viewOnly && <Suspense fallback={<div role="status">Loading Admin…</div>}><AdminPortal /></Suspense>}
-      <WorkNav items={navItems} active={s.destination} onPick={pickDestination} className="work-nav-bottom" />
+      {!exportedMap && <WorkNav items={navItems} active={s.destination} onPick={pickDestination} className="work-nav-bottom" />}
 
       <div className="sr-only" role="status" aria-live="polite">{typeof hover === 'string' ? regionsByKey.get(hover)?.name : ''}</div>
       <Tooltip hover={hover} regionsByKey={regionsByKey} data={tooltipData} />

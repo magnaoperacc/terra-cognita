@@ -3,6 +3,7 @@ import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gunzipSync } from 'node:zlib';
 import { DATA_FILES } from '../src/datasets.js';
+import { SHELL_MARKER } from '../src/htmlExport.js';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const file = resolve(root, 'dist-offline/Terra Cognita (offline).html');
@@ -34,6 +35,11 @@ if (payloadMatch) {
       assert(decoded.equals(readFileSync(resolve(root, 'public', path))), `embedded ${key} differs from source`);
     } catch { assert(false, `missing or invalid embedded ${key}`); }
   }
+  try {
+    const shell = JSON.parse(gunzipSync(Buffer.from(payloads['viewer-shell'], 'base64')));
+    assert(shell.includes(SHELL_MARKER) && shell.includes('type="module"'), 'embedded map viewer is not a viewer shell');
+    assert(!/var P = \{"/.test(shell), 'embedded map viewer carries geography of its own');
+  } catch { assert(false, 'missing or invalid embedded map viewer'); }
 }
 
 if (failures.length) {

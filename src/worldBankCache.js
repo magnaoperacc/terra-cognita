@@ -1,8 +1,8 @@
 import { loadData } from './geo.js';
+import { isStandalone } from './exportedMap.js';
 import { DATA_FILES } from './datasets.js';
 import { validateWBSnapshot } from './worldBank.js';
 
-const offline = () => typeof location !== 'undefined' && location.protocol === 'file:';
 const sameCrosswalk = (a, b) => a.geographyHash === b.geographyHash && JSON.stringify(a.entries) === JSON.stringify(b.entries);
 async function cache(action, snapshot) {
   if (typeof indexedDB === 'undefined') return null;
@@ -25,7 +25,7 @@ async function cache(action, snapshot) {
 }
 export async function loadWorldBank() {
   const bundled = validateWBSnapshot(await loadData('world-bank-wdi'));
-  if (offline()) return bundled;
+  if (isStandalone) return bundled;
   try {
     const saved = validateWBSnapshot(await cache('get'));
     if (sameCrosswalk(saved.crosswalk, bundled.crosswalk) && saved.retrievedAt > bundled.retrievedAt) return saved;
@@ -34,7 +34,7 @@ export async function loadWorldBank() {
 }
 /** Refresh only a published, validated package; never mutate a scene implicitly. */
 export async function refreshWorldBank(current, signal) {
-  if (offline()) throw new Error('Offline edition uses its bundled dated snapshot.');
+  if (isStandalone) throw new Error('Offline edition uses its bundled dated snapshot.');
   const response = await fetch(DATA_FILES['world-bank-wdi'], { cache: 'no-store', signal });
   if (!response.ok) throw new Error(`Snapshot update failed: HTTP ${response.status}. Your current data is still available.`);
   const next = validateWBSnapshot(await response.json());

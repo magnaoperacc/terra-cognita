@@ -281,6 +281,18 @@ function GlobeView({ regions, rivers, lakes, onSelect, onHover, colorForRegion, 
           globe.pointOfView(view, ms);
         },
 
+        // The same pair `MapView` offers, for an exported map to open where it was left.
+        getView() {
+          // Not `flightTargetRef`: it outlives the flight, and would lose any move made since.
+          const { lat, lng, altitude } = globe.pointOfView();
+          return { lat, lng, altitude };
+        },
+        setView(view) {
+          if (![view?.lat, view?.lng, view?.altitude].every(Number.isFinite)) return;
+          flightTargetRef.current = null;
+          globe.pointOfView(view, 0);
+        },
+
         /** Screen position of a coordinate, or null on the far hemisphere. */
         project(lng, lat) {
           const point = globe.getCoords(lat, lng, ALT.land);

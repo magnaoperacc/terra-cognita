@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useMemo } from 'react';
 
 
 
@@ -8,8 +8,8 @@ import { switchableFields } from '../../timeline.js';
 
 
 
-import { useDismiss } from '../dismiss.js';
-import { DISMISS_LEVEL } from '../dismiss.js';
+import { exportedMap } from '../../exportedMap.js';
+import { SearchSelect } from '../common/SearchSelect.jsx';
 
 
 // --- field switch ---------------------------------------------------------------
@@ -25,18 +25,17 @@ import { DISMISS_LEVEL } from '../dismiss.js';
  * because it was one.
  *
  * Not offered on a view-only link: the scale belongs to the measure, so
- * switching would drop the clamps and category colours the sharer set.
+ * switching would drop the clamps and category colours the sharer set. An exported map carries every measure to be
+ * explored, so it keeps the switch; reopening the file restores the original.
  */
 export function FieldSwitch({ fields }) {
   const { timeline, choropleth, viewOnly } = useStore((s) => s);
   const options = useMemo(() => switchableFields(fields, timeline), [fields, timeline]);
-  const [open, setOpen] = useState(false);
-  const ref = useRef(null);
-  useDismiss(ref, () => setOpen(false), { enabled: open, level: DISMISS_LEVEL.popover });
 
-  if (viewOnly || !options.length) return null;
+  if ((viewOnly && !exportedMap) || !options.length) return null;
 
-  const choose = (field) => {
+  const choose = (name) => {
+    const field = options.find((option) => option.field === name);
     const st = getState();
     commit({
       choropleth: {
@@ -54,31 +53,9 @@ export function FieldSwitch({ fields }) {
     // `data-panel-keep` marks this as chrome rather than "outside": opening it
     // must not dismiss whatever panel the user already had open, which is the
     // whole point of a control that floats over the map.
-    <div className={`field-switch ${open ? 'open' : ''}`} ref={ref} data-panel-keep>
-      <button
-        className="btn field-switch-toggle"
-        aria-expanded={open}
-        aria-controls="field-switch-list"
-        onClick={() => setOpen((v) => !v)}
-      >
-        <span className="cu-label dim">Showing</span>
-        <span className="field-switch-current">{choropleth.field || 'Nothing'}</span>
-        <span className="field-switch-caret" aria-hidden="true">▾</span>
-      </button>
-      {open && (
-        <div id="field-switch-list" className="field-switch-list" role="group" aria-label="Field shown on the map">
-          {options.map((field) => (
-            <button
-              key={field.field}
-              className={`btn ${choropleth.field === field.field ? 'active' : ''}`}
-              aria-pressed={choropleth.field === field.field}
-              onClick={() => { choose(field); setOpen(false); }}
-            >
-              {field.field}
-            </button>
-          ))}
-        </div>
-      )}
+    <div className="field-switch" data-panel-keep>
+      <SearchSelect label="Showing" className="inline" placeholder="Nothing" value={choropleth.field} onChange={choose}
+        options={options.map(({ field }) => ({ value: field, label: field }))} />
     </div>
   );
 }

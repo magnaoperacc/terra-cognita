@@ -11,7 +11,7 @@ Terra Cognita is a browser-based geographic exploration and map-making applicati
 | 3D geography | WebGL globe using Three.js and `globe.gl`, with custom merged geometry, coloring, overlays, and picking. The app falls back to 2D if WebGL is unavailable. |
 | Data and state | Shared app store and timeline modules; named projects use browser `localStorage`. A validated, optional published World Bank snapshot update is cached in IndexedDB. CSV/JSON parsing, choropleths, calculations, and exports run mainly in the browser. |
 | Server | A Node.js server serves the built app and provides session-protected Admin APIs, feature flags, and staged releases. |
-| Packaging | Standard hosted Vite build plus a single-file offline HTML build with embedded assets. The offline file supports the workspace but has no live Admin service or network update path. |
+| Packaging | Standard hosted Vite build plus a single-file offline HTML build with embedded assets, made with `npm run build:offline` and not offered for download by the hosted app. The offline file supports the workspace but has no live Admin service or network update path. The hosted app can download one map as a view-only HTML file, built from `dist/viewer-shell.html`. |
 
 ## Core functionality
 

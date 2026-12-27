@@ -397,6 +397,23 @@ function MapView({ regions, rivers, lakes, onSelect, onHover, colorForRegion, fo
         const { w, h } = sizeRef.current, t = transformRef.current;
         return { k: t.k, x: t.x / w, y: t.y / h };
       },
+      /**
+       * Where the map is pointed, in the projection's own units rather than
+       * pixels, so it can be restored in a window of any size. Null for the
+       * whole-world view, which every window should fit for itself.
+       */
+      getView() {
+        const { w, h } = sizeRef.current, t = flightTargetRef.current || transformRef.current;
+        if (t.k === 1 && t.x === 0 && t.y === 0) return null;
+        const [tx, ty] = proj.translate(), scale = proj.scale();
+        return { k: t.k, x: ((w / 2 - t.x) / t.k - tx) / scale, y: ((h / 2 - t.y) / t.k - ty) / scale };
+      },
+      setView(view) {
+        if (!view || ![view.k, view.x, view.y].every(Number.isFinite)) return;
+        const { w, h } = sizeRef.current, [tx, ty] = proj.translate(), scale = proj.scale();
+        applyTransform(zoomIdentity
+          .translate(w / 2 - (view.x * scale + tx) * view.k, h / 2 - (view.y * scale + ty) * view.k).scale(view.k), false);
+      },
       setCamera(camera) {
         if (!camera || ![camera.k, camera.x, camera.y].every(Number.isFinite)) return;
         cancelAnimationFrame(flightRef.current);

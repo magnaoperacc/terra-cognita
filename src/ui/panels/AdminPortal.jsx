@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { FEATURE_FLAGS } from '../../featureFlagDefinitions.js';
 import { applyFeatureFlags } from '../../features.js';
+import { SearchSelect } from '../common/SearchSelect.jsx';
 import './adminPortal.css';
 
 export default function AdminPortal() {
@@ -74,7 +75,7 @@ export default function AdminPortal() {
         }
         await api('stage', data); await refresh(); setMessage('Draft saved to staging.');
       }); }}>
-        <label>Change type<select value={kind} onChange={event => setKind(event.target.value)}><option value="config">Configuration</option><option value="file">File upload</option></select></label>
+        <SearchSelect label="Change type" value={kind} onChange={setKind} options={[{ value: 'config', label: 'Configuration' }, { value: 'file', label: 'File upload' }]} />
         <label>Production key / file name<input value={key} onChange={event => setKey(event.target.value)} pattern="[a-zA-Z0-9][a-zA-Z0-9_.-]{0,99}" maxLength={100} required /></label>
         {kind === 'config' ? <label>Configuration (JSON)<textarea rows={5} value={value} onChange={event => setValue(event.target.value)} /></label> : <label>File (up to 10 MiB)<input type="file" onChange={event => setFile(event.target.files[0])} required /></label>}
         <button className="btn primary" disabled={busy}>Save to staging</button>

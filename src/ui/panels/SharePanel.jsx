@@ -1,5 +1,6 @@
 import { hasTimeline } from '../../timeline.js';
 import { EXPORT_FORMATS } from '../../exporter.js';
+import { SearchSelect } from '../common/SearchSelect.jsx';
 
 
 
@@ -15,8 +16,20 @@ export const META_FIELDS = [
   ['author', 'Author', 'Your name']
 ];
 
+function MetaFields({ meta, setMeta }) {
+  return META_FIELDS.map(([key, label, placeholder]) => (
+    <label className="control-label" key={key}>{label}
+      <input
+        value={meta?.[key] || ''}
+        placeholder={placeholder}
+        onChange={(e) => setMeta({ ...(meta || {}), [key]: e.target.value })}
+      />
+    </label>
+  ));
+}
+
 export function SharePanel({
-  onCopyLink, onExport, onCancelExport, onExportJSON, onExportCSV, exporting, progress, options, setOptions,
+  onCopyLink, onSaveHTML, savingHTML = false, onExport, onCancelExport, onExportJSON, onExportCSV, exporting, progress, options, setOptions,
   urlExportEnabled = true, timeline, view, readOnly, shareOptions, setShareOptions, meta, setMeta, credits = [], hasFocus = false, pixelExport = false, children
 }) {
   const timed = hasTimeline(timeline);
@@ -55,21 +68,28 @@ export function SharePanel({
             <div className="dim small">
               Optional banner details.
             </div>
-            {META_FIELDS.map(([key, label, placeholder]) => (
-              <label className="control-label" key={key}>{label}
-                <input
-                  value={meta?.[key] || ''}
-                  placeholder={placeholder}
-                  onChange={(e) => setMeta({ ...(meta || {}), [key]: e.target.value })}
-                />
-              </label>
-            ))}
+            <MetaFields meta={meta} setMeta={setMeta} />
             <p className="callout small">
               View-only hides the editing controls but does not protect the data: anyone can
               extract it from the link. Do not share anything confidential this way.
             </p>
           </div>
         )}
+      </div>}
+
+      {onSaveHTML && <div className="panel-section">
+        <h3>Interactive map</h3>
+        <button className="btn wide" disabled={savingHTML} onClick={onSaveHTML}>
+          {savingHTML ? 'Preparing the file…' : 'Download interactive map'}
+        </button>
+        <div className="dim small">
+          One HTML file, about 6 to 8 MB, that opens in any modern browser without a connection. Anyone you
+          send it to can explore the map and switch views, but not edit it. They can extract its data.
+        </div>
+        {!readOnly && <details>
+          <summary>Title and details</summary>
+          <div className="share-meta"><MetaFields meta={meta} setMeta={setMeta} /></div>
+        </details>}
       </div>}
 
       <div className="panel-section">
@@ -94,13 +114,8 @@ export function SharePanel({
         </label>}
 
         {!gif && (
-          <label className="control-label">Resolution
-            <select value={options.scale} onChange={(e) => update({ scale: +e.target.value })}>
-              <option value={1}>Screen</option>
-              <option value={2}>2× — print</option>
-              <option value={3}>3× — poster</option>
-            </select>
-          </label>
+          <SearchSelect label="Resolution" value={options.scale} onChange={(scale) => update({ scale })}
+            options={[{ value: 1, label: 'Screen' }, { value: 2, label: '2× — print' }, { value: 3, label: '3× — poster' }]} />
         )}
         {gif && (timed ? <div className="gif-options">
           <div className="dim small">

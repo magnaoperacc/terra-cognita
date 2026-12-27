@@ -27,8 +27,8 @@ export const openPanels = [];
  * Tracking the pair costs one more listener and lets the map be dragged behind
  * an open panel.
  *
- * Focus is never consulted. Native `<select>` popups, colour pickers and file
- * choosers all steal focus and fire blur/focusout with no document-level
+ * Focus is never consulted. Colour pickers and file choosers
+ * steal focus and fire blur/focusout with no document-level
  * pointer event at all, so closing on focus loss would make half the controls
  * inside these panels impossible to use.
  *
@@ -78,7 +78,7 @@ export function useDismiss(ref, onDismiss, { enabled = true, level = 0, guard, i
       const tag = active?.tagName;
       // Escape inside a field belongs to the field first: it clears or reverts
       // what is being typed, and only a second press closes the panel.
-      if ((tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') && ref.current?.contains(active)) {
+      if ((tag === 'INPUT' || tag === 'TEXTAREA') && ref.current?.contains(active)) {
         active.blur();
         return;
       }

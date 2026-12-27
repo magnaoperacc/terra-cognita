@@ -1,4 +1,5 @@
 import { ColorPicker } from '../common/ColorPicker.jsx';
+import { SearchSelect } from '../common/SearchSelect.jsx';
 import { DerivedFields } from './DerivedFields.jsx';
 
 
@@ -35,17 +36,13 @@ export function ChoroplethPanel({ fields }) {
       {!fields.length ? (
         <div className="empty-state">Add fields to regions or import a CSV. Numeric and repeated categorical fields appear here automatically.</div>
       ) : <>
-        <label className="control-label">Field
-          <select value={choropleth.field} onChange={(e) => chooseField(e.target.value)}>
-            {fields.map((f) => (
-              <option key={f.field} value={f.field}>
-                {f.kind === 'numeric'
-                  ? `${f.field} · ${formatNumber(f.min)} – ${formatNumber(f.max)}`
-                  : `${f.field} · ${f.categories.length} categories`}
-              </option>
-            ))}
-          </select>
-        </label>
+        <SearchSelect label="Field" value={choropleth.field} onChange={chooseField}
+          options={fields.map((f) => ({
+            value: f.field,
+            label: f.kind === 'numeric'
+              ? `${f.field} · ${formatNumber(f.min)} – ${formatNumber(f.max)}`
+              : `${f.field} · ${f.categories.length} categories`
+          }))} />
         {meta?.kind === 'numeric' && <>
           <div className="extremes" aria-label={`${meta.field} extremes across the imported data`}>
             <div><span className="dim">Lowest{meta.allYears ? ' · all years' : ''}</span><strong title={formatFull(meta.min)}>{withPrefix(formatNumber(meta.min), prefixFor(choropleth, meta.field))}</strong></div>
@@ -62,11 +59,9 @@ export function ChoroplethPanel({ fields }) {
               onChange={(e) => update({ prefixes: { ...(choropleth.prefixes || {}), [meta.field]: e.target.value } })}
             />
           </label>
-          <label className="control-label">Ramp
-            <select value={RAMPS[choropleth.ramp]?.kind !== 'categorical' && RAMPS[choropleth.ramp] ? choropleth.ramp : 'blues'} onChange={(e) => update({ ramp: e.target.value })}>
-              {Object.entries(RAMPS).filter(([, r]) => r.kind !== 'categorical').map(([key, r]) => <option key={key} value={key}>{r.label}</option>)}
-            </select>
-          </label>
+          <SearchSelect label="Ramp" value={RAMPS[choropleth.ramp]?.kind !== 'categorical' && RAMPS[choropleth.ramp] ? choropleth.ramp : 'blues'}
+            onChange={(ramp) => update({ ramp })}
+            options={Object.entries(RAMPS).filter(([, r]) => r.kind !== 'categorical').map(([key, r]) => ({ value: key, label: r.label }))} />
           {isCustom && (
             <div className="custom-ramp">
               <div className="dim small">Colors are stretched across the field&rsquo;s own extremes.</div>
@@ -91,11 +86,8 @@ export function ChoroplethPanel({ fields }) {
               <RampPreview choropleth={{ ...choropleth, customColors: custom }} />
             </div>
           )}
-          <label className="control-label">Scale
-            <select value={choropleth.scale} onChange={(e) => update({ scale: e.target.value })}>
-              <option value="linear">Linear</option><option value="quantile">Quantile</option><option value="log">Log</option>
-            </select>
-          </label>
+          <SearchSelect label="Scale" value={choropleth.scale} onChange={(scale) => update({ scale })}
+            options={[{ value: 'linear', label: 'Linear' }, { value: 'quantile', label: 'Quantile' }, { value: 'log', label: 'Log' }]} />
           <div className="control-grid">
             <label className="control-label">Min clamp<input type="number" placeholder={formatFull(meta.min)} value={choropleth.min ?? ''} onChange={(e) => update({ min: e.target.value === '' ? null : +e.target.value })} /></label>
             <label className="control-label">Max clamp<input type="number" placeholder={formatFull(meta.max)} value={choropleth.max ?? ''} onChange={(e) => update({ max: e.target.value === '' ? null : +e.target.value })} /></label>

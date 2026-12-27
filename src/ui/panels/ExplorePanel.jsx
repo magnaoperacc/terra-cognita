@@ -1,20 +1,22 @@
 import { useStore, set, getState, DEFAULT_RPM } from '../../store.js';
+import { exportedMap } from '../../exportedMap.js';
+import { SearchSelect } from '../common/SearchSelect.jsx';
 
 // --- explore panel ---------------------------------------------------------------
 
 export function ExplorePanel({ projections, hasFocus, onDraw, drawing, children }) {
   const { view, projection, detail, layers, rotationsPerMinute, destination, viewOnly } = useStore((s) => s);
+  // An exported map is view-only too, but it was made to be looked at in every
+  // projection and with any layers; only its map colors stay as they were sent.
+  const locked = viewOnly && !exportedMap;
   return (
     <>
-      {viewOnly && <p className="callout">The projection, colors and layers were chosen by the person who shared this map. Make an editable copy to change them.</p>}
-      {(!viewOnly || view === 'globe') && <div className="panel-section">
+      {locked && <p className="callout">The projection, colors and layers were chosen by the person who shared this map. Make an editable copy to change them.</p>}
+      {(!locked || view === 'globe') && <div className="panel-section">
         <h3>{view === 'map' ? '2D map' : '3D globe'}</h3>
         {view === 'map' && (
-          <label className="control-label">Projection
-            <select value={projection} onChange={(e) => set({ projection: e.target.value })}>
-              {Object.entries(projections).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
-            </select>
-          </label>
+          <SearchSelect label="Projection" value={projection} onChange={(value) => set({ projection: value })}
+            options={Object.entries(projections).map(([k, v]) => ({ value: k, label: v.label }))} />
         )}
         {view === 'globe' && (
           <div className="rotate-controls">
@@ -70,7 +72,7 @@ export function ExplorePanel({ projections, hasFocus, onDraw, drawing, children 
         </div>
       </div>}
 
-      {!viewOnly && <div className="panel-section">
+      {!locked && <div className="panel-section">
         <h3>Layers</h3>
         {/* One set of layers for both views. The globe has drawn a graticule
             since it had one to draw (see `GlobeView`'s graticule effect); the
