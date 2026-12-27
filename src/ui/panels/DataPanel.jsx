@@ -1,4 +1,3 @@
-import { ProjectsPanel } from './ProjectsPanel.jsx';
 import { useState } from 'react';
 
 
@@ -72,42 +71,21 @@ export function LoadedData({ onDelete }) {
 }
 
 export function DataPanel({
-  draft, setDraft, onLoadJSON, onPickCSV, onPickJSON, onExportJSON, onExportCSV,
+  draft, setDraft, onLoadJSON, onPickFile,
   onExample, exampleBusy, onDeleteLoaded, jsonError
 }) {
-  // 'paste' opens the textarea; 'upload' hands straight to the file picker and
-  // closes again, because there is nothing further to show once the dialog is
-  // up.
-  const [mode, setMode] = useState(null);
+  const [pasting, setPasting] = useState(false);
   const { sources } = useStore(s => s);
 
-  const chooseMode = (next) => {
-    if (next === 'upload') { setMode(null); onPickJSON(); return; }
-    setMode(next === mode ? null : next);
-  };
 
   return (
     <>
-      <ProjectsPanel />
       <div className="panel-actions">
-        <div className="json-menu">
-          <button className="btn primary" aria-expanded={mode === 'paste'}
-            onClick={() => setMode(mode ? null : 'menu')}>
-            Paste or upload <span aria-hidden="true">▾</span>
-          </button>
-          {mode === 'menu' && (
-            <div className="json-menu-list" role="group" aria-label="Load JSON">
-              <button className="btn" onClick={() => chooseMode('paste')}>Paste CSV / JSON</button>
-              <button className="btn" onClick={() => chooseMode('upload')}>Upload</button>
-            </div>
-          )}
-        </div>
-        <button className="btn" onClick={onPickCSV}>Upload CSV</button>
-        <button className="btn" onClick={onExportJSON}>Download JSON</button>
-        <button className="btn" onClick={onExportCSV}>Download CSV</button>
+        <button className="btn primary" onClick={onPickFile}>Import CSV or JSON</button>
+        <button className="btn" aria-expanded={pasting} onClick={() => setPasting((v) => !v)}>Paste data</button>
       </div>
 
-      {mode === 'paste' && (
+      {pasting && (
         <div className="json-paste">
           <textarea value={draft} onChange={(e) => setDraft(e.target.value)}
             aria-label="CSV or JSON to load"
@@ -118,8 +96,8 @@ export function DataPanel({
           {jsonError && <div className="warning small" role="alert">{jsonError}</div>}
           <div className="panel-actions">
             <button className="btn primary" disabled={!draft.trim()}
-              onClick={() => { if (onLoadJSON(draft)) setMode(null); }}>Load</button>
-            <button className="btn subtle" onClick={() => setMode(null)}>Cancel</button>
+              onClick={() => { if (onLoadJSON(draft)) setPasting(false); }}>Load</button>
+            <button className="btn subtle" onClick={() => setPasting(false)}>Cancel</button>
           </div>
         </div>
       )}

@@ -4,6 +4,7 @@ import { atlasDocument, comparisonInfo, indicatorSeries, WDI_CATALOG, wbLabel } 
 import { loadWorldBank, refreshWorldBank } from '../../worldBankCache.js';
 import { yearAt } from '../../timeline.js';
 import { formatNumber } from '../../choropleth.js';
+import { CalculationSelect } from '../common/CalculationSelect.jsx';
 import { RegionPanel } from '../common/RegionPanel.jsx';
 import { download } from '../common/download.jsx';
 import { CountryScatter, TrendChart } from './AtlasCharts.jsx';
@@ -53,8 +54,8 @@ export function AtlasPanel({ readOnly, onNotice }) {
       <div className="indicator-catalog" aria-label="WDI indicator catalog">{list.map(item => <button key={item.code} className={`indicator-card ${state.atlas && atlas.a === item.code ? 'active' : ''}`} disabled={readOnly} aria-pressed={!!state.atlas && atlas.a === item.code} onClick={() => change({ a: item.code, mode: 'single', b: '' })}>
         <strong>{item.title}</strong><span>{item.unit} · {item.topic}</span><small>Latest available: {snapshot.indicators[item.code].latestYear}</small>
       </button>)}{!list.length && <p>No indicators match this search.</p>}</div>
-      {a && <>
-        <section className="panel-section"><h3>{a.name}</h3><p className="atlas-code">{a.code}</p>
+      {a && state.atlas && <>
+        <section className="panel-section"><h3>About this indicator</h3><p className="atlas-code">{a.code}</p>
           <div className="atlas-stats"><span><strong>{coverage}</strong> mapped observations · {year || 'choose a year'}</span><span><strong>{a.latestYear}</strong> latest available year</span></div>
           <p className="dim small">Unit: {a.unit}. Coverage varies by year. — means no observation; missing values are never interpolated.</p>
           {!readOnly && <label className="control-label">Map scale<select value={state.choropleth.scale} onChange={event => commit({ choropleth: { ...state.choropleth, scale: event.target.value } })}><option value="linear">Linear</option><option value="log">Logarithmic · positive values</option><option value="quantile">Quantiles</option></select></label>}
@@ -63,8 +64,8 @@ export function AtlasPanel({ readOnly, onNotice }) {
         {!readOnly && <section className="panel-section"><h3>Compare indicators</h3>
           <label className="control-label">Indicator B<select value={atlas.b} onChange={event => change({ b: event.target.value, mode: event.target.value ? 'chart' : 'single' })}><option value="">Choose a second indicator…</option>{WDI_CATALOG.map(item => <option key={item.code} value={item.code}>{wbLabel(item)}</option>)}</select></label>
           {b && <><label className="control-label">Comparison view<select value={atlas.mode} onChange={event => change({ mode: event.target.value })}><option value="single">Indicator A map</option><option value="chart">Country A/B chart</option><option value="maps">Synchronized map A / map B</option><option value="calculate">Calculated map</option></select></label>
-            <label className="control-label">Calculation<select value={atlas.op} onChange={event => change({ op: event.target.value })}><option value="ratio">A / B · ratio</option><option value="difference" disabled={!!comparisonInfo(a, b, 'difference').error}>A − B · difference</option><option value="percent" disabled={!!comparisonInfo(a, b, 'percent').error}>A as % of B</option></select></label>
-            {a.dimension !== b.dimension && <p className="dim small">Different units: subtraction and percentages are unavailable. Ratio units: {comparisonInfo(a, b).unit}.</p>}
+            {atlas.mode === 'calculate' && <CalculationSelect value={atlas.op} onChange={op => change({ op })} disabled={op => !!comparisonInfo(a, b, op).error} />}
+            {atlas.mode === 'calculate' && a.dimension !== b.dimension && <p className="dim small">Different units: subtraction and percentages are unavailable. Ratio units: {comparisonInfo(a, b).unit}.</p>}
             <p className="dim small">Only overlapping observation years and countries are compared. Missing operands and zero denominators produce no value.</p>
             {atlas.mode === 'maps' && <p className="callout">Two synchronized 2D maps share projection, pan, zoom, selection and year. The 3D switch shows indicator A on one globe.</p>}
           </>}
@@ -86,11 +87,11 @@ export function AtlasPanel({ readOnly, onNotice }) {
   </>;
 }
 
-export function AtlasCountryDetail({ region, onClose, onFocus, isFocus, onClearFocus, ignoreDismiss, children }) {
+export function AtlasCountryDetail({ region, onClose, onFocus, isFocus, ignoreDismiss, children }) {
   const state = useStore();
   const year = yearAt(state.timeline, state.frameIndex);
   const names = [state.timeline.label, ...Object.keys(state.timeline.series || {})].filter((name, index, all) => all.indexOf(name) === index);
-  return <RegionPanel region={region} onClose={onClose} readOnly onFocus={onFocus} isFocus={isFocus} onClearFocus={onClearFocus} ignoreDismiss={ignoreDismiss}>
+  return <RegionPanel region={region} onClose={onClose} readOnly onFocus={onFocus} isFocus={isFocus} ignoreDismiss={ignoreDismiss}>
     {children}
     {names.map(label => {
       const series = state.timeline.series[label], source = state.sources.series[label];

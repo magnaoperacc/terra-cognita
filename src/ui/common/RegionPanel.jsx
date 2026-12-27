@@ -17,7 +17,7 @@ import { FieldEditor } from './FieldEditor.jsx';
 
 // --- region info/edit panel ----------------------------------------------------
 
-export function RegionPanel({ region, onClose, readOnly = false, isFocus = false, onFocus, onClearFocus, ignoreDismiss, children }) {
+export function RegionPanel({ region, onClose, readOnly = false, isFocus = false, onFocus, ignoreDismiss, children }) {
   const data = useStore((s) => s.data);
   const entry = data[region.key] || {};
   const fields = entry.fields || [];
@@ -36,15 +36,11 @@ export function RegionPanel({ region, onClose, readOnly = false, isFocus = false
       </div>
 
       {/* Focusing is a framing decision, not an edit, so a view-only visitor
-          gets it too — the same reasoning that leaves them search and zoom. */}
-      <div className="inline-actions focus-actions">
-        {isFocus ? (
-          <button className="btn subtle" onClick={onClearFocus}>Clear focus</button>
-        ) : (
-          <button className="btn" onClick={onFocus}>Focus on {region.name}</button>
-        )}
-      </div>
-
+          gets it too — the same reasoning that leaves them search and zoom.
+          Clearing it belongs to the focus bar over the map. */}
+      {!isFocus && <div className="inline-actions focus-actions">
+        <button className="btn" onClick={onFocus}>Focus on {region.name}</button>
+      </div>}
       {children || (readOnly ? (
         <div className="panel-section">
           <h3>Data</h3>

@@ -2,7 +2,7 @@ import { preparePixelScene } from './pixelMap.js';
 import { PROJECTIONS, exportProjection, geographicBorders } from './mapProjections.js';
 export { PROJECTIONS } from './mapProjections.js';
 import { useRegionKeyboard } from './useRegionKeyboard.js';
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { geoPath, geoGraticule10 } from 'd3-geo';
 import { select } from 'd3-selection';
 import { zoom, zoomIdentity } from 'd3-zoom';
@@ -315,6 +315,28 @@ function MapView({ regions, rivers, lakes, onSelect, onHover, colorForRegion, fo
   sizeRef.current = size;
   const flightRef = useRef(0);
   const flightTargetRef = useRef(null);
+
+  // Opening or closing a panel resizes the stage, which refits the projection
+  // but leaves the pan in the old size's pixels. Carry the centre across, so
+  // the map stays on whatever it was showing (or was flying to). A refit only
+  // scales and shifts the projected plane, so the point converts directly.
+  const fittedRef = useRef(null);
+  useLayoutEffect(() => {
+    const previous = fittedRef.current;
+    const [tx, ty] = proj.translate();
+    const next = { projection, w: size.w, h: size.h, scale: proj.scale(), tx, ty };
+    fittedRef.current = next;
+    if (!previous || previous.projection !== projection || !zoomRef.current) return;
+    const t = flightTargetRef.current || transformRef.current;
+    if (t.k === 1 && t.x === 0 && t.y === 0) return; // the whole map, already centred by the fit
+    cancelAnimationFrame(flightRef.current);
+    flightTargetRef.current = null;
+    const ratio = next.scale / previous.scale;
+    const x = tx + ((previous.w / 2 - t.x) / t.k - previous.tx) * ratio;
+    const y = ty + ((previous.h / 2 - t.y) / t.k - previous.ty) * ratio;
+    select(svgRef.current).call(zoomRef.current.transform,
+      zoomIdentity.translate(size.w / 2 - x * t.k, size.h / 2 - y * t.k).scale(t.k));
+  }, [proj, projection, size.w, size.h]);
 
   useEffect(() => {
     // A backgrounded tab paints no frames, so a flight in progress when the

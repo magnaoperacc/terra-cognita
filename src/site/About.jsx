@@ -1,16 +1,6 @@
 import { ParentBrand } from './Brand.jsx';
 import { SitePage } from './SiteChrome.jsx';
-
-// Replace the `href` values below with real accounts. They are intentionally
-// left as placeholders rather than guesses — a wrong profile link is worse than
-// an obviously unfinished one.
-const LINKS = [
-  { label: 'GitHub', href: '', hint: 'github.com/…' },
-  { label: 'LinkedIn', href: '', hint: 'linkedin.com/in/…' },
-  { label: 'Bluesky', href: '', hint: '….bsky.social' },
-  { label: 'X / Twitter', href: '', hint: 'x.com/…' },
-  { label: 'Email', href: '', hint: 'you@example.com' }
-];
+import { CONTACT_LINKS } from './contact.js';
 
 export default function About({ path }) {
   return (
@@ -46,20 +36,17 @@ export default function About({ path }) {
           which is in the public domain.
         </p>
 
-        <h2>Elsewhere</h2>
-        <ul className="link-list">
-          {LINKS.map((link) => (
-            <li key={link.label}>
-              <span className="cu-label">{link.label}</span>
-              {link.href
-                ? <a href={link.href} target="_blank" rel="noreferrer">{link.href}</a>
-                : <span className="dim" data-placeholder="true">Add a link ({link.hint})</span>}
-            </li>
-          ))}
-        </ul>
-        <p className="dim small">
-          These are placeholders in the source. They are not live accounts yet.
-        </p>
+        {!!CONTACT_LINKS.length && <>
+          <h2>Elsewhere</h2>
+          <ul className="link-list">
+            {CONTACT_LINKS.map((link) => (
+              <li key={link.label}>
+                <span className="cu-label">{link.label}</span>
+                <a href={link.href} target="_blank" rel="noreferrer">{link.href}</a>
+              </li>
+            ))}
+          </ul>
+        </>}
       </div>
     </SitePage>
   );

@@ -33,7 +33,7 @@ npm run verify:offline
 - A per-field unit shown in front of displayed numbers, in the legend, the value labels, and the tooltip.
 - Numbers on the map are optional, and follow whichever field is coloured — a timeline or an ordinary imported column.
 - PNG, JPEG, animated GIF, and WebM export, with optional title/source, legend, year, and focus highlight. Animations have independent timing and optional globe spin; unsupported WebM falls back to GIF.
-- Named local projects, CSV mapping previews and drag-and-drop imports, latitude/longitude points, and derived ratio, difference, percentage, and year-over-year fields.
+- Named local projects, managed from one menu in the stage toolbar; CSV mapping previews and drag-and-drop imports, latitude/longitude points, and derived ratio, difference, percentage, and year-over-year fields.
 - Share links contain the visualization in the URL hash, including the area of focus and the year on screen. View-only links hide editing controls but are an interface restriction, not encryption.
 - A shared timeline is interactive by default — the dock opens on arrival and the recipient can play, scrub, set the frame rate, and toggle the value labels — or the sharer can withhold the controls and hand over one year. Only the color-scale fitting and the data itself are ever locked.
 - Hosted pages: `/`, `/app`, `/about`, and `/support`. The hash is reserved for share data.

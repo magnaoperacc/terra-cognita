@@ -654,21 +654,6 @@ textarea { padding-block: var(--cu-space-2); }
 .share-panel .panel-section > * + * { margin-top: var(--cu-space-2); }
 /* Everything that produces a file lives under one heading, so the link — the
  * thing most people came for — is not one item in a list of six. */
-.json-menu { position: relative; display: inline-flex; }
-.json-menu-list {
-  position: absolute;
-  top: calc(100% + var(--cu-space-1));
-  left: 0;
-  z-index: 5;
-  display: grid;
-  min-width: 9rem;
-  padding: var(--cu-space-1);
-  gap: var(--cu-space-1);
-  background: var(--cu-surface);
-  border: var(--cu-border-width) solid var(--cu-border);
-  border-radius: var(--cu-radius-sm);
-  box-shadow: var(--cu-shadow-md);
-}
 .json-paste { display: grid; gap: var(--cu-space-2); margin-top: var(--cu-space-2); }
 .json-paste textarea { min-height: 8rem; }
 
@@ -940,14 +925,33 @@ textarea { padding-block: var(--cu-space-2); }
 .stage-toolbar .search-box { max-width:220px; }
 .work-nav-top .work-nav-label { display:inline; }
 .work-nav-btn:disabled { opacity:.45; cursor:default; }
-.stage { --task-width:0px; }
+/* Every floating control is placed between two measured edges: the task panel on
+ * the left, and whichever sheet is open on the right. */
+.stage { --task-width:0px; --side-width:0px; --dock-clearance:0px; }
+.stage:has(> .region-panel) { --side-width:calc(19rem + 12px); }
+.stage:has(> .utility-sheet) { --side-width:min(432px,100% - 12px); }
+.stage:has(> .timeline-dock) { --dock-clearance:calc(var(--timeline-height,8rem) + 8px); }
 .stage:has(.destination-panel) { --task-width:340px; }
 .stage > .view-layer { left:var(--task-width); }
 .stage > .destination-panel { top:0; bottom:0; left:0; width:340px; max-height:100%; border-radius:0; border-width:0 1px 0 0; box-shadow:none; }
-.stage > .utility-sheet { left:auto; right:12px; width:min(420px,calc(100% - 24px)); max-height:calc(100% - 24px); }
-.stage > .stage-chips { left:calc(var(--task-width) + 12px); }
+.stage > .utility-sheet { left:auto; right:12px; width:min(420px,calc(100% - 24px)); max-height:calc(100% - 24px - var(--dock-clearance)); }
+.stage > .region-panel { max-height:calc(100% - 24px - var(--dock-clearance)); }
+.stage > .legend { right:calc(var(--side-width) + 12px); }
+.stage > .stage-chips { left:calc(var(--task-width) + 12px); right:calc(var(--side-width) + 12px); width:auto; max-width:none; transform:none; }
+.stage > .stage-chips > * { max-width:min(34rem,100%); }
+.stage > .onboarding { left:calc(var(--task-width) + (100% - var(--task-width))/2); width:min(30rem,calc(100% - var(--task-width) - 8rem)); }
 .stage > .timeline-dock { left:calc(var(--task-width) + 12px); }
 .stage > .zoom-controls { left:calc(var(--task-width) + 12px); }
+/* One menu for the project, beside the scene it belongs to. */
+.projects-menu { position:relative; }
+.projects-menu-name { display:inline-block; max-width:11rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; vertical-align:bottom; }
+.projects-menu-list { position:absolute; top:calc(100% + 6px); right:0; z-index:50; width:20rem; padding:0 var(--cu-space-4) var(--cu-space-4); background:var(--cu-surface); border:1px solid var(--cu-border); border-radius:var(--cu-radius-md); box-shadow:var(--cu-shadow-md); }
+.projects-menu-list .panel-section { display:grid; gap:var(--cu-space-2); }
+.projects-menu-list h3 { margin:0; }
+.projects-menu-list select, .projects-menu-list input { width:100%; }
+.derived-fields { display:grid; gap:var(--cu-space-2); }
+.derived-fields h3, .derived-fields .control-label { margin:0; }
+.derived-fields > .btn { justify-self:start; }
 .create-steps { display:flex; gap:5px; margin:14px 0; flex-wrap:wrap; }
 .create-steps .btn { flex:1; min-width:80px; padding:6px; }
 .indicator-catalog { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:14px 0 20px; }
@@ -976,34 +980,62 @@ textarea { padding-block: var(--cu-space-2); }
 .map-comparison > .legend { right:calc((100% - var(--task-width))/2 + 12px); }
 .comparison-caption { position:absolute; left:12px; top:12px; padding:6px 9px; font-size:11px; background:var(--cu-surface); border:1px solid var(--cu-border); border-radius:6px; z-index:3; max-width:90%; }
 .comparison-caption-a { left:calc(var(--task-width) + 12px); }
-.map-comparison .comparison-b .legend { bottom:calc(var(--timeline-height,100px) + 24px); }
+.map-comparison .comparison-b .legend { right:calc(var(--side-width) + 12px); bottom:calc(var(--timeline-height,100px) + 24px); }
 .map-comparison .stage-chips { top:48px; }
 @media (max-width:1000px) {
   .stage:has(.destination-panel) { --task-width:300px; }
   .stage > .destination-panel { width:300px; }
   .stage-toolbar .search-box { max-width:160px; }
+  /* Two half-width maps: each legend fits its own half, clear of the zoom stack. */
+  .map-comparison > .legend { width:auto; min-width:0; max-width:calc((100% - var(--task-width))/2 - 68px); }
+  .map-comparison .comparison-b .legend { width:auto; min-width:0; max-width:calc(100% - 24px); }
   .brand-block { margin-right:0; }
   .topbar-tail { gap:5px; }
 }
+/* No room for a legend between two open panels. */
+@media (min-width:701px) and (max-width:900px) {
+  .stage:has(> .destination-panel):has(> .region-panel) > .legend { visibility:hidden; }
+}
+/* The region panel is already a bottom sheet here, so it takes no side room. */
+@media (max-width:760px) {
+  .stage:has(> .region-panel) { --side-width:0px; }
+  .stage > .region-panel { max-height:min(60dvh,26rem); }
+}
 @media (max-width:700px) {
   .stage-toolbar { flex-wrap:wrap; gap:7px; padding:8px; }
-  .scene-heading { max-width:calc(100% - 86px); flex:1 0 calc(100% - 86px); }
+  .scene-heading { max-width:none; flex:1 1 7rem; }
+  .task-toggle { order:-1; }
+  .scene-heading { order:-3; }
+  .projects-menu { order:-2; }
+  .stage-toolbar::before { content:''; order:0; flex-basis:100%; }
   .scene-heading .small { font-size:10px; }
   .stage-toolbar .search-box { flex:1; max-width:none; }
   .stage-toolbar .btn { min-height:36px; }
-  .stage-toolbar .task-toggle { order:-1; }
+  .projects-menu-name { max-width:6.5rem; }
+  .projects-menu-list { position:fixed; top:auto; right:8px; left:8px; width:auto; }
   .topbar-tail .history-buttons { display:none; }
   .topbar .brand-block { max-width:115px; }
   .topbar-tail .theme-switch { flex-shrink:0; }
   .topbar-tail .theme-switch .theme-option { width:1.6rem; }
   .topbar-tail .btn { padding:0 8px; min-height:36px; }
   .stage:has(.destination-panel) { --task-width:0px; }
-  .stage > .destination-panel, .stage > .utility-sheet { top:auto; bottom:0; left:0; right:0; width:auto; max-height:55%; border-radius:16px 16px 0 0; border-width:1px 0 0; box-shadow:0 -8px 30px #0002; }
-  .stage .region-panel { max-height:55%; }
+  .stage > .destination-panel, .stage > .utility-sheet { top:auto; bottom:0; left:0; right:0; width:auto; height:var(--sheet-height); max-height:none; border-radius:16px 16px 0 0; border-width:1px 0 0; box-shadow:0 -8px 30px #0002; }
+  .stage > .region-panel { height:var(--sheet-height); max-height:none; }
+  /* The sheet takes the bottom of the stage and the map refits above it. */
+  .stage { --sheet-height:45%; }
+  .stage:has(> .region-panel), .stage:has(> .utility-sheet) { --side-width:0px; }
+  .stage:has(> .work-panel, > .region-panel) > .view-layer { bottom:calc(var(--sheet-height) - 16px); }
+  .stage:has(> .work-panel, > .region-panel) .zoom-controls { bottom:28px; }
+  .stage > .onboarding { width:calc(100% - 24px); }
+  .stage:has(> .work-panel) > .onboarding { bottom:calc(var(--sheet-height) + 8px); }
   .work-nav-bottom .work-nav-label { display:inline; }
-  .stage:has(.work-panel) .timeline-dock { visibility:hidden; }
-  .stage:has(.work-panel) > .legend { visibility:hidden; }
-  .map-comparison .legend { max-width:155px; font-size:10px; }
+  .stage:has(> .work-panel, > .region-panel) .timeline-dock { visibility:hidden; }
+  .stage > .legend { min-width:0; width:10rem; padding:8px; }
+  .map-comparison > .legend { width:auto; font-size:10px; }
+  .map-comparison .comparison-b .legend { font-size:10px; }
+  .stage:has(> .work-panel, > .region-panel) > .legend { bottom:calc(var(--sheet-height) + 8px); }
+  .stage.map-comparison:has(> .work-panel, > .region-panel) .comparison-b .legend { bottom:24px; }
+  .stage:has(> .onboarding) .zoom-controls { visibility:hidden; }
   .indicator-catalog { grid-template-columns:1fr 1fr; }
 }
 @media (prefers-reduced-motion:reduce) {

@@ -16,7 +16,7 @@ export const META_FIELDS = [
 ];
 
 export function SharePanel({
-  onCopyLink, onExport, onCancelExport, onOpenData, onExportJSON, onExportCSV, exporting, progress, options, setOptions,
+  onCopyLink, onExport, onCancelExport, onExportJSON, onExportCSV, exporting, progress, options, setOptions,
   urlExportEnabled = true, timeline, view, readOnly, shareOptions, setShareOptions, meta, setMeta, credits = []
 }) {
   const timed = hasTimeline(timeline);
@@ -193,7 +193,6 @@ export function SharePanel({
         <h4>Data files</h4>
         <button className="btn wide" onClick={onExportJSON}>Download JSON project</button>
         <button className="btn wide" onClick={onExportCSV}>{timed ? 'Download observation CSV' : 'Download CSV values'}</button>
-        {!readOnly && <button className="btn wide" onClick={onOpenData}>Open Create…</button>}
         <div className="dim small">
           JSON preserves the editable project and its sources. Timeline CSV lists observations,
           units and provenance for analysis; use JSON to restore a complete timeline project.
