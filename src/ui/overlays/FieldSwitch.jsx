@@ -23,15 +23,18 @@ import { DISMISS_LEVEL } from '../dismiss.js';
  * the controls that play it. Offering both here produced a switch that listed a
  * timeline's placeholder name next to a real column and looked like a bug,
  * because it was one.
+ *
+ * Not offered on a view-only link: the scale belongs to the measure, so
+ * switching would drop the clamps and category colours the sharer set.
  */
 export function FieldSwitch({ fields }) {
-  const { timeline, choropleth } = useStore((s) => s);
+  const { timeline, choropleth, viewOnly } = useStore((s) => s);
   const options = useMemo(() => switchableFields(fields, timeline), [fields, timeline]);
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
   useDismiss(ref, () => setOpen(false), { enabled: open, level: DISMISS_LEVEL.popover });
 
-  if (!options.length) return null;
+  if (viewOnly || !options.length) return null;
 
   const choose = (field) => {
     const st = getState();

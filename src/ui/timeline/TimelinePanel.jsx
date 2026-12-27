@@ -160,8 +160,10 @@ export function TimelinePanel({ onPickCSV, onAddCSV, onDownloadTemplate, onClose
               series, which offered an edit where a reader expected a switch and
               stood there saying "Series: Value" when there was only one thing it
               could possibly mean. With one dataset loaded the legend already
-              names it; with several, the only useful question is which. */}
-          {!curated && seriesNames.length > 1 && (
+              names it; with several, the only useful question is which. A
+              view-only visitor keeps the sharer's measure, because its color
+              scale would not survive the switch. */}
+          {!curated && !readOnly && seriesNames.length > 1 && (
             <label className="control-label inline series-pick" title="Switch which imported series is playing">
               <span className="dim">Series</span>
               <select value={timeline.label} onChange={(e) => chooseSeries(e.target.value)}>
@@ -186,8 +188,8 @@ export function TimelinePanel({ onPickCSV, onAddCSV, onDownloadTemplate, onClose
               onChange={(e) => updateTimeline({ compactValues: e.target.checked })} />
             Shorten them
           </label>
-          {/* The one control a visitor does not get: unlocking re-fits the ramp
-              to each year on its own, which changes how the sharer's data reads
+          {/* Shown to a visitor but not theirs to change: unlocking re-fits the
+              ramp to each year on its own, which changes how the sharer's data reads
               rather than how it is watched. */}
           <label className="check" title={readOnly
             ? 'The person who shared this chose how the color scale is fitted'
