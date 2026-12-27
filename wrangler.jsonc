@@ -7,5 +7,7 @@
   },
   "routes": [
     { "pattern": "terracognita.magnaopera.cc", "custom_domain": true }
-  ]
+  ],
+  // Cloudflare builds a preview for each pull request and needs this block, even empty.
+  "previews": {}
 }
