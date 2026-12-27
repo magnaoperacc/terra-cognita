@@ -307,8 +307,10 @@ export function commit(patch) {
   emit();
 }
 
+// A view-only visitor has no undo buttons, and the shortcut would step back past
+// the shared map itself, leaving an empty one behind the view-only bar.
 export function undo() {
-  if (!past.length) return;
+  if (state.viewOnly || !past.length) return;
   const snapshot = past.pop();
   future.push(snapshotLike(state, snapshot));
   state = { ...state, ...snapshot };
@@ -316,7 +318,7 @@ export function undo() {
 }
 
 export function redo() {
-  if (!future.length) return;
+  if (state.viewOnly || !future.length) return;
   const snapshot = future.pop();
   past.push(snapshotLike(state, snapshot));
   state = { ...state, ...snapshot };
@@ -398,7 +400,9 @@ export function resetRegion(key) {
 // --- React hook ------------------------------------------------------------
 
 export function useStore(selector = (s) => s) {
-  return useSyncExternalStore(subscribe, () => selector(state));
+  const snapshot = () => selector(state);
+  // The same snapshot serves string rendering, which is how the tests render panels.
+  return useSyncExternalStore(subscribe, snapshot, snapshot);
 }
 
 // --- named local projects ---------------------------------------------------

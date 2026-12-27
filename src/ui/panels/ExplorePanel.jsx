@@ -6,7 +6,8 @@ export function ExplorePanel({ projections, hasFocus, onDraw, drawing, children 
   const { view, projection, detail, layers, rotationsPerMinute, destination, viewOnly } = useStore((s) => s);
   return (
     <>
-      <div className="panel-section">
+      {viewOnly && <p className="callout">The projection, colors and layers were chosen by the person who shared this map. Make an editable copy to change them.</p>}
+      {(!viewOnly || view === 'globe') && <div className="panel-section">
         <h3>{view === 'map' ? '2D map' : '3D globe'}</h3>
         {view === 'map' && (
           <label className="control-label">Projection
@@ -41,9 +42,11 @@ export function ExplorePanel({ projections, hasFocus, onDraw, drawing, children 
             )}
           </div>
         )}
-      </div>
+      </div>}
 
-      {children}
+      {/* Appearance. Support promises it is locked on a view-only link; turning
+          the globe and focusing an area are ways of looking, so those stay. */}
+      {!viewOnly && children}
       {destination === 'create' && !viewOnly && <div className="panel-section">
         <h3>Detail</h3>
         <div className="btn-group wide">
@@ -67,7 +70,7 @@ export function ExplorePanel({ projections, hasFocus, onDraw, drawing, children 
         </div>
       </div>}
 
-      <div className="panel-section">
+      {!viewOnly && <div className="panel-section">
         <h3>Layers</h3>
         {/* One set of layers for both views. The globe has drawn a graticule
             since it had one to draw (see `GlobeView`'s graticule effect); the
@@ -81,7 +84,7 @@ export function ExplorePanel({ projections, hasFocus, onDraw, drawing, children 
             {l[0].toUpperCase() + l.slice(1)}
           </label>
         ))}
-      </div>
+      </div>}
     </>
   );
 }
