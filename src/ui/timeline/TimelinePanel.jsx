@@ -1,3 +1,4 @@
+import { SearchSelect } from '../common/SearchSelect.jsx';
 import { useEffect, useMemo, useRef } from 'react';
 
 import { formatFull, formatNumber } from '../../choropleth.js';
@@ -164,12 +165,8 @@ export function TimelinePanel({ onPickCSV, onAddCSV, onDownloadTemplate, onClose
               view-only visitor keeps the sharer's measure, because its color
               scale would not survive the switch. */}
           {!curated && !readOnly && seriesNames.length > 1 && (
-            <label className="control-label inline series-pick" title="Switch which imported series is playing">
-              <span className="dim">Series</span>
-              <select value={timeline.label} onChange={(e) => chooseSeries(e.target.value)}>
-                {seriesNames.map((name) => <option key={name} value={name}>{name}</option>)}
-              </select>
-            </label>
+            <SearchSelect label="Series" className="inline series-pick" title="Switch which imported series is playing"
+              value={timeline.label} onChange={chooseSeries} options={seriesNames.map((name) => ({ value: name, label: name }))} />
           )}
           <span className="dim">{timeline.years[0]}–{timeline.years[timeline.years.length - 1]} · {timeline.years.length} years</span>
           <span className="dim">{coverageAt(timeline, index)} regions this year</span>

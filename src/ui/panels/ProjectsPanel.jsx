@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useStore, getProjects, getProjectId, saveProject, createProject, openProject, deleteProject } from '../../store.js';
+import { SearchSelect } from '../common/SearchSelect.jsx';
 
 export function ProjectsPanel() {
   useStore();
@@ -14,14 +15,11 @@ export function ProjectsPanel() {
   };
   return <section className="panel-section">
     <h3>Saved projects</h3>
-    <select aria-label="Saved project" value={current?.id || ''} onChange={(event) => run(() => {
-      const ok = openProject(event.target.value);
-      if (ok) setName(projects.find((project) => project.id === event.target.value)?.name || 'Untitled project');
+    <SearchSelect label="Saved project" hideLabel value={current?.id || ''} onChange={(id) => run(() => {
+      const ok = openProject(id);
+      if (ok) setName(projects.find((project) => project.id === id)?.name || 'Untitled project');
       return ok;
-    })}>
-      {!current && <option value="">Untitled project</option>}
-      {projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}
-    </select>
+    })} options={[...(current ? [] : [{ value: '', label: 'Untitled project' }]), ...projects.map((project) => ({ value: project.id, label: project.name }))]} />
     <input aria-label="Project name" value={name} onChange={(event) => setName(event.target.value)} />
     <div className="inline-actions">
       <button className="btn" onClick={() => run(() => saveProject(name))}>Save / rename</button>

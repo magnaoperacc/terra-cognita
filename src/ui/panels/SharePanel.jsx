@@ -1,5 +1,6 @@
 import { hasTimeline } from '../../timeline.js';
 import { EXPORT_FORMATS } from '../../exporter.js';
+import { SearchSelect } from '../common/SearchSelect.jsx';
 
 
 
@@ -94,13 +95,8 @@ export function SharePanel({
         </label>}
 
         {!gif && (
-          <label className="control-label">Resolution
-            <select value={options.scale} onChange={(e) => update({ scale: +e.target.value })}>
-              <option value={1}>Screen</option>
-              <option value={2}>2× — print</option>
-              <option value={3}>3× — poster</option>
-            </select>
-          </label>
+          <SearchSelect label="Resolution" value={options.scale} onChange={(scale) => update({ scale })}
+            options={[{ value: 1, label: 'Screen' }, { value: 2, label: '2× — print' }, { value: 3, label: '3× — poster' }]} />
         )}
         {gif && (timed ? <div className="gif-options">
           <div className="dim small">

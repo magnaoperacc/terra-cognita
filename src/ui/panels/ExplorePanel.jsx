@@ -1,4 +1,5 @@
 import { useStore, set, getState, DEFAULT_RPM } from '../../store.js';
+import { SearchSelect } from '../common/SearchSelect.jsx';
 
 // --- explore panel ---------------------------------------------------------------
 
@@ -10,11 +11,8 @@ export function ExplorePanel({ projections, hasFocus, onDraw, drawing, children 
       {(!viewOnly || view === 'globe') && <div className="panel-section">
         <h3>{view === 'map' ? '2D map' : '3D globe'}</h3>
         {view === 'map' && (
-          <label className="control-label">Projection
-            <select value={projection} onChange={(e) => set({ projection: e.target.value })}>
-              {Object.entries(projections).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
-            </select>
-          </label>
+          <SearchSelect label="Projection" value={projection} onChange={(value) => set({ projection: value })}
+            options={Object.entries(projections).map(([k, v]) => ({ value: k, label: v.label }))} />
         )}
         {view === 'globe' && (
           <div className="rotate-controls">
