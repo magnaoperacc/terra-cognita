@@ -4,7 +4,7 @@ A Magna Opera app for coloring geographic regions, attaching data, and exploring
 
 ## Run and verify
 
-Requires Node.js and npm.
+Requires Node.js 22.6 or newer and npm. CI runs Node 22.
 
 ```bash
 npm install
@@ -19,31 +19,33 @@ npm run verify:offline
 - `npm run prepare:geography` regenerates runtime geography from the checked-in Natural Earth sources.
 - `npm run prepare:hero` regenerates the landing page's coarse land outline (`src/site/hero-land.json`).
 - Hosted deployments must rewrite unknown paths to `index.html`. If they cannot, use `?p=/about`-style routing.
-- The single-file offline build is written to `dist-offline/Terra Cognita (offline).html` and opens directly into the workspace.
+- The single-file offline build is written to `dist-offline/Terra Cognita (offline).html` and opens directly into the workspace. Only `npm run build:offline` makes it; the hosted app has no button that downloads it.
 
 ## Product
 
+- Two destinations, each with its own map in the same project: **Explore** for country guides and a bundled World Bank snapshot (GDP, population, GDP per capita, life expectancy, with two-indicator comparisons), and **Create** for the user's own data.
 - Synchronized 3D globe and 2D map, with automatic 2D fallback when WebGL is unavailable.
 - Country and first-order subdivision views, plus rivers, lakes, borders, search, manual colors, labels, undo/redo, and persistence.
 - An area of focus: one country, subdivision, or region — or a longitude/latitude rectangle drawn on the 2D map — is marked as the map's subject. Its boundary is outlined, everything around it is dimmed, and both views fly to frame it. The focus travels with saved projects, share links, JSON exports, and images.
 - Six 2D projections: Equirectangular, Mercator, Natural Earth, Robinson, Winkel Tripel, and Van der Grinten.
-- CSV/JSON import and export, numeric and categorical choropleths, custom color ranges, live legends, and downloadable example CSVs.
+- CSV/JSON import and export, numeric and categorical choropleths, custom color ranges, live legends, and downloadable CSV templates. Linear, quantile, and log scales apply to sequential ramps; a diverging ramp (including a custom range with a middle color) is always linear on each side of its midpoint.
 - Wide-CSV timelines: region codes in the first column and years in the header. Playback reuses the normal data-coloring pipeline and locks the scale across all years by default. **Replace series** and **Add series** say which they do, and the dock picks between the measures that have been imported.
 - A switch over the map for ordinary multi-column data, so GDP and Population are one click apart. It appears only when there is a choice to make: two or more fields, and no timeline loaded — a timeline's measure is chosen in the dock instead.
 - A per-field unit shown in front of displayed numbers, in the legend, the value labels, and the tooltip.
 - Numbers on the map are optional, and follow whichever field is coloured — a timeline or an ordinary imported column.
 - PNG, JPEG, animated GIF, and WebM export, with optional title/source, legend, year, and focus highlight. Animations have independent timing and optional globe spin; unsupported WebM falls back to GIF.
 - Named local projects, managed from one menu in the stage toolbar; CSV mapping previews and drag-and-drop imports, latitude/longitude points, and derived ratio, difference, percentage, and year-over-year fields.
-- Share links contain the visualization in the URL hash, including the area of focus and the year on screen. View-only links hide editing controls but are an interface restriction, not encryption.
+- Share links contain the visualization in the URL hash, including the area of focus and the year on screen. They carry only the destination on screen, and not the camera: zoom, pan, and globe position start fresh for the recipient unless a focus frames them. View-only links hide editing controls but are an interface restriction, not encryption.
 - A shared timeline is interactive by default — the dock opens on arrival and the recipient can play, scrub, set the frame rate, and toggle the value labels — or the sharer can withhold the controls and hand over one year. Only the color-scale fitting and the data itself are ever locked.
-- Hosted pages: `/`, `/app`, `/about`, and `/support`. The hash is reserved for share data.
+- Hosted pages: `/`, `/app`, `/about`, and `/support`, plus the password-protected `/admin`. The workspace links to `/support`. The hash is reserved for share data.
 - Present-day geography only. Older projects and links that used a removed workspace open in Explore or Create.
 
 ## Code map
 
 | Area | Primary files |
 | --- | --- |
-| App orchestration and UI | `src/App.jsx`, `src/ui.jsx`, `src/store.js` |
+| App orchestration and UI | `src/App.jsx`, `src/ui/` (re-exported by `src/ui.jsx`), `src/store.js`, `src/workspace.js` |
+| World Bank and country guides | `src/worldBank.js`, `src/worldBankCache.js`, `src/countryInsights.js`, `src/ui/panels/AtlasPanel.jsx` |
 | 3D and 2D views | `src/GlobeView.jsx`, `src/globeLayers.js`, `src/pick.js`, `src/MapView.jsx` |
 | Data and coloring | `src/parsers.js`, `src/choropleth.js`, `src/timeline.js`, `src/labels.js` |
 | Area of focus | `src/focus.js`, plus `fitFeature` in both views |
@@ -51,6 +53,7 @@ npm run verify:offline
 | Brand lockup | `src/site/Brand.jsx`, `src/site/HeroGlobe.jsx`, `src/site/hero.js` |
 | Sharing and export | `src/share.js`, `src/exporter.js` |
 | Geography | `src/geo.js`, `public/data/`, `scripts/prepare-geography.mjs` |
+| Admin and feature flags | `server/`, `src/features.js`, `src/featureFlagDefinitions.js` |
 | Site and routing | `src/Root.jsx`, `src/router.js`, `src/site/` |
 | Brand and theme | `src/brand/`, `src/site/Brand.jsx`, `src/palette.js`, `src/favicon.js` |
 | Offline build | `scripts/build-offline.mjs`, `scripts/verify-offline.mjs` |
@@ -73,9 +76,9 @@ Preserve these when extending the app:
 - An exported animation frame is a year the view is *not* showing — the 2D fast path deliberately never advances the live map — so its numbers must be built for that frame, never read back off the on-screen overlay. `frameLabels` and `placeLabels` in `src/labels.js` are the one implementation of both steps; the overlay measures its boxes from the DOM and the exporter from a canvas in `labelFont()`, and nothing else forks. See `tests/labels.test.mjs`.
 - Web geography is lazy-loaded; the offline builder gzip/base64-embeds it. Preserve zero external runtime assets, including fonts.
 - Share payloads are backward compatible and stay at `v: 1`. New fields are omitted when empty, so an older link decodes to the behavior it always had: missing `viewOnly` means editable, missing `focus` means no focus, missing `frameIndex` means the first year. Hash changes must also be handled after initial load.
-- Panels dismiss through `useDismiss` in `src/ui.jsx` and nothing else. It closes on a click that both starts and ends outside the panel — a press alone would dismiss on the first pixel of a map pan — and on Escape, answered by one panel at a time in `DISMISS_LEVEL` order. It never consults focus: native `<select>` popups, color pickers, and file choosers steal focus without any document-level pointer event.
+- Panels dismiss through `useDismiss` in `src/ui/dismiss.js` and nothing else. It closes on a click that both starts and ends outside the panel — a press alone would dismiss on the first pixel of a map pan — and on Escape, answered by one panel at a time in `DISMISS_LEVEL` order. It never consults focus: native `<select>` popups, color pickers, and file choosers steal focus without any document-level pointer event.
 - Projects use `idg-project:<id>`, an `idg-projects` index, and an `idg-active-project` pointer. Legacy `idg-state` is migrated before removal. Writes are debounced; transient playback and selection changes do not schedule writes.
-- An ordinary visit to the workspace opens the **View** panel; a share link does not, because it arrives already composed, and neither does a first visit, which belongs to the welcome card.
+- An ordinary visit to the workspace, the first included, opens the panel of the destination last used: **Explore the world** in Explore, or **Data** in Create. A view-only link opens with no panel. The welcome card appears in Create until it is dismissed or an indicator, link, or example is opened.
 - Theme selection is applied by the inline `index.html` bootstrap before React to prevent flashing, then kept in step by `useThemeSync` in `src/theme.js`, which `Root` calls for **every** route. Putting it inside `App` left the switch in the public site header writing to the store with nothing listening, so those pages only changed theme after a reload. Reduced-motion disables auto-rotation.
 - The same bootstrap stamps `data-theme` and `data-page` on `<html>`. `data-page="app"` is what pins the workspace to the viewport; without it scoped that way, a global `body { overflow: hidden }` silently clipped every public page long enough to scroll.
 - `ValueLabels` reads `apiRef.current` on every placement and places synchronously inside the view-change callback. Capturing the API object leaves it projecting through a projection fitted to the previous viewport size, and deferring to `requestAnimationFrame` puts the numbers one frame behind the geography — both look like labels drifting off their countries. `MapView` also notifies its watchers when the projection changes, in an effect declared *after* the one that rebuilds the API, or the labels re-place through the projection on its way out.
@@ -147,7 +150,7 @@ The intentional exception is `src/palette.js`. WebGL materials, SVG attributes, 
 
 ## Tests
 
-`npm test` runs 11 suites covering choropleths, timelines, labels, focus, the landing globe, geography, globe geometry, CSV parsing, store persistence/history/projects, share validation, and region picking. The geometry suite checks area, world coverage, shared-edge subdivision, layer placement, border alignment, lakes, and open-water spill. Run the complete command set above after changes affecting data, rendering, export, branding, or offline packaging.
+`npm test` runs every `tests/*.test.mjs` suite: World Bank data, workspace destinations, country insights, the admin server, feature flags, pixel maps, choropleths, timelines, labels, focus, the landing globe, geography, globe geometry, CSV parsing, store persistence/history/projects, share validation, and region picking. The geometry suite checks area, world coverage, shared-edge subdivision, layer placement, border alignment, lakes, and open-water spill. Run the complete command set above after changes affecting data, rendering, export, branding, or offline packaging.
 
 ## Password-protected admin portal
 

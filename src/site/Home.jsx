@@ -22,7 +22,7 @@ const STEPS = [
   {
     n: '04',
     title: 'Export or share',
-    body: 'Save a PNG, JPEG, or animated GIF, or copy a link that carries the whole visualization. Links can be view-only.'
+    body: 'Save a PNG, JPEG, animated GIF, or WebM video, or copy a link that carries the whole visualization. Links can be view-only.'
   }
 ];
 
@@ -37,8 +37,8 @@ const FEATURES = [
     body: '251 countries and 4,596 first-level subdivisions, on a 3D globe or six 2D projections.'
   },
   {
-    title: 'Private and offline-capable',
-    body: 'Nothing you import is uploaded, and the whole app can be saved as a single self-contained HTML file.'
+    title: 'Private by default',
+    body: 'Nothing you import is uploaded. Your work is saved in your own browser, and leaves it only when you export a file or send someone a link.'
   }
 ];
 

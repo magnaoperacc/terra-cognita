@@ -58,6 +58,14 @@ button, input, select, textarea, a { -webkit-tap-highlight-color: transparent; }
 .topbar-tail .search-box { min-width: 0; flex-shrink: 1; }
 .topbar .work-nav { flex: 0 1 auto; min-width: 0; }
 .topbar-tail .theme-switch { flex-shrink: 0; }
+.help-link { color: var(--cu-text-muted); font-size: var(--cu-text-xs); }
+.help-link-top { padding: 0 var(--cu-space-2); text-decoration: none; }
+/* A phone's app bar has no room for it, so there it ends each panel instead. */
+.help-link-panel { display: none; }
+@media (max-width: 760px) {
+  .help-link-top { display: none; }
+  .help-link-panel { display: block; padding: var(--cu-space-3) 0; }
+}
 
 /* The five workspace sections. One row on desktop, a bottom bar on phones. */
 .work-nav { display: flex; gap: var(--cu-space-1); }
@@ -744,6 +752,7 @@ textarea { padding-block: var(--cu-space-2); }
 }
 .onboarding-head { display: flex; justify-content: space-between; align-items: center; gap: var(--cu-space-3); }
 .onboarding p { margin: var(--cu-space-1) 0 var(--cu-space-3); }
+.onboarding a { color: var(--cu-accent); }
 .onboarding-actions { display: flex; flex-wrap: wrap; gap: var(--cu-space-2); }
 .onboarding-actions .btn { flex: 1; justify-content: center; min-width: 8rem; }
 

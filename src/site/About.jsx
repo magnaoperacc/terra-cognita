@@ -31,7 +31,7 @@ export default function About({ path }) {
         <h2>How it is built</h2>
         <p>
           Everything runs in your browser. Data you import stays on your machine — there is
-          no account, no server, and no upload. Geography comes from{' '}
+          no account and no upload. Geography comes from{' '}
           <a href="https://www.naturalearthdata.com" target="_blank" rel="noreferrer">Natural Earth</a>,
           which is in the public domain.
         </p>

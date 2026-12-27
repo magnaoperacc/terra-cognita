@@ -26,6 +26,7 @@ import logoMarkDark from './assets/logo-mark-dark.svg';
 
 import { DESTINATION_PANELS, destinationFor } from './workspace.js';
 import { ProjectsMenu } from './ui/common/ProjectsMenu.jsx';
+import { HelpLink } from './ui/common/HelpLink.jsx';
 import { CountryExplorer, ExplorerCountryDetail } from './ui/panels/CountryExplorer.jsx';
 import { sourceCredits, observationCSV } from './worldBank.js';
 import { normalizeDataset } from './datasets.js';
@@ -63,12 +64,9 @@ export default function App() {
   const [hover, setHover] = useState(null);
   const [toast, setToast] = useState('');
   const [loading, setLoading] = useState(true);
-  // An ordinary visit opens on View, which is where the map is set up.
-  //
-  // Two exceptions. A link arrives already composed — its sharer chose the
-  // view, and `applyPayload` decides what (if anything) should be open. And a
-  // first visit belongs to the welcome card, which asks a bigger question than
-  // any panel answers; View opens once that is out of the way.
+  // An ordinary visit opens on the panel of the destination last used. A link
+  // arrives already composed — its sharer chose the view, and `applyPayload`
+  // decides what (if anything) should be open.
   const [panel, setPanel] = useState(() => {
     if (typeof location !== 'undefined' && new URLSearchParams(location.search).get('admin') === '1') return 'admin';
     if (typeof location !== 'undefined' && /^#d=/.test(location.hash)) return null;
@@ -1022,6 +1020,7 @@ export default function App() {
           {!s.viewOnly && <HistoryButtons />}
           <button className="btn" onClick={() => pickPanel(panel === 'view' ? null : 'view')} aria-expanded={panel === 'view'}>View</button>
           <button className="btn primary" onClick={() => pickPanel(panel === 'export' ? null : 'export')} aria-expanded={panel === 'export'}>Export ↗</button>
+          <HelpLink className="help-link help-link-top" />
           <ThemeSwitch />
         </div>
       </header>
@@ -1186,6 +1185,7 @@ export default function App() {
               {s.view === 'map' && <PixelMapPanel busy={!!exporting} progress={exportingPixels ? exporting : ''}
                 onExport={exportPixelMap} onCancelExport={cancelExport} />}
             </SharePanel>}
+            <HelpLink className="help-link help-link-panel">Help and guide</HelpLink>
           </WorkPanel>
         )}
 
