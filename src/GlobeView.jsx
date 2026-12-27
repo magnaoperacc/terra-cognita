@@ -9,6 +9,7 @@ import { getMapPalette } from './palette.js';
 import { useStore, set } from './store.js';
 import { ALT, DETAIL, RENDER_ORDER, buildLines, buildPoints, buildSurface, graticuleGeometries, paintRange } from './globeLayers.js';
 import { buildRegionIndex } from './pick.js';
+import { outlineGeometry } from './mapProjections.js';
 import { boxBounds, boxRing, dimBorderColor, focusCamera, shouldAnimate } from './focus.js';
 
 // Layers are ordered by ALT, one 10 m rung apart, which is small enough that a
@@ -393,7 +394,7 @@ function GlobeView({ regions, rivers, lakes, onSelect, onHover, colorForRegion, 
   useEffect(() => {
     const globe = globeRef.current;
     if (!globe) return;
-    const borders = buildLines(regions.map((r) => r.feature.geometry), globe.getGlobeRadius(), ALT.borders, DETAIL.land.densify);
+    const borders = buildLines(regions.map((r) => outlineGeometry(r.feature.geometry)), globe.getGlobeRadius(), ALT.borders, DETAIL.land.densify);
     setLayer('borders', borders && lineObject(borders, colorsRef.current.borderColor, RENDER_ORDER.borders));
   }, [regions, setLayer]);
 
@@ -447,7 +448,7 @@ function GlobeView({ regions, rivers, lakes, onSelect, onHover, colorForRegion, 
     if (!globe) return;
     const region = selection ? regions.find((r) => r.key === selection) : null;
     const geometry = region
-      ? buildLines([region.feature.geometry], globe.getGlobeRadius(), ALT.selection, DETAIL.land.densify)
+      ? buildLines([outlineGeometry(region.feature.geometry)], globe.getGlobeRadius(), ALT.selection, DETAIL.land.densify)
       : null;
     setLayer('selection', geometry && lineObject(geometry, colorsRef.current.selectedStroke, RENDER_ORDER.selection));
   }, [regions, selection, setLayer]);
@@ -468,7 +469,7 @@ function GlobeView({ regions, rivers, lakes, onSelect, onHover, colorForRegion, 
     // A drawn box is a polygon like any other by the time it gets here, so it
     // goes down the same line builder and lands on the same rung.
     const outline = region
-      ? region.feature.geometry
+      ? outlineGeometry(region.feature.geometry)
       : focusBox ? { type: 'Polygon', coordinates: [boxRing(focusBox)] } : null;
     const geometry = outline
       ? buildLines([outline], globe.getGlobeRadius(), ALT.focus, DETAIL.land.densify)
