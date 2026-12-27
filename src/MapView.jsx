@@ -1,5 +1,5 @@
 import { preparePixelScene } from './pixelMap.js';
-import { PROJECTIONS, exportProjection, geographicBorders } from './mapProjections.js';
+import { PROJECTIONS, exportProjection, geographicBorders, outlineGeometry } from './mapProjections.js';
 export { PROJECTIONS } from './mapProjections.js';
 import { useRegionKeyboard } from './useRegionKeyboard.js';
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -99,21 +99,27 @@ function MapView({ regions, rivers, lakes, onSelect, onHover, colorForRegion, fo
   const path = useMemo(() => geoPath(proj), [proj]);
 
   const regionPaths = useMemo(
-    () => regions.map((r) => ({ r, d: path(r.feature) || '' })),
+    () => regions.map((r) => {
+      const d = path(r.feature) || '';
+      // Stroked separately only where 180° cuts the region; see outlineGeometry.
+      const outline = outlineGeometry(r.feature.geometry);
+      return { r, d, outline: outline === r.feature.geometry ? d : path(outline) || '' };
+    }),
     [regions, path]
   );
   // One merged outline for every region, drawn last so borders sit above the
   // fills, the lakes, and the rivers. It is the fills' own path data reused
-  // verbatim, so the outline cannot drift off the land the way it did in the
-  // 3D view when the two lived at different altitudes.
-  const bordersPath = useMemo(() => regionPaths.map(({ d }) => d).join(''), [regionPaths]);
+  // verbatim (less the cut at 180°, which is not a border), so the outline
+  // cannot drift off the land the way it did in the 3D view when the two lived
+  // at different altitudes.
+  const bordersPath = useMemo(() => regionPaths.map(({ outline }) => outline).join(''), [regionPaths]);
   const selectionPath = useMemo(
-    () => (selection ? path(regions.find(r => r.key === selection)?.feature) || '' : ''),
-    [regions, path, selection]
+    () => (selection ? regionPaths.find(({ r }) => r.key === selection)?.outline || '' : ''),
+    [regionPaths, selection]
   );
   const focusPath = useMemo(
-    () => (focusKey ? path(regions.find(r => r.key === focusKey)?.feature) || '' : ''),
-    [regions, path, focusKey]
+    () => (focusKey ? regionPaths.find(({ r }) => r.key === focusKey)?.outline || '' : ''),
+    [regionPaths, focusKey]
   );
   // A drawn area is an ordinary GeoJSON polygon by the time it reaches the
   // renderer, so it takes the same outline treatment the region focus does.

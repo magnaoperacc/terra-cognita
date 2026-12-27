@@ -28,23 +28,39 @@ export function exportProjection(id, km2PerPixel = 20, centralMeridian = 0) {
 }
 
 // Dataset polygons close at ±180° for GeoJSON. Those closure edges are not
-// political borders or coastlines and must not move into Russia with the seam.
-export function geographicBorders(features) {
-  const coordinates=[];
-  for(const feature of features) {
-    const g=feature.geometry;
-    const polygons=g?.type==='MultiPolygon' ? g.coordinates : g?.type==='Polygon' ? [g.coordinates] : [];
-    for(const polygon of polygons) for(const ring of polygon) {
-      let line=[];
-      for(let i=1;i<ring.length;i++) {
-        const a=ring[i-1],b=ring[i];
-        const seam=Math.abs(Math.abs(a[0])-180)<1e-5 && Math.abs(Math.abs(b[0])-180)<1e-5;
-        const pole=Math.abs(a[1])>89.9999 && Math.abs(b[1])>89.9999;
-        if(seam||pole) {if(line.length>1) coordinates.push(line);line=[];}
-        else {if(!line.length) line.push(a);line.push(b);}
-      }
-      if(line.length>1) coordinates.push(line);
+// political borders or coastlines, so no outline may draw them: on the globe
+// they cut Chukotka in two, and in a recentred export they move into Russia
+// with the seam. The poles close the same way, along a line of zero length.
+const isClosure=(a,b)=>
+  (Math.abs(Math.abs(a[0])-180)<1e-5 && Math.abs(Math.abs(b[0])-180)<1e-5) ||
+  (Math.abs(a[1])>89.9999 && Math.abs(b[1])>89.9999);
+
+const polygonsOf=(g)=>g?.type==='MultiPolygon' ? g.coordinates : g?.type==='Polygon' ? [g.coordinates] : [];
+
+function borderLines(geometry) {
+  const lines=[];
+  for(const polygon of polygonsOf(geometry)) for(const ring of polygon) {
+    let line=[];
+    for(let i=1;i<ring.length;i++) {
+      const a=ring[i-1],b=ring[i];
+      if(isClosure(a,b)) {if(line.length>1) lines.push(line);line=[];}
+      else {if(!line.length) line.push(a);line.push(b);}
     }
+    if(line.length>1) lines.push(line);
   }
-  return {type:'MultiLineString',coordinates};
+  return lines;
+}
+
+/**
+ * The part of a region's geometry worth stroking. Nearly every region never
+ * touches the cut and comes back as the same object, so callers can reuse
+ * whatever they already derived from it.
+ */
+export function outlineGeometry(geometry) {
+  const cut=polygonsOf(geometry).some(polygon=>polygon.some(ring=>ring.some((b,i)=>i>0 && isClosure(ring[i-1],b))));
+  return cut ? {type:'MultiLineString',coordinates:borderLines(geometry)} : geometry;
+}
+
+export function geographicBorders(features) {
+  return {type:'MultiLineString',coordinates:features.flatMap(f=>borderLines(f.geometry))};
 }
