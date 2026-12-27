@@ -4,7 +4,7 @@ import { useStore } from '../../store.js';
 import { exportProjection, qualityValue } from '../../mapProjections.js';
 import { PIXEL_DEFAULTS, PIXEL_LAYERS } from '../../pixelMap.js';
 
-export function PixelMapPanel({ view, exporting, onExport, onCancelExport }) {
+export function PixelMapPanel({ busy, progress, onExport, onCancelExport }) {
   const projection = useStore(s => s.projection);
   const [options, setOptions] = useState(PIXEL_DEFAULTS);
   const update = patch => setOptions(current => ({ ...current, ...patch }));
@@ -56,8 +56,8 @@ export function PixelMapPanel({ view, exporting, onExport, onCancelExport }) {
         {PIXEL_LAYERS.map(layer => <option key={layer} value={layer}>{layer} layer (transparent PNG)</option>)}
       </select>
     </label>
-    {exporting && <div role="status">{exporting}<button className="btn wide" onClick={onCancelExport}>Cancel export</button></div>}
-    <button className="btn primary wide" disabled={view !== 'map' || !!exporting} onClick={() => onExport(options)}>Export pixel PNG</button>
+    {progress && <div role="status">{progress}<button className="btn wide" onClick={onCancelExport}>Cancel export</button></div>}
+    <button className="btn wide" disabled={busy} onClick={() => onExport(options)}>Export pixel PNG</button>
     <p className="dim small">Borders and black outlines use the selected pixel thickness at every resolution. Rivers and lakes use the water color. Labels, shading, and decorations are omitted.</p>
   </details>;
 }

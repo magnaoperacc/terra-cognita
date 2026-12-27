@@ -81,8 +81,8 @@ button, input, select, textarea, a { -webkit-tap-highlight-color: transparent; }
   .work-nav-btn:hover { color: var(--cu-text); background: var(--cu-surface-subtle); }
 }
 .work-nav-btn.active {
-  color: var(--cu-on-accent);
-  background: var(--cu-accent);
+  color: var(--cu-text);
+  background: var(--cu-accent-soft);
   border-color: var(--cu-accent);
 }
 .work-nav-icon { font-size: var(--cu-text-md); line-height: 1; }
@@ -113,14 +113,21 @@ button, input, select, textarea, a { -webkit-tap-highlight-color: transparent; }
   .btn:hover:not(:disabled) { border-color: var(--cu-border-strong); background: var(--cu-surface); }
 }
 .btn:disabled { opacity: .45; cursor: default; box-shadow: none; }
-.btn.active, .btn.primary {
+.btn.primary {
   color: var(--cu-on-accent);
   background: var(--cu-accent);
   border-color: var(--cu-accent);
 }
 @media (hover: hover) {
-  .btn.active:hover, .btn.primary:hover { background: var(--cu-accent-hover); border-color: var(--cu-accent-hover); }
+  .btn.primary:hover:not(:disabled) { background: var(--cu-accent-hover); border-color: var(--cu-accent-hover); }
 }
+/* Selected is a state, not a call to action: solid blue is kept for .primary. */
+.btn.active, .btn.active:hover:not(:disabled) {
+  color: var(--cu-text);
+  background: var(--cu-accent-soft);
+  border-color: var(--cu-accent);
+}
+.btn-group .btn.active { position: relative; }
 .btn.subtle { background: transparent; box-shadow: none; }
 .btn-group { display: flex; gap: 0; }
 .btn-group .btn { border-radius: 0; margin-left: -1px; }
@@ -161,7 +168,7 @@ button, input, select, textarea, a { -webkit-tap-highlight-color: transparent; }
 @media (hover: hover) {
   .theme-option:hover:not(.active) { color: var(--cu-text); background: var(--cu-surface); }
 }
-.theme-option.active { color: var(--cu-on-accent); background: var(--cu-accent); }
+.theme-option.active { color: var(--cu-text); background: var(--cu-surface); box-shadow: 0 0 0 1px var(--cu-border-strong); }
 .theme-option:focus-visible { outline: 2px solid var(--mo-focus-outline); outline-offset: 1px; }
 
 .icon-btn {
@@ -651,9 +658,7 @@ textarea { padding-block: var(--cu-space-2); }
 .btn.wide { width: 100%; justify-content: center; }
 .btn-group.wide { width: 100%; }
 .btn-group.wide .btn { flex: 1; justify-content: center; }
-.share-panel .panel-section > * + * { margin-top: var(--cu-space-2); }
-/* Everything that produces a file lives under one heading, so the link — the
- * thing most people came for — is not one item in a list of six. */
+.utility-sheet .panel-section > * + * { margin-top: var(--cu-space-2); }
 .json-paste { display: grid; gap: var(--cu-space-2); margin-top: var(--cu-space-2); }
 .json-paste textarea { min-height: 8rem; }
 
@@ -670,16 +675,6 @@ textarea { padding-block: var(--cu-space-2); }
 .loaded-label { display: grid; gap: 2px; min-width: 0; font-size: var(--cu-text-xs); }
 .loaded-label .dim { font-family: var(--cu-font-data); }
 .loaded-delete { margin-left: auto; flex: 0 0 auto; }
-
-.export-subsection h4 {
-  margin: var(--cu-space-4) 0 0;
-  color: var(--cu-text-muted);
-  font-family: var(--cu-font-data);
-  font-size: var(--cu-text-xs);
-  font-weight: var(--cu-font-weight-medium);
-  letter-spacing: var(--cu-tracking-label);
-  text-transform: uppercase;
-}
 
 .toast {
   position: fixed;
@@ -1017,7 +1012,7 @@ textarea { padding-block: var(--cu-space-2); }
   .topbar .brand-block { max-width:115px; }
   .topbar-tail .theme-switch { flex-shrink:0; }
   .topbar-tail .theme-switch .theme-option { width:1.6rem; }
-  .topbar-tail .btn { padding:0 8px; min-height:36px; }
+  .topbar-tail .btn { white-space:nowrap; padding:0 8px; min-height:36px; }
   .stage:has(.destination-panel) { --task-width:0px; }
   .stage > .destination-panel, .stage > .utility-sheet { top:auto; bottom:0; left:0; right:0; width:auto; height:var(--sheet-height); max-height:none; border-radius:16px 16px 0 0; border-width:1px 0 0; box-shadow:0 -8px 30px #0002; }
   .stage > .region-panel { height:var(--sheet-height); max-height:none; }

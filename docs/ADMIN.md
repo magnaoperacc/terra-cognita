@@ -1,12 +1,12 @@
 # Admin portal
 
-Requires Node.js 22.6+ and a writable persistent disk. Copy `.env.example` to `.env`, set a strong `ADMIN_PASSWORD`, and start with `npm run dev`. Open the existing **Admin** tab in the app. `/admin` signs in and opens that same tab. The portal also works in `npm run preview`.
+Requires Node.js 22.6+ and a writable persistent disk. Copy `.env.example` to `.env`, set a strong `ADMIN_PASSWORD`, and start with `npm run dev`. Open `/admin` to sign in; it then opens the Admin view inside the app. The app itself shows no link to it. Choose Explore or Create to leave. The portal also works in `npm run preview`.
 
 For production, run `npm run build` then `npm start`. Serve this Node process behind HTTPS and set `ADMIN_ORIGIN` to the exact public origin (for example `https://cartadatum.example`, with no trailing slash). The default listener is `127.0.0.1:3000`; `HOST` and `PORT` override it. Keep one server process per data directory. A static-only host or the offline HTML artifact cannot provide this portal or its authorization. Deploy `server/`, `src/featureFlagDefinitions.js`, and `dist/`, not just `dist/`.
 
 The `Secure`, `HttpOnly`, `SameSite=Lax`, `__Host-` cookie expires after eight hours. HTTPS is required outside browsers' trusted localhost development exception; the cookie is never downgraded to insecure. Sessions live in server memory; restart logs everyone out, including when changing the password. The server refuses login if `ADMIN_PASSWORD` is empty. Ten failed attempts per peer IP are allowed per 15 minutes. Behind a proxy that limit is shared by requests from that proxy, so failed guesses by anyone can lock out the administrator. Forwarded headers are not trusted by default; behind exactly one reverse proxy that appends `X-Forwarded-For`, set `ADMIN_TRUST_PROXY=1` to count the address that proxy appended instead. Do not set it when clients can reach the Node server directly. All POST requests require an exact matching Origin and JSON content type. Set `ADMIN_ORIGIN` behind a TLS proxy so the origin check uses the browser's HTTPS origin.
 
-Unauthenticated `/admin` returns the login page with HTTP 401. `/api/admin/login` and the login page's script/styles are the public exceptions. All other admin routes require a valid session and return 401 without it. The Admin tab combines Feature flags and Application configuration releases.
+Unauthenticated `/admin` returns the login page with HTTP 401. `/api/admin/login` and the login page's script/styles are the public exceptions. All other admin routes require a valid session and return 401 without it. The Admin view combines Feature flags and Application configuration releases.
 
 ## Server helpers
 
@@ -24,7 +24,7 @@ const bytes = await getProductionFile('dataset.json');
 
 The two supported flags are `timeline` (default on) and `export_to_url` (default on). Existing stores receive any missing defaults. The UI offers only these switches. Timeline hides the data timeline tab/dock and stops its playback; export to URL hides link-export controls and guards link creation while retaining image/data downloads and existing incoming links. Turning flags off retains feature code and project data.
 
-`GET /api/features` exposes only these public boolean states. The app loads them before mounting, refreshes on window focus and every 15 seconds, and updates immediately after changes in the Admin tab. Static/offline copies use built-in defaults, since they have no live backend. These are product availability controls; client-side code is not an access-control boundary for data already downloaded.
+`GET /api/features` exposes only these public boolean states. The app loads them before mounting, refreshes on window focus and every 15 seconds, and updates immediately after changes in the Admin view. Static/offline copies use built-in defaults, since they have no live backend. These are product availability controls; client-side code is not an access-control boundary for data already downloaded.
 
 ## API
 

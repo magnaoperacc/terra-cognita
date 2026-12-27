@@ -90,7 +90,7 @@ Japan,4204494000000`}</pre>
               <li>Numbers may carry units: <code>$1.2T</code>, <code>18.4%</code>, <code>(3,200)</code>, and <code>42 million</code> all parse.</li>
             </ul>
             <p>
-              Not sure which codes are accepted? <strong>Data → Example CSVs</strong> downloads a
+              Not sure which codes are accepted? <strong>Data → CSV templates</strong> downloads a
               template with every code the importer recognises — 251 national and 4,596
               subnational — one row each, with an empty column to fill in.
             </p>
@@ -143,7 +143,7 @@ CHN,14687744000000,17820460000000,17881782000000`}</pre>
               <li>The colour scale and the year stamp are optional. Value labels are drawn exactly as they appear on screen.</li>
               <li>Standard image exports carry the Terra Cognita mark in the top-right corner.</li>
             </ul>
-            <p>The same panel downloads the data itself, as a JSON project or a CSV.</p>
+            <p>The same panel downloads the data itself, as a JSON project or a CSV. On the 2D map it also offers a <strong>Pixel map</strong>: the whole world in solid colours with crisp edges.</p>
           </Section>
 
           <Section id="sharing" title="View-only sharing">
@@ -191,7 +191,7 @@ CHN,14687744000000,17820460000000,17881782000000`}</pre>
           <Section id="troubleshooting" title="Troubleshooting">
             <dl className="faq">
               <dt>My CSV imported but some rows were “not found”.</dt>
-              <dd>The first column did not match a code or a name. Download the example CSV from <strong>Data</strong> and compare spellings — it lists every accepted code.</dd>
+              <dd>The first column did not match a code or a name. Download a CSV template from <strong>Data</strong> and compare spellings — it lists every accepted code.</dd>
 
               <dt>Everything is grey.</dt>
               <dd>No field is selected, or the selected field has no numeric values. Open <strong>Style</strong> and pick a field. Regions with no value use the “no data” colour shown in the legend.</dd>

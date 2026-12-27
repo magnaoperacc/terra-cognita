@@ -76,6 +76,7 @@ export function DataPanel({
 }) {
   const [pasting, setPasting] = useState(false);
   const { sources } = useStore(s => s);
+  const reports = [sources.data, ...Object.values(sources.series || {})].filter(source => source?.matching);
 
 
   return (
@@ -103,15 +104,14 @@ export function DataPanel({
       )}
 
       <LoadedData onDelete={onDeleteLoaded} />
-      <section className="panel-section"><h3>Matching & validation</h3><p className="dim small">CSV uploads are reviewed before import. Check the key column, skipped identifiers and empty observations; missing values remain absent.</p>
-        {[sources.data, ...Object.values(sources.series || {})].filter(source => source?.matching).map((source, index) => <details key={index}><summary>{source.name || 'Pasted data'} · {source.matching.matched} matched · {source.matching.missed.length} unmatched</summary><p>{source.matching.years ? `${source.matching.years} observation years.` : 'Region fields matched against the current geography.'}</p><ul>{source.matching.missed.map((key, i) => <li key={i}>{key}</li>)}</ul></details>)}
-      </section>
+      {!!reports.length && <section className="panel-section"><h3>Matching</h3>
+        {reports.map((source, index) => <details key={index}><summary>{source.name || 'Pasted data'} · {source.matching.matched} matched · {source.matching.missed.length} unmatched</summary><p>{source.matching.years ? `${source.matching.years} observation years.` : 'Region fields matched against the current geography.'}</p><ul>{source.matching.missed.map((key, i) => <li key={i}>{key}</li>)}</ul></details>)}
+      </section>}
 
       <div className="panel-section">
-        <h3>Example CSVs</h3>
+        <h3>CSV templates</h3>
         <div className="dim small">
-          Every code the importer accepts, one row per region, with an empty column to fill in.
-          Codes are ISO 3166-1 alpha-3 for countries and ISO 3166-2 for subdivisions.
+          Every accepted region code, with empty columns to fill in.
         </div>
         <div className="example-grid">
           <button className="btn" disabled={exampleBusy} onClick={() => onExample('countries', 'codes')}>National codes</button>

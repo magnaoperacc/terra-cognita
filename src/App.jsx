@@ -99,6 +99,7 @@ export default function App() {
   };
   const [jsonError, setJsonError] = useState('');
   const [exporting, setExporting] = useState('');
+  const [exportingPixels, setExportingPixels] = useState(false);
   const [exportProgress, setExportProgress] = useState(null);
   const [exportOptions, setExportOptions] = useState({
     format: 'png', legend: true, caption: true, scale: 2,
@@ -866,6 +867,7 @@ export default function App() {
     if (exportRun.current || s.view !== 'map') return;
     const run = { cancelled: false };
     exportRun.current = run;
+    setExportingPixels(true);
     setExporting('Rendering pixel map…');
     try {
       // Keep the projection and geography associated with this export.
@@ -882,7 +884,7 @@ export default function App() {
       downloadBlob(`terra-cognita-pixel-${options.output}.png`, blob);
       say(`Pixel map exported at ${scene.size.w}×${scene.size.h}.`);
     } catch (error) { say(`Pixel export failed: ${error.message}`); }
-    finally { exportRun.current = null; setExporting(''); }
+    finally { exportRun.current = null; setExporting(''); setExportingPixels(false); }
   };
 
   const exportImage = async () => {
@@ -997,11 +999,11 @@ export default function App() {
   ];
   const pickDestination = next => pickPanel(DESTINATION_PANELS[next]);
   const panelTitles = {
-    explore: ['Explore the world', 'Countries · geography · people · economy'],
-    view: ['View settings', 'Shared map, globe, layers and focus.'],
-    data: ['Create a map', 'Bring your data, check the match, then style and share.'],
-    style: ['Style & calculate', 'Color, calculations and value labels.'],
-    export: ['Export this scene', 'Images, animations, data and shareable links.']
+    explore: ['Explore the world'],
+    view: ['View settings'],
+    data: ['Create a map'],
+    style: ['Style & calculate'],
+    export: ['Export this scene']
   };
   const showTimeline = featureFlags.timeline && (panel === 'timeline' || (hasTimeline(s.timeline) && !s.staticTimeline));
   const utilityOpen = UTILITY_PANELS.includes(panel);
@@ -1020,7 +1022,6 @@ export default function App() {
           {!s.viewOnly && <HistoryButtons />}
           <button className="btn" onClick={() => pickPanel(panel === 'view' ? null : 'view')} aria-expanded={panel === 'view'}>View</button>
           <button className="btn primary" onClick={() => pickPanel(panel === 'export' ? null : 'export')} aria-expanded={panel === 'export'}>Export ↗</button>
-          {!s.viewOnly && <button className="btn utility-admin" onClick={() => pickPanel(panel === 'admin' ? DESTINATION_PANELS[s.destination] : 'admin')}>Admin</button>}
           <ThemeSwitch />
         </div>
       </header>
@@ -1041,7 +1042,7 @@ export default function App() {
 
       <div className="stage-toolbar" data-panel-keep>
         <div className="scene-heading"><strong>{s.choropleth.field || (s.destination === 'explore' ? 'Present-day Earth' : 'Your map')}</strong>
-          <span className="dim small">{s.destination === 'explore' && s.atlas ? `World Bank WDI · retrieved ${Object.values(s.sources.series).find(source => source?.kind === 'world-bank')?.retrievedAt?.slice(0, 10) || '—'}` : s.destination === 'explore' ? 'Present-day Earth · country guides' : 'Your data and attribution'}</span></div>
+          <span className="dim small">{s.destination === 'explore' && s.atlas ? `World Bank WDI · retrieved ${Object.values(s.sources.series).find(source => source?.kind === 'world-bank')?.retrievedAt?.slice(0, 10) || '—'}` : s.destination === 'explore' ? 'Country guides and World Bank maps' : 'Your data'}</span></div>
         {!s.viewOnly && <ProjectsMenu />}
         <SearchBox regions={regions} onPick={onSearchPick} />
         <div className="btn-group" aria-label="Map view">
@@ -1141,8 +1142,6 @@ export default function App() {
               drawing={drawing}
             >
               <AppearancePanel />
-              {s.view === 'map' && <PixelMapPanel view={s.view} exporting={exporting}
-                onExport={exportPixelMap} onCancelExport={cancelExport} />}
             </ExplorePanel>}
             {panel === 'data' && <DataPanel
               draft={jsonDraft}
@@ -1181,7 +1180,12 @@ export default function App() {
               setShareOptions={setShareOptions}
               meta={s.shareMeta}
               setMeta={(meta) => set({ shareMeta: meta })}
-            />}
+              hasFocus={!!s.focus}
+              pixelExport={exportingPixels}
+            >
+              {s.view === 'map' && <PixelMapPanel busy={!!exporting} progress={exportingPixels ? exporting : ''}
+                onExport={exportPixelMap} onCancelExport={cancelExport} />}
+            </SharePanel>}
           </WorkPanel>
         )}
 

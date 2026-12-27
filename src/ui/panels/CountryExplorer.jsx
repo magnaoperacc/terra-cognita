@@ -31,15 +31,13 @@ export function presentDayEarth() {
 }
 export function CountryExplorer({ readOnly, onNotice }) {
   const atlas = useStore(s => s.atlas);
-  const [showData, setShowData] = useState(!!atlas);
   return <>
-    <p className="atlas-intro">Explore present-day Earth. Hover over a country for key figures, a historical trend and rankings. Select it on the map, or search above, for a country guide.</p>
-    <p className="dim small">Country guides include location, capital, leading exports and Wikipedia. Observation years vary by source.</p>
-    {atlas && !readOnly && <button className="btn wide" onClick={presentDayEarth}>Return to present-day Earth</button>}
-    <section className="panel-section">
-      <button className="btn wide" aria-expanded={showData} onClick={() => setShowData(value => !value)}>World Bank data maps {showData ? '−' : '+'}</button>
-      {showData && <AtlasPanel readOnly={readOnly} onNotice={onNotice} />}
-    </section>
+    <p className="atlas-intro">Select a country on the map, or search above, for its guide.</p>
+    {/* A shared scene without an indicator has nothing to offer here. */}
+    {(atlas || !readOnly) && <section className="panel-section">
+      <h3>World Bank maps</h3>
+      <AtlasPanel readOnly={readOnly} onNotice={onNotice} onClear={presentDayEarth} />
+    </section>}
   </>;
 }
 
