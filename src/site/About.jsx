@@ -10,7 +10,7 @@ export default function About({ path }) {
       lead="A passion project about geography, data, and looking at the world properly."
     >
       <div className="site-shell prose">
-        <ParentBrand original />
+        <ParentBrand />
         <p>
           Terra Cognita is my passion project. I’m obsessed with geography and data, and I
           wasn’t able to find a tool that brought together the flexibility, visual quality,
