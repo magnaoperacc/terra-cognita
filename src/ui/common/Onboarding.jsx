@@ -10,6 +10,7 @@ import { useRef } from 'react';
 
 import { useDismiss } from '../dismiss.js';
 import { DISMISS_LEVEL } from '../dismiss.js';
+import { HelpLink } from './HelpLink.jsx';
 
 
 /**
@@ -27,7 +28,7 @@ export function Onboarding({ onDismiss, onExplore, onImport, onExample }) {
         <strong>Welcome to Terra Cognita</strong>
         <button className="icon-btn" onClick={onDismiss} title="Dismiss" aria-label="Dismiss">✕</button>
       </div>
-      <p className="dim small">Start anywhere — nothing you do here leaves your browser.</p>
+      <p className="dim small">Start anywhere — nothing leaves your browser unless you export or share it. <HelpLink>Read the guide</HelpLink></p>
       <div className="onboarding-actions">
         <button className="btn" onClick={onExplore}>Just explore the map</button>
         <button className="btn" onClick={onImport}>Import my data</button>

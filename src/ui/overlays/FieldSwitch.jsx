@@ -8,6 +8,7 @@ import { switchableFields } from '../../timeline.js';
 
 
 
+import { exportedMap } from '../../exportedMap.js';
 import { SearchSelect } from '../common/SearchSelect.jsx';
 
 
@@ -24,13 +25,14 @@ import { SearchSelect } from '../common/SearchSelect.jsx';
  * because it was one.
  *
  * Not offered on a view-only link: the scale belongs to the measure, so
- * switching would drop the clamps and category colours the sharer set.
+ * switching would drop the clamps and category colours the sharer set. An exported map carries every measure to be
+ * explored, so it keeps the switch; reopening the file restores the original.
  */
 export function FieldSwitch({ fields }) {
   const { timeline, choropleth, viewOnly } = useStore((s) => s);
   const options = useMemo(() => switchableFields(fields, timeline), [fields, timeline]);
 
-  if (viewOnly || !options.length) return null;
+  if ((viewOnly && !exportedMap) || !options.length) return null;
 
   const choose = (name) => {
     const field = options.find((option) => option.field === name);

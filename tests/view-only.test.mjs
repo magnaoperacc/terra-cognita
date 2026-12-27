@@ -44,6 +44,27 @@ try {
   for (const label of ['aria-label="Play"', 'aria-label="Year"', 'sec / frame', 'Show numbers']) assert(dock(true).includes(label), `a visitor keeps ${label}`);
   console.log('PASS view-only keeps the shared measure and its playback');
 
+  // An exported map is view-only as well, but keeps every way of looking at it.
+  globalThis.__TC_EXPORT__ = { state: '' };
+  vite.moduleGraph.invalidateAll();
+  const exported = {
+    store: await vite.ssrLoadModule('/src/store.js'),
+    ...await vite.ssrLoadModule('/src/ui/panels/ExplorePanel.jsx'),
+    ...await vite.ssrLoadModule('/src/ui/panels/AppearancePanel.jsx'),
+    ...await vite.ssrLoadModule('/src/ui/overlays/FieldSwitch.jsx'),
+    ...await vite.ssrLoadModule('/src/ui/timeline/TimelinePanel.jsx')
+  };
+  exported.store.set({ destination: 'create', view: 'map', viewOnly: true });
+  const exportedView = renderToStaticMarkup(h(exported.ExplorePanel,
+    { projections: { mercator: { label: 'Mercator' } }, hasFocus: false, onDraw() {}, drawing: false }, h(exported.AppearancePanel)));
+  for (const label of ['Projection', 'Layers', 'Graticule', 'Rivers']) assert(exportedView.includes(label), `an exported map offers ${label}`);
+  for (const label of ['Default land', 'Reset all colors', 'Make an editable copy', 'Subnational']) assert(!exportedView.includes(label), `an exported map does not offer ${label}`);
+  assert(renderToStaticMarkup(h(exported.FieldSwitch, { fields })).includes('Showing'));
+  exported.store.set({ timeline });
+  assert(renderToStaticMarkup(h(exported.TimelinePanel, { readOnly: true })).includes('Switch which imported series'));
+  delete globalThis.__TC_EXPORT__;
+  console.log('PASS exported maps keep projection, layers and measures');
+
   // Opening a link pushes the visitor's previous map onto the undo history.
   const data = { USA: { fields: [{ k: 'gdp', v: '1' }] } };
   loadDocument({ data }, { viewOnly: true, projection: 'mercator' });

@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef } from 'react';
 
 import { formatFull, formatNumber } from '../../choropleth.js';
 
+import { exportedMap } from '../../exportedMap.js';
 import { useStore, set, commit, getState, activateSeries } from '../../store.js';
 import { clampIndex, coverageAt, hasTimeline, timelineExtent, yearAt } from '../../timeline.js';
 
@@ -163,8 +164,9 @@ export function TimelinePanel({ onPickCSV, onAddCSV, onDownloadTemplate, onClose
               could possibly mean. With one dataset loaded the legend already
               names it; with several, the only useful question is which. A
               view-only visitor keeps the sharer's measure, because its color
-              scale would not survive the switch. */}
-          {!curated && !readOnly && seriesNames.length > 1 && (
+              scale would not survive the switch. An exported map carries
+              every series to be explored, so it offers them. */}
+          {!curated && (!readOnly || exportedMap) && seriesNames.length > 1 && (
             <SearchSelect label="Series" className="inline series-pick" title="Switch which imported series is playing"
               value={timeline.label} onChange={chooseSeries} options={seriesNames.map((name) => ({ value: name, label: name }))} />
           )}
