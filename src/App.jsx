@@ -454,7 +454,7 @@ export default function App() {
     onSelect(r.key);
     if (getState().destination !== 'explore' && getState().view === 'globe') {
       const [lng, lat] = regionCentroid(r);
-      window.dispatchEvent(new CustomEvent('idg-fly', { detail: { lat, lng } }));
+      window.dispatchEvent(new CustomEvent('terra-fly', { detail: { lat, lng } }));
     }
   };
 

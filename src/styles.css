@@ -1,5 +1,5 @@
 /* Project-specific layout for the globe. All interface tokens come from the
- * Terra Cognita token layer in src/brand/carta-datum/carta-datum.css, which imports
+ * Terra Cognita token layer in src/brand/terra-cognita/terra-cognita.css, which imports
  * the canonical Magna Opera parent tokens. Literal map
  * colors remain in palette.js because SVG/WebGL cannot consume CSS variables. */
 
@@ -770,7 +770,7 @@ textarea { padding-block: var(--cu-space-2); }
 }
 
 
-/* --- workspace chrome added with the Carta Datum navigation ------------------ */
+/* --- workspace chrome added with the workspace navigation ------------------ */
 .view-only-bar {
   display: flex;
   align-items: center;

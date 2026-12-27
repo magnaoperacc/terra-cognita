@@ -9,7 +9,7 @@
 // browser re-reads whenever the href changes.
 // ---------------------------------------------------------------------------
 
-// Colors are the literal values from brand/carta-datum/favicon.svg; the paths
+// Colors are the literal values from public/favicon.svg; the paths
 // are that file's Coordinate Globe artwork, unchanged.
 const THEMES = {
   light: { bg: '#FCFBF7', globe: '#2F6FED', cursor: '#171A18', outline: '#FCFBF7' },

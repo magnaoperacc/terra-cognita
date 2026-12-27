@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { adminStore } from './store.mjs';
 
 const ttl = 8 * 60 * 60 * 1000;
-const cookieName = '__Host-carta_admin';
+const cookieName = '__Host-terra_admin';
 const keyPattern = /^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,99}$/;
 const fail = (status, message) => Object.assign(new Error(message), { status });
 const object = value => value && typeof value === 'object' && !Array.isArray(value);

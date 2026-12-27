@@ -1,6 +1,6 @@
 # Terra Cognita: tech stack and core functionality
 
-Terra Cognita is a browser-based geographic exploration and map-making application. The product name is **Terra Cognita**; `carta-datum` and `idg-*` still appear in internal package and storage identifiers. The public site and workspace share one application bundle.
+Terra Cognita is a browser-based geographic exploration and map-making application. Browser storage keys keep the older `idg-*` prefix so that existing saved projects still open. The public site and workspace share one application bundle.
 
 ## Tech stack
 
@@ -19,7 +19,7 @@ Terra Cognita is a browser-based geographic exploration and map-making applicati
 - **Create:** Import CSV/JSON data, review region matching, add points or derived fields, choose colors/labels/projections, and build numeric or categorical choropleths. Save named local projects, undo/redo edits, share a state through a URL, or export data and images. Image and animation formats include PNG, JPEG, GIF, and WebM where supported.
 - **Admin:** Password-protected controls for feature flags and staged content. Production promotion is an explicit Admin operation.
 
-## Architecture pointers for agents
+## Architecture pointers
 
 `src/App.jsx` coordinates the workspace; `src/workspace.js` and `src/store.js` hold destination and document state. `src/MapView.jsx` and `src/GlobeView.jsx` render the same geography/data model. `src/geo.js`, `src/datasets.js`, `src/timeline.js`, `src/choropleth.js`, and `src/focus.js` supply the common geographic and coloring behavior. `src/worldBank.js` and `src/countryInsights.js` support Explore. `src/share.js` and `src/exporter.js` handle sharing and output. `server/` contains the Node Admin service. Extend these shared paths when adding features so map, globe, timeline, saved projects, and exports remain consistent.
 
