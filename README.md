@@ -36,6 +36,7 @@ npm run verify:offline
 - Named local projects, managed from one menu in the stage toolbar; CSV mapping previews and drag-and-drop imports, latitude/longitude points, and derived ratio, difference, percentage, and year-over-year fields.
 - Share links contain the visualization in the URL hash, including the area of focus and the year on screen. View-only links hide editing controls but are an interface restriction, not encryption.
 - A shared timeline is interactive by default — the dock opens on arrival and the recipient can play, scrub, set the frame rate, and toggle the value labels — or the sharer can withhold the controls and hand over one year. Only the color-scale fitting and the data itself are ever locked.
+- Interactive map export: one view-only HTML file holding the current map, its data, and the geography it needs, which opens anywhere without a connection on the view it was left on.
 - Hosted pages: `/`, `/app`, `/about`, and `/support`. The hash is reserved for share data.
 - Present-day geography only. Older projects and links that used a removed workspace open in Explore or Create.
 
@@ -49,11 +50,11 @@ npm run verify:offline
 | Area of focus | `src/focus.js`, plus `fitFeature` in both views |
 | Theme and page kind | `src/theme.js`, the bootstrap in `index.html` |
 | Brand lockup | `src/site/Brand.jsx`, `src/site/HeroGlobe.jsx`, `src/site/hero.js` |
-| Sharing and export | `src/share.js`, `src/exporter.js` |
+| Sharing and export | `src/share.js`, `src/exporter.js`, `src/htmlExport.js`, `src/exportedMap.js` |
 | Geography | `src/geo.js`, `public/data/`, `scripts/prepare-geography.mjs` |
 | Site and routing | `src/Root.jsx`, `src/router.js`, `src/site/` |
 | Brand and theme | `src/brand/`, `src/site/Brand.jsx`, `src/palette.js`, `src/favicon.js` |
-| Offline build | `scripts/build-offline.mjs`, `scripts/verify-offline.mjs` |
+| Offline build and exported-map viewer | `scripts/build-offline.mjs`, `scripts/verify-offline.mjs`, `scripts/viewer-shell.mjs` |
 
 ## Invariants
 
@@ -73,6 +74,8 @@ Preserve these when extending the app:
 - An exported animation frame is a year the view is *not* showing — the 2D fast path deliberately never advances the live map — so its numbers must be built for that frame, never read back off the on-screen overlay. `frameLabels` and `placeLabels` in `src/labels.js` are the one implementation of both steps; the overlay measures its boxes from the DOM and the exporter from a canvas in `labelFont()`, and nothing else forks. See `tests/labels.test.mjs`.
 - Web geography is lazy-loaded; the offline builder gzip/base64-embeds it. Preserve zero external runtime assets, including fonts.
 - Share payloads are backward compatible and stay at `v: 1`. New fields are omitted when empty, so an older link decodes to the behavior it always had: missing `viewOnly` means editable, missing `focus` means no focus, missing `frameIndex` means the first year. Hash changes must also be handled after initial load.
+- Browser storage is reached only through `storage()` in `src/exportedMap.js`. Every `file://` page shares one localStorage, so an exported map that read or wrote it directly would reach the projects of whoever opened it.
+- An exported map is the app's own single-file build with the map injected ahead of it. `npm run build` writes that shell to `dist/viewer-shell.html` and it must be deployed with the rest of `dist/`; the offline build embeds it. The file holds one detail level, so nothing may load geography before the embedded map has been opened.
 - Panels dismiss through `useDismiss` in `src/ui.jsx` and nothing else. It closes on a click that both starts and ends outside the panel — a press alone would dismiss on the first pixel of a map pan — and on Escape, answered by one panel at a time in `DISMISS_LEVEL` order. It never consults focus: color pickers and file choosers steal focus without any document-level pointer event.
 - Every dropdown is `SearchSelect` in `src/ui/common/SearchSelect.jsx`, so every dropdown can be searched. `tests/search-select.test.mjs` fails if a native `<select>` comes back.
 - Projects use `idg-project:<id>`, an `idg-projects` index, and an `idg-active-project` pointer. Legacy `idg-state` is migrated before removal. Writes are debounced; transient playback and selection changes do not schedule writes.

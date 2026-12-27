@@ -7,6 +7,7 @@ import { formatNumber } from '../../choropleth.js';
 import { CalculationSelect } from '../common/CalculationSelect.jsx';
 import { SearchSelect } from '../common/SearchSelect.jsx';
 import { RegionPanel } from '../common/RegionPanel.jsx';
+import { isStandalone } from '../../exportedMap.js';
 import { download } from '../common/download.jsx';
 import { CountryScatter, TrendChart } from './AtlasCharts.jsx';
 
@@ -90,8 +91,8 @@ export function AtlasPanel({ readOnly, onNotice, onClear }) {
         </details>
       </>}
       <details className="panel-section"><summary>Data version · {snapshot.retrievedAt.slice(0, 10)}</summary>
-      <p className="dim small">{location.protocol === 'file:' ? 'Included in this offline copy.' : 'Stored with the app; browsing does not call the World Bank.'}</p>
-      {!readOnly && location.protocol !== 'file:' && <button className="btn wide" disabled={busy} onClick={async () => {
+      <p className="dim small">{isStandalone ? 'Included in this file.' : 'Stored with the app; browsing does not call the World Bank.'}</p>
+      {!readOnly && !isStandalone && <button className="btn wide" disabled={busy} onClick={async () => {
         setBusy(true); setError('');
         try { const next = await refreshWorldBank(snapshot); setSnapshot(next); onNotice(next.retrievedAt === snapshot.retrievedAt ? 'You have the latest published snapshot.' : 'New snapshot cached. Choose an indicator to use its updated observations.'); }
         catch (failure) { setError(failure.message); }

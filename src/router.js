@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { isStandalone } from './exportedMap.js';
 
 // ---------------------------------------------------------------------------
 // A four-route path router, small enough not to warrant a dependency.
@@ -16,15 +17,13 @@ export const ROUTES = {
   '/support': 'support'
 };
 
-const FILE_PROTOCOL = typeof location !== 'undefined' && location.protocol === 'file:';
-
 /**
  * Deployments that cannot rewrite unknown paths to index.html land on the
  * workspace rather than a blank page; `?p=/about` is the escape hatch for them.
  */
 function readPath() {
   if (typeof location === 'undefined') return '/app';
-  if (FILE_PROTOCOL) return '/app';
+  if (isStandalone) return '/app';
   const override = new URLSearchParams(location.search).get('p');
   const path = (override || location.pathname).replace(/\/+$/, '') || '/';
   return ROUTES[path] ? path : '/app';
@@ -43,7 +42,7 @@ function emit() {
 if (typeof window !== 'undefined') window.addEventListener('popstate', emit);
 
 export function navigate(path) {
-  if (typeof history === 'undefined' || FILE_PROTOCOL) return;
+  if (typeof history === 'undefined' || isStandalone) return;
   if (path === current) return;
   // Share payloads live in the hash; carry them only within the workspace.
   const hash = path === '/app' ? location.hash : '';
@@ -60,5 +59,5 @@ export function usePath() {
   );
 }
 
-/** True when the app is running as the offline single-file deliverable. */
-export const isOffline = FILE_PROTOCOL;
+/** True when the app is running as a single file: the offline build or an exported map. */
+export const isOffline = isStandalone;

@@ -143,6 +143,14 @@ CHN,14687744000000,17820460000000,17881782000000`}</pre>
               <li>The colour scale and the year stamp are optional. Value labels are drawn exactly as they appear on screen.</li>
               <li>Standard image exports carry the Terra Cognita mark in the top-right corner.</li>
             </ul>
+            <p>
+              <strong>Download interactive map</strong> saves the current map as one HTML file. It opens
+              in any modern browser without a connection, on the view you left it on, and carries your data,
+              colours, legend, and timeline. Whoever opens it can switch between the globe and the 2D
+              map, change projection, zoom, search, and play the timeline, but not edit. It holds only
+              the detail level on screen, and the data inside can be extracted, so do not use it for
+              anything confidential.
+            </p>
             <p>The same panel downloads the data itself, as a JSON project or a CSV. On the 2D map it also offers a <strong>Pixel map</strong>: the whole world in solid colours with crisp edges.</p>
           </Section>
 

@@ -17,7 +17,8 @@
       // opens it directly from Finder, route to the generated self-contained
       // app instead of leaving a blank page after browser-blocked module loads.
       (function () {
-        var isSourceIndex = location.protocol === 'file:'
+        // An exported map may be saved under any name, index.html included.
+        var isSourceIndex = !window.__TC_EXPORT__ && location.protocol === 'file:'
           && /\/index\.html$/i.test(location.pathname)
           && !/\/dist(?:-offline)?\//i.test(location.pathname);
         if (!isSourceIndex) return;
@@ -40,16 +41,17 @@
         // is pinned to the viewport — and the public pages are scrollable —
         // from the very first frame rather than one React effect later.
         try {
-          var saved = JSON.parse(localStorage.getItem('idg-project:' + localStorage.getItem('idg-active-project')) || localStorage.getItem('idg-state') || 'null');
+          // An exported map never looks at the projects saved in this browser.
+          var saved = window.__TC_EXPORT__ ? null : JSON.parse(localStorage.getItem('idg-project:' + localStorage.getItem('idg-active-project')) || localStorage.getItem('idg-state') || 'null');
           var preference = saved && saved.themePreference;
           if (preference === 'light' || preference === 'dark') {
             root.dataset.theme = preference;
           }
         } catch (_) {}
         var path = (location.pathname || '/').replace(/\/+$/, '') || '/';
-        if (location.protocol === 'file:') path = '/app';
+        if (location.protocol === 'file:' || window.__TC_EXPORT__) path = '/app';
         var override = null;
-        try { override = new URLSearchParams(location.search).get('p'); } catch (_) {}
+        if (!window.__TC_EXPORT__) try { override = new URLSearchParams(location.search).get('p'); } catch (_) {}
         if (override) path = override.replace(/\/+$/, '') || '/';
         root.dataset.page = (path === '/' || path === '/about' || path === '/support') ? 'site' : 'app';
       })();
