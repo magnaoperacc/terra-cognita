@@ -2,6 +2,7 @@ import { normalizeDerived } from './timeline.js';
 import { normalizePoints } from './points.js';
 import { activeProjectId, newProjectId, readProject, readProjects, removeProject, selectProject, writeProject } from './projects.js';
 import { useSyncExternalStore } from 'react';
+import { storage } from './exportedMap.js';
 import { DEFAULT_MAP_COLORS } from './palette.js';
 import { focusFor, normalizeFocus } from './focus.js';
 import { DESTINATIONS, destinationFor, sceneSlice, withoutHistory } from './workspace.js';
@@ -157,7 +158,7 @@ function restore() {
   try {
     let saved = readProject(projectId);
     if (!saved && !activeProjectId()) {
-      saved = JSON.parse(localStorage.getItem('idg-state') || 'null');
+      saved = JSON.parse(storage().getItem('idg-state') || 'null');
       migratingLegacy = !!saved;
     }
     if (!saved || typeof saved !== 'object') return defaults;
@@ -222,7 +223,7 @@ function persist() {
       clean.timeline = rest;
     }
     writeProject(projectId, projectName, clean);
-    if (migratingLegacy) { localStorage.removeItem('idg-state'); migratingLegacy = false; }
+    if (migratingLegacy) { storage().removeItem('idg-state'); migratingLegacy = false; }
     if (state.saveError) {
       state = { ...state, saveError: false };
       listeners.forEach((listener) => listener());

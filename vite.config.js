@@ -1,5 +1,6 @@
 import { adminStore } from './server/admin/store.mjs';
 import { adminBackend } from './scripts/admin-dev-plugin.mjs';
+import { viewerShell } from './scripts/viewer-shell.mjs';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { viteSingleFile } from 'vite-plugin-singlefile';
@@ -7,7 +8,7 @@ import { viteSingleFile } from 'vite-plugin-singlefile';
 export default defineConfig(({ mode }) => {
   const offline = mode === 'offline';
   return {
-    plugins: [adminBackend(), react(), ...(offline ? [viteSingleFile({ removeViteModuleLoader: true })] : [])],
+    plugins: [adminBackend(), react(), ...(offline ? [viteSingleFile({ removeViteModuleLoader: true })] : [viewerShell()])],
     define: {
       __OFFLINE_BUILD__: JSON.stringify(offline)
     },

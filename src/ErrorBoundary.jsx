@@ -1,4 +1,5 @@
 import { Component } from 'react';
+import { exportedMap } from './exportedMap.js';
 
 export default class ErrorBoundary extends Component {
   state = { failed: false };
@@ -10,14 +11,14 @@ export default class ErrorBoundary extends Component {
     return (
       <main className="error-card" role="alert">
         <h1>Something went wrong</h1>
-        <p>Reload, or clear the saved project.</p>
+        <p>{exportedMap ? 'Reload the page to try again.' : 'Reload, or clear the saved project.'}</p>
         <button className="btn" onClick={() => location.reload()}>Reload</button>
-        <button className="btn" onClick={() => {
+        {!exportedMap && <button className="btn" onClick={() => {
           try { const id = localStorage.getItem('idg-active-project');
             if (id) localStorage.removeItem('idg-project:' + id);
             localStorage.removeItem('idg-state'); } catch { /* Storage may be disabled. */ }
           location.reload();
-        }}>Clear saved project and reload</button>
+        }}>Clear saved project and reload</button>}
       </main>
     );
   }
