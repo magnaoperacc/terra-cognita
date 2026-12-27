@@ -76,7 +76,6 @@ export default function Home({ path }) {
   return (
     <SitePage path={path} wide>
       <section className="site-shell home-hero">
-        <HeroGlobe />
         <div className="home-hero-copy">
           <h1>Turn geographic data into an interactive world.</h1>
           <p className="site-lead">
@@ -85,6 +84,7 @@ export default function Home({ path }) {
             the result — all in the browser, with nothing uploaded anywhere.
           </p>
         </div>
+        <HeroGlobe />
       </section>
 
       <section className="site-shell home-steps" aria-label="How it works">

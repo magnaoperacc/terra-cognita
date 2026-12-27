@@ -209,28 +209,19 @@
 }
 
 /* --- home ------------------------------------------------------------------- */
+/* Two columns, so the headline and the globe can never share a pixel at any
+ * width: the globe is sized by its own column, not by the viewport. */
 .home-hero {
-  position: relative;
-  /* The globe deliberately runs off the right edge; clipping it here is what
-   * keeps it from widening the document and scrolling the headline out of
-   * view. */
-  overflow: hidden;
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--cu-space-6);
   padding-block: var(--cu-space-7) var(--cu-space-6);
 }
-.home-hero-copy { position: relative; z-index: 1; max-width: 46rem; }
 
-/* The turning wireframe behind the headline. It sits off the right edge and is
- * clipped by the section, so it reads as something the page is standing on
- * rather than an illustration competing with the words. */
-.hero-globe {
-  position: absolute;
-  top: 50%;
-  right: calc(var(--cu-space-6) * -1);
-  z-index: 0;
-  transform: translateY(-50%);
-  line-height: 0;
-}
-.hero-globe svg { width: clamp(18rem, 34vw, 34rem); height: auto; }
+/* The turning wireframe beside the headline, always shown whole. */
+.hero-globe { position: relative; line-height: 0; }
+.hero-globe svg { width: 100%; height: auto; }
 .hero-globe-face { fill: var(--cd-water); opacity: .3; }
 .hero-globe-land {
   fill: var(--cd-land);
@@ -278,9 +269,8 @@
 }
 .hero-globe-link:focus-visible ~ svg .hero-globe-land { opacity: 1; }
 
-/* The call to action inside that link. Kept on the globe's lower third rather
- * than under it: the hero clips its own overflow, and a pill below the sphere
- * would be the first thing cut. */
+/* The call to action inside that link. Kept on the globe's lower third, inside
+ * the sphere that is its target. */
 .hero-globe-cta {
   position: absolute;
   left: 50%;
@@ -326,13 +316,9 @@
   .hero-globe-link:hover .hero-globe-cta span { transform: translateX(0.2rem); }
 }
 
-/* Below the point where the copy would run under it, the globe is decoration
- * the layout cannot afford. */
-@media (max-width: 900px) {
-  .hero-globe { right: calc(var(--cu-space-7) * -1); }
-  .hero-globe svg { opacity: .4; }
-}
+/* On a phone there is no room for a second column, so the copy takes the lot. */
 @media (max-width: 620px) {
+  .home-hero { grid-template-columns: minmax(0, 1fr); }
   .hero-globe { display: none; }
 }
 .home-hero h1 { font-size: var(--cu-text-4xl); }
