@@ -80,6 +80,9 @@ function fieldValues(data) {
   return fields;
 }
 
+// Best-covered first, numbers before categories; otherwise the file's own order.
+const byUsefulness = (a, b) => b.coverage - a.coverage || (b.kind === 'numeric') - (a.kind === 'numeric');
+
 const analysisCache = new WeakMap();
 export function analyzeFields(data) {
   if (analysisCache.has(data)) return analysisCache.get(data);
@@ -102,7 +105,7 @@ export function analyzeFields(data) {
       out.push({ field, kind: 'categorical', coverage: values.length, categories });
     }
   }
-  out.sort((a, b) => b.coverage - a.coverage || (a.kind === 'numeric' ? -1 : 1));
+  out.sort(byUsefulness);
   analysisCache.set(data, out);
   return out;
 }
@@ -112,7 +115,7 @@ export function analyzeFrameFields(data, label, baseFields) {
   const dynamic = Object.fromEntries(Object.entries(data).map(([key, entry]) =>
     [key, { fields: (entry.fields || []).filter((field) => field.k === label) }]));
   return [...baseFields.filter((field) => field.field !== label), ...analyzeFields(dynamic)]
-    .sort((a, b) => b.coverage - a.coverage || (a.kind === 'numeric' ? -1 : 1));
+    .sort(byUsefulness);
 }
 
 /**
@@ -123,7 +126,7 @@ export function analyzeFrameFields(data, label, baseFields) {
 export function suggestScale(values) {
   const sorted = values.map(parseNumeric).filter((n) => n != null).sort((a, b) => a - b);
   if (sorted.length < 8 || sorted[0] <= 0) return 'linear';
-  return sorted.at(-1) / sorted[Math.floor(sorted.length / 2)] >= 20 ? 'log' : 'linear';
+  return sorted.at(-1) / sorted[Math.floor(sorted.length / 2)] >= 10 ? 'log' : 'linear';
 }
 
 export function defaultChoropleth(data, current = {}) {

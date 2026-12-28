@@ -1,13 +1,22 @@
 {
   "name": "terra-cognita",
   "compatibility_date": "2026-12-27",
+  "main": "worker/index.js",
   "assets": {
     "directory": "./dist",
-    "not_found_handling": "single-page-application"
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    // Everything else is served as plain files without running (or billing) the Worker.
+    "run_worker_first": ["/mcp", "/api/maps/*"]
   },
+  // Maps saved by the MCP server. The first deployment creates the namespace.
+  "kv_namespaces": [{ "binding": "MAPS" }],
+  // Saved maps per address per minute.
+  "ratelimits": [{ "name": "SAVE_LIMIT", "namespace_id": "1001", "simple": { "limit": 60, "period": 60 } }],
   "routes": [
     { "pattern": "terracognita.magnaopera.cc", "custom_domain": true }
   ],
   // Cloudflare builds a preview for each pull request and needs this block, even empty.
+  // Previews get no MAPS binding, so the MCP server there cannot save maps.
   "previews": {}
 }

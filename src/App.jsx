@@ -7,6 +7,7 @@ import { loadData, loadRegions, loadRaw, labelPoint, regionCentroid } from './ge
 import { clampIndex, hasTimeline, timelineExtent, timelineFrame, yearAt } from './timeline.js';
 import { codesTemplateCSV, csvToData, csvToTimeline, dataToCSV, isTimelineCSV, timelineTemplateCSV, mergeDataPatch, parseCSV } from './parsers.js';
 import { buildShareUrl, decodeState, sanitizePayload } from './share.js';
+import { loadSavedMap } from './savedMap.js';
 import { getMapPalette } from './palette.js';
 import { dimOutsideFocus, focusFor, focusForBox, focusMembership, isBoxFocus, normalizeFocus, resolveFocus } from './focus.js';
 import { analyzeFields, analyzeFrameFields, buildColorModel, defaultChoropleth, suggestScale } from './choropleth.js';
@@ -79,7 +80,7 @@ export default function App() {
   const [panel, setPanel] = useState(() => {
     if (exportedMap) return null;
     if (typeof location !== 'undefined' && new URLSearchParams(location.search).get('admin') === '1') return 'admin';
-    if (typeof location !== 'undefined' && /^#d=/.test(location.hash)) return null;
+    if (typeof location !== 'undefined' && /^#[dm]=/.test(location.hash)) return null;
     return DESTINATION_PANELS[getState().destination] || 'explore';
   });
   useEffect(() => {
@@ -119,6 +120,7 @@ export default function App() {
   const [exampleBusy, setExampleBusy] = useState(false);
   const [shareOptions, setShareOptions] = useState({ viewOnly: false, interactiveTimeline: true });
   const [incomingShare, setIncomingShare] = useState(null);
+  const [linkError, setLinkError] = useState('');
   const [csvPreview, setCSVPreview] = useState(null);
   const [draggingFile, setDraggingFile] = useState(false);
   const dragDepth = useRef(0);
@@ -172,16 +174,19 @@ export default function App() {
     // the load has to be driven by hashchange as well as by first paint.
     let lastHash = '';
     const openFromHash = (announce) => {
-      const match = location.hash.match(/^#d=(.+)$/);
-      if (!match || match[1] === lastHash) return;
-      lastHash = match[1];
-      decodeState(match[1])
+      const match = location.hash.match(/^#([dm])=(.+)$/);
+      if (!match || match[0] === lastHash) return;
+      const opened = lastHash = match[0];
+      setLinkError('');
+      (match[1] === 'm' ? loadSavedMap(match[2]) : decodeState(match[2]))
         .then((p) => {
+          // A slow saved map must not replace a link opened after it.
+          if (opened !== lastHash) return;
           const current = getState();
           if (Object.keys(current.data).length || hasTimeline(current.timeline) || current.points?.length) setIncomingShare(p);
           else { applyPayload(p); if (announce && !p.retiredHistory) say('Loaded visualization from share link.'); }
         })
-        .catch((e) => say(`Could not open that link — ${e.message}.`));
+        .catch((e) => { if (opened === lastHash) setLinkError(e.message); });
     };
     openFromHash(true);
     const onHash = () => openFromHash(true);
@@ -1282,6 +1287,10 @@ export default function App() {
         <button className="btn" onClick={exportJSON}>Export JSON project</button>
         <button className="btn" onClick={() => set({ saveError: false })}>Dismiss</button>
       </div>}
+      {linkError && <WorkPanel title="This map could not be opened" onClose={() => setLinkError('')} className="share-warning">
+        <p role="alert">Could not open that link: {linkError}.</p>
+        <button className="btn" onClick={() => setLinkError('')}>Close</button>
+      </WorkPanel>}
       {incomingShare && <WorkPanel title="Open shared visualization?" onClose={() => setIncomingShare(null)} className="share-warning">
         <p>Your current project will be saved before the shared visualization opens as a new project.</p>
         <button className="btn" onClick={() => {

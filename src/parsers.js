@@ -42,30 +42,41 @@ export function parseCSV(text) {
 
 const SHORT_CODE = /^[a-z0-9]{1,3}$/;
 
+const lower = (text) => String(text ?? '').trim().toLowerCase();
+
+// Indexing 4,596 subdivisions is most of the work of a match, and one import
+// asks for the same list several times.
+const indexes = new WeakMap();
+function regionIndex(regions) {
+  if (indexes.has(regions)) return indexes.get(regions);
+  const index = { byCode: new Map(), byName: new Map(), byAlias: new Map(), byAliasCode: new Map(), byShort: new Map(), country: new Map() };
+  const add = (map, text, key) => {
+    if (!text) return;
+    if (!map.has(text)) map.set(text, new Set());
+    map.get(text).add(key);
+  };
+  for (const r of regions) {
+    index.country.set(r.key, r.country || '');
+    for (const code of [r.iso, r.admin, r.key, r.qid]) if (code) index.byCode.set(lower(code), r.key);
+    add(index.byName, lower(r.name), r.key);
+    for (const name of [r.name, r.name_local, ...(r.aliases || [])]) add(index.byAlias, foldName(name), r.key);
+    for (const code of r.alias_codes || []) add(index.byAliasCode, lower(code), r.key);
+    // "TX" out of "US-TX".
+    if (r.country && /^[A-Z]{2}-/.test(r.iso)) add(index.byShort, lower(r.iso.slice(3)), r.key);
+  }
+  indexes.set(regions, index);
+  return index;
+}
+
 /**
- * Name / ISO / admin-code lookup shared by every CSV importer.
+ * Name / ISO / admin-code lookup shared by every importer.
  *
  * `ids` is the file's own region column. Subdivision names repeat between
  * countries (Florida is also in Uruguay), so a repeated name goes to the country
  * that the file as a whole fits best, and to nobody when that does not decide it.
  */
 export function buildMatcher(regions, ids = []) {
-  const byCode = new Map(), byName = new Map(), byAlias = new Map(), byAliasCode = new Map(), byShort = new Map();
-  const country = new Map(regions.map((r) => [r.key, r.country || '']));
-  const add = (map, text, key) => {
-    if (!text) return;
-    if (!map.has(text)) map.set(text, new Set());
-    map.get(text).add(key);
-  };
-  const lower = (text) => String(text ?? '').trim().toLowerCase();
-  for (const r of regions) {
-    for (const code of [r.iso, r.admin, r.key, r.qid]) if (code) byCode.set(lower(code), r.key);
-    add(byName, lower(r.name), r.key);
-    for (const name of [r.name, r.name_local, ...(r.aliases || [])]) add(byAlias, foldName(name), r.key);
-    for (const code of r.alias_codes || []) add(byAliasCode, lower(code), r.key);
-    // "TX" out of "US-TX".
-    if (r.country && /^[A-Z]{2}-/.test(r.iso)) add(byShort, lower(r.iso.slice(3)), r.key);
-  }
+  const { byCode, byName, byAlias, byAliasCode, byShort, country } = regionIndex(regions);
   // Codes win over names, so "Georgia" the country never shadows a state code.
   const candidates = (id) => byName.get(lower(id)) || byAliasCode.get(lower(id)) || byAlias.get(foldName(id));
 

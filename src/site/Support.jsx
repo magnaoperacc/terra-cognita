@@ -14,6 +14,7 @@ const SECTIONS = [
   ['focus', 'Area of focus'],
   ['exporting', 'Exporting'],
   ['sharing', 'Share links and view-only'],
+  ['ai', 'Making maps with an AI assistant'],
   ['mobile', 'Mobile use'],
   ['offline', 'Offline use'],
   ['troubleshooting', 'Troubleshooting'],
@@ -62,7 +63,7 @@ export default function Support({ path }) {
             <p>
               Open <SiteLink to="/app">the app</SiteLink>. There is nothing to install and no
               account to create. The data you import stays in your browser unless you export it
-              or share it.
+              or share it. Maps made by <a href="#ai">an AI assistant</a> are saved on the server.
             </p>
             <p>
               The workspace has two destinations. <strong>Explore</strong> has country guides and
@@ -300,7 +301,7 @@ CHN,14687744000000,17820460000000,17881782000000`}</pre>
             <p>
               <strong>Copy shareable link</strong> puts the map inside the link itself: its data, colours,
               scales, projection, area of focus, timeline, and current year. Nothing is stored on a
-              server.
+              server, except for maps made by <a href="#ai">an AI assistant</a>.
             </p>
             <ul>
               <li>The link does not save your zoom, pan, or globe position. To make it open on a particular area, set an <a href="#focus">area of focus</a> first.</li>
@@ -325,6 +326,30 @@ CHN,14687744000000,17820460000000,17881782000000`}</pre>
             <p>
               Links can get long. Above 8,000 characters the app warns you, because some chat and
               email apps cut links short. Send a JSON project instead.
+            </p>
+          </Section>
+
+          <Section id="ai" title="Making maps with an AI assistant">
+            <p>
+              Claude, and other AI assistants that support MCP connectors, can make Terra Cognita
+              maps for you. Add a custom connector with this address, then ask for a map:
+            </p>
+            <p><code>https://terracognita.magnaopera.cc/mcp</code></p>
+            <p>
+              No account or key is needed. The assistant can map data you give it, or the World Bank
+              measures in <strong>Explore</strong>. It replies with a link that opens the map
+              view-only. Choose <strong>Make an editable copy</strong> to work on it yourself. Ask the
+              assistant for a change and it sends a new link; the old one keeps showing the old map.
+            </p>
+            <p>
+              Check the numbers. The source beside the map is what the assistant reported, and
+              Terra Cognita does not verify it.
+            </p>
+            <p className="callout">
+              Unlike an ordinary share link, these maps are saved on the server, with the data and
+              title the assistant sent. Anyone with the link can open one, and there is no way to
+              delete one early. A map is deleted after at least 90 days without being opened. Do not
+              use this for confidential information.
             </p>
           </Section>
 
