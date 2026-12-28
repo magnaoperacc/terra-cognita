@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { loadData } from '../../geo.js';
+import { loadData, parentCountry, subdivisionLabel } from '../../geo.js';
 import { commit, getState, normalizeTimeline, set, useStore } from '../../store.js';
 import { loadWorldBank } from '../../worldBankCache.js';
 import { countryInsightIndex, countryObservation } from '../../countryInsights.js';
@@ -81,8 +81,12 @@ const ignoreMapDismiss = target => !!target.closest('.view-canvas');
 export function ExplorerCountryDetail({ region, onClose, onFocus, isFocus }) {
   const atlas = useStore(s => s.atlas);
   if (atlas) return <AtlasCountryDetail region={region} onClose={onClose} onFocus={onFocus} isFocus={isFocus} ignoreDismiss={ignoreMapDismiss}><CountryFacts region={region} /></AtlasCountryDetail>;
+  // Guides and World Bank figures are national, so a subdivision shows its
+  // country's, under the country's own name.
+  const country = parentCountry(region) || region;
   return <RegionPanel region={region} onClose={onClose} onFocus={onFocus} isFocus={isFocus} ignoreDismiss={ignoreMapDismiss} readOnly>
-    <CountryFacts region={region} />
-    <CountryIndicators regionKey={region.key} />
+    {country !== region && <p className="dim small">{subdivisionLabel(region)}. The guide and figures below are for the whole country.</p>}
+    <CountryFacts region={country} />
+    <CountryIndicators regionKey={country.key} />
   </RegionPanel>;
 }

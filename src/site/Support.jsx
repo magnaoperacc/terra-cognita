@@ -93,7 +93,7 @@ export default function Support({ path }) {
               <li><strong>Hover</strong> shows a region’s values. In Explore, before you pick an indicator, it shows key figures, trends, and rankings for the country.</li>
               <li><strong>Click</strong> in Explore opens a country guide and zooms to the country; closing the guide puts the view back. In Create it opens the region panel, where you can set a manual colour or add your own label and value fields.</li>
               <li><strong>Search</strong> matches a name, an ISO code, or an administrative code, and opens the result. The view moves to it in Explore and on the globe; in Create, the 2D map highlights it without moving.</li>
-              <li><strong>Detail</strong> (Create → View): <strong>National</strong> shows 251 countries and territories; <strong>Subnational</strong> shows 4,596 first-level subdivisions such as states, provinces, and prefectures.</li>
+              <li><strong>Detail</strong>, under <strong>View</strong>: <strong>National</strong> shows 251 countries and territories; <strong>Subnational</strong> shows 4,596 first-level subdivisions such as states, provinces, and prefectures. World Bank maps are national only, so clear the indicator first.</li>
               <li><strong>Layers</strong>: rivers, lakes, and a graticule, under <strong>View</strong>.</li>
             </ul>
           </Section>

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { commit, getState, normalizeTimeline, set, useStore } from '../../store.js';
+import { commit, getState, normalizeTimeline, set, setDetail, useStore } from '../../store.js';
 import { atlasDocument, comparisonInfo, indicatorSeries, WDI_CATALOG, wbLabel } from '../../worldBank.js';
 import { loadWorldBank, refreshWorldBank } from '../../worldBankCache.js';
 import { yearAt } from '../../timeline.js';
@@ -17,6 +17,8 @@ function applyIndicator(snapshot, options, initialize = false) {
   const previousYear = yearAt(state.timeline, state.frameIndex);
   const doc = atlasDocument(snapshot, options, state.timeline);
   const index = doc.timeline.years.indexOf(previousYear);
+  // Coming from subdivisions, whatever was selected there is not on this map.
+  if (state.detail !== 'countries') setDetail('countries');
   (initialize ? set : commit)({ ...doc, timeline: normalizeTimeline(doc.timeline), choropleth: { ...state.choropleth, ...doc.choropleth } });
   set({ frameIndex: index < 0 ? doc.timeline.years.length - 1 : index, playing: false, onboarded: true, ...(options.mode === 'maps' ? { view: 'map' } : {}) });
 }

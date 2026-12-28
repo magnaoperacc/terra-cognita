@@ -2,7 +2,7 @@ import { PixelMapPanel } from './ui/panels/PixelMapPanel.jsx';
 import { exportPixelPNG } from './pixelPng.js';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import MapView, { PROJECTIONS } from './MapView.jsx';
-import { useStore, set, undo, redo, getState, loadDocument, commit, normalizeTimeline, normalizeRotation, setFocus, clearFocus, putSeries, createProject, switchDestination } from './store.js';
+import { useStore, set, undo, redo, getState, loadDocument, commit, normalizeTimeline, normalizeRotation, setFocus, setDetail, clearFocus, putSeries, createProject, switchDestination } from './store.js';
 import { loadData, loadRegions, loadRaw, labelPoint, regionCentroid } from './geo.js';
 import { clampIndex, hasTimeline, timelineExtent, timelineFrame, yearAt } from './timeline.js';
 import { codesTemplateCSV, csvToData, csvToTimeline, dataToCSV, isTimelineCSV, timelineTemplateCSV, mergeDataPatch, parseCSV } from './parsers.js';
@@ -1166,7 +1166,7 @@ export default function App() {
             onDraw={startDrawing}
             drawing={drawing}
             onRefit={() => fitFocus(focusBox || focused)}
-            onShowDetail={() => set({ detail: s.focus.detail, selection: null })}
+            onShowDetail={() => setDetail(s.focus.detail)}
           />}
           <FieldSwitch fields={panelFields} />
         </div>
