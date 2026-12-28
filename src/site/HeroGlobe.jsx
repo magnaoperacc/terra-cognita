@@ -9,8 +9,8 @@ import land from './hero-land.json';
 // Its land comes from `scripts/prepare-hero-land.mjs`: the 110m Natural Earth
 // countries dissolved to one shape, simplified hard and rounded to a tenth of a
 // degree — 39 KB, against the several megabytes the workspace loads. The page
-// deliberately does not pay that before a visitor asks to see anything (see
-// `ExampleStage`, click-to-load for the same reason), and at this size nothing
+// deliberately does not pay that on arrival (see `ExampleStage`, which waits
+// until it is scrolled into view for the same reason), and at this size nothing
 // finer would be visible anyway.
 //
 // It is inline SVG rather than an <img>, which is what makes it theme-aware for
@@ -21,6 +21,9 @@ import land from './hero-land.json';
 // written *before* the artwork, so plain sibling selectors can light the land
 // and the pill on `:hover` — no `:has()`, and no JavaScript at all between
 // pointing at the globe and it responding.
+//
+// Resting the cursor on it is an easter egg: it slowly grows and spins faster
+// for as long as it is held (see `SPIN`), and unwinds when the pointer leaves.
 //
 // The geometry and the rotation clock live in `hero.js`, where they can be
 // measured by a test.
@@ -47,19 +50,21 @@ export default function HeroGlobe() {
     // — on the idle rate, and `:focus-visible` gives a keyboard the same
     // response a pointer gets.
     const canHover = matchMedia('(hover: hover)');
-    const engaged = () => {
-      const el = link.current;
-      if (!el) return false;
-      return (canHover.matches && el.matches(':hover')) || el.matches(':focus-visible');
-    };
+    const pointed = () => canHover.matches && !!link.current?.matches(':hover');
+    const focused = () => !!link.current?.matches(':focus-visible');
 
     const spin = createSpin();
     let running = false;
     let onScreen = true;
 
     const step = (now) => {
-      const degrees = spin.step(now, engaged());
-      if (degrees) setRotation((previous) => (previous + degrees) % 360);
+      const held = pointed();
+      const degrees = spin.step(now, held || focused(), held);
+      if (degrees) {
+        setRotation((previous) => (previous + degrees) % 360);
+        // The host, not the artwork, so the link's hit area grows with it.
+        if (host.current) host.current.style.transform = `scale(${spin.scale})`;
+      }
       frame.current = requestAnimationFrame(step);
     };
 

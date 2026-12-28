@@ -15,15 +15,21 @@ import { Tooltip } from '../ui.jsx';
  */
 export default function ExamplePreview() {
   const [regions, setRegions] = useState([]);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [hover, setHover] = useState(null);
   const { theme, mapColors } = useStore((s) => s);
   const api = useRef(null);
 
   useEffect(() => {
     let dead = false;
-    loadRegions('countries').then((r) => { if (!dead) setRegions(r); });
+    setFailed(false);
+    loadRegions('countries').then(
+      (r) => { if (!dead) setRegions(r); },
+      () => { if (!dead) setFailed(true); }
+    );
     return () => { dead = true; };
-  }, []);
+  }, [attempt]);
 
   const data = useMemo(() => (regions.length ? exampleDataset(regions) : {}), [regions]);
   const colorModel = useMemo(
@@ -45,6 +51,21 @@ export default function ExamplePreview() {
         colorForRegion={colorModel.color}
         apiRef={api}
       />
+      {!regions.length && (
+        <div className="example-loading">
+          {failed ? (
+            <div role="alert">
+              <p>The example map could not be loaded.</p>
+              <button className="btn" onClick={() => setAttempt((n) => n + 1)}>Try again</button>
+            </div>
+          ) : (
+            <div role="status">
+              <span className="example-spinner" aria-hidden="true" />
+              <p>Loading the live map…</p>
+            </div>
+          )}
+        </div>
+      )}
       <Tooltip hover={hover} regionsByKey={regionsByKey} data={data} />
     </div>
   );
