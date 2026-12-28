@@ -355,6 +355,71 @@ export function boxRing(box, step = 2) {
   return ring;
 }
 
+/**
+ * The outline of a drawn box, for a projection to stroke.
+ *
+ * A line, not a polygon, for the reason `framePoints` gives: d3-geo reads this
+ * ring's inside as the rest of the planet, and strokes the edge of the map too.
+ */
+export function boxOutline(box) {
+  return { type: 'LineString', coordinates: boxRing(box) };
+}
+
+/**
+ * The lng/lat box covered by a rectangle drawn on a projected map, or null when
+ * the rectangle misses the globe altogether.
+ *
+ * Two things make this more than inverting two corners. An inverse does not
+ * fail outside the globe's outline: it answers with some unrelated place, so a
+ * point only counts if projecting the answer leads back to it. And where
+ * meridians curve, a rectangle's corners are not its extremes, so the whole
+ * rectangle is sampled; where a sample on the globe neighbours one off it, the
+ * outline between them is searched for, since that is where the extreme lies.
+ */
+export function screenBox(projection, [ax, ay], [bx, by], steps = 32) {
+  const x0 = Math.min(ax, bx), x1 = Math.max(ax, bx);
+  const y0 = Math.min(ay, by), y1 = Math.max(ay, by);
+  const locate = (x, y) => {
+    const at = projection.invert?.([x, y]);
+    if (!at || !(Math.abs(at[0]) <= 180) || !(Math.abs(at[1]) <= 90)) return null;
+    const back = projection(at);
+    return back && Math.hypot(back[0] - x, back[1] - y) < 0.5 ? at : null;
+  };
+  let west = Infinity, south = Infinity, east = -Infinity, north = -Infinity;
+  const include = ([lng, lat]) => {
+    west = Math.min(west, lng); east = Math.max(east, lng);
+    south = Math.min(south, lat); north = Math.max(north, lat);
+  };
+  const includeOutline = (on, off) => {
+    let found = null;
+    for (let i = 0; i < 16; i++) {
+      const middle = [(on[0] + off[0]) / 2, (on[1] + off[1]) / 2];
+      const at = locate(...middle);
+      if (at) { on = middle; found = at; } else off = middle;
+    }
+    if (found) include(found);
+  };
+
+  const grid = [];
+  for (let i = 0; i <= steps; i++) {
+    for (let j = 0; j <= steps; j++) {
+      const point = [x0 + ((x1 - x0) * i) / steps, y0 + ((y1 - y0) * j) / steps];
+      const at = locate(...point);
+      if (at) include(at);
+      const here = { point, at };
+      for (const other of [j && grid[grid.length - 1], i && grid[grid.length - steps - 1]]) {
+        if (!other || !other.at === !at) continue;
+        if (at) includeOutline(point, other.point); else includeOutline(other.point, point);
+      }
+      grid.push(here);
+    }
+  }
+  if (west === Infinity) return null;
+  // Just inside the antimeridian: at exactly ±180 the two sides are the same
+  // number, and a box around the whole world would wrap to one of no width.
+  return { west: Math.max(west, -179.999), south, east: Math.min(east, 179.999), north };
+}
+
 /** Centre of the framing box. */
 export function featureCenter(feature) {
   const box = feature?.west === undefined ? focusBounds(feature) : feature;
