@@ -307,7 +307,7 @@ CHN,14687744000000,17820460000000,17881782000000`}</pre>
               <li>The link does not save your zoom, pan, or globe position. To make it open on a particular area, set an <a href="#focus">area of focus</a> first.</li>
               <li>It carries only the map on screen, from Explore or from Create. Use a JSON project to send both.</li>
               <li>It is a copy. Later changes to your map do not reach people who already have the link, and theirs do not reach you.</li>
-              <li>If the person opening it already has a map in progress, the app offers to save theirs and open yours as a new project.</li>
+              <li>If the person opening it already has a map in progress, the app offers to save theirs and open yours as a new project. A view-only link opens straight away and leaves their map as it was.</li>
             </ul>
             <p>
               Switch on <strong>View only</strong> before copying to hide the editing controls. You

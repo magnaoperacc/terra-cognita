@@ -10,7 +10,7 @@ export function destinationFor(state) {
   return hasUserContent(state) ? 'create' : 'explore';
 }
 
-function hasUserContent(scene) {
+export function hasUserContent(scene) {
   return Object.keys(scene?.data || {}).length > 0 || scene?.timeline?.years?.length > 0
     || Object.keys(scene?.timeline?.series || {}).length > 0 || scene?.points?.length > 0;
 }

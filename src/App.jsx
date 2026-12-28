@@ -2,7 +2,7 @@ import { PixelMapPanel } from './ui/panels/PixelMapPanel.jsx';
 import { exportPixelPNG } from './pixelPng.js';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import MapView, { PROJECTIONS } from './MapView.jsx';
-import { useStore, set, undo, redo, getState, loadDocument, commit, normalizeTimeline, normalizeRotation, setFocus, setDetail, clearFocus, putSeries, createProject, switchDestination } from './store.js';
+import { useStore, set, undo, redo, getState, loadDocument, viewDocument, leaveView, keepViewedCopy, commit, normalizeTimeline, normalizeRotation, setFocus, setDetail, clearFocus, putSeries, createProject, switchDestination } from './store.js';
 import { loadData, loadRegions, loadRaw, labelPoint, regionCentroid } from './geo.js';
 import { clampIndex, hasTimeline, timelineExtent, timelineFrame, yearAt } from './timeline.js';
 import { codesTemplateCSV, csvToData, csvToTimeline, dataToCSV, isTimelineCSV, timelineTemplateCSV, mergeDataPatch, parseCSV } from './parsers.js';
@@ -182,9 +182,12 @@ export default function App() {
         .then((p) => {
           // A slow saved map must not replace a link opened after it.
           if (opened !== lastHash) return;
+          // A view-only map is looked at, not opened as a project, so there is
+          // nothing to replace. Any other link becomes the visitor's to edit.
+          if (!p.viewOnly) leaveView();
           const current = getState();
-          if (Object.keys(current.data).length || hasTimeline(current.timeline) || current.points?.length) setIncomingShare(p);
-          else { applyPayload(p); if (announce && !p.retiredHistory) say('Loaded visualization from share link.'); }
+          if (!p.viewOnly && (Object.keys(current.data).length || hasTimeline(current.timeline) || current.points?.length)) setIncomingShare(p);
+          else { setIncomingShare(null); applyPayload(p); if (announce && !p.retiredHistory) say('Loaded visualization from share link.'); }
         })
         .catch((e) => { if (opened === lastHash) setLinkError(e.message); });
     };
@@ -404,7 +407,7 @@ export default function App() {
    * clears the share payload from the URL so a reload does not re-lock it.
    */
   const makeEditableCopy = () => {
-    set({ viewOnly: false, staticTimeline: false, shareMeta: null, onboarded: true });
+    keepViewedCopy(getState().shareMeta?.title || 'Shared visualization');
     history.replaceState(null, '', location.pathname + location.search);
     say('Editable copy created — it is yours now, saved in this browser.');
   };
@@ -611,7 +614,7 @@ export default function App() {
     const themePreference = ['system', 'light', 'dark'].includes(p.themePreference)
       ? p.themePreference
       : ['light', 'dark'].includes(p.theme) ? p.theme : 'system';
-    loadDocument(
+    (p.viewOnly ? viewDocument : loadDocument)(
       {
         destination: destinationFor(p), workspaceScenes: p.workspaceScenes || {}, atlas: p.atlas || null,
         data: p.data || {}, points: p.points || [], derived: p.derived || [], timeline, sources: p.sources,

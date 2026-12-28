@@ -5,7 +5,7 @@ import { useSyncExternalStore } from 'react';
 import { storage } from './exportedMap.js';
 import { DEFAULT_MAP_COLORS } from './palette.js';
 import { focusFor, normalizeFocus, isBoxFocus } from './focus.js';
-import { DESTINATIONS, destinationFor, sceneSlice, withoutHistory } from './workspace.js';
+import { DESTINATIONS, destinationFor, hasUserContent, sceneSlice, withoutHistory } from './workspace.js';
 import { normalizeDataset } from './datasets.js';
 
 // ---------------------------------------------------------------------------
@@ -210,6 +210,8 @@ let sceneHistory = {};
 const listeners = new Set();
 
 function persist() {
+  // Someone else's map on screen is not this visitor's project (see viewDocument).
+  if (state.viewOnly) return true;
   try {
     const { webglOk, selection, playing, viewOnly, staticTimeline, saveError, ...clean } = state;
     // The active series is deliberately duplicated in memory — at the top level
@@ -348,6 +350,36 @@ export function loadDocument(doc, viewPatch = {}, { snapshotView = true } = {}) 
   future = [];
   state = { ...state, ...doc, ...viewPatch };
   emit();
+}
+
+/**
+ * Show a view-only map. Nothing on screen is saved until it is copied, so the
+ * visitor's own project stays as it was in storage, and the next link opens
+ * without asking what to do with this one.
+ */
+export function viewDocument(doc, viewPatch) {
+  flushPersist();
+  loadDocument(doc, { ...viewPatch, viewOnly: true });
+}
+
+/** Put the visitor's own project back in place of a view-only map. */
+export function leaveView() {
+  if (!state.viewOnly) return;
+  const { webglOk } = state;
+  state = { ...restore(), webglOk };
+  if (!webglOk) state.view = 'map';
+  past = []; future = []; sceneHistory = {};
+  listeners.forEach((listener) => listener());
+}
+
+/** Make the view-only map on screen a project, without replacing one that has work in it. */
+export function keepViewedCopy(name) {
+  let own = null;
+  try { own = readProject(projectId); } catch { /* An unreadable project is kept, not reused. */ own = { data: { unreadable: {} } }; }
+  if (own && [own, ...Object.values(own.workspaceScenes || {})].some(hasUserContent)) projectId = newProjectId();
+  state = { ...state, viewOnly: false, staticTimeline: false, shareMeta: null, onboarded: true };
+  past = []; future = []; sceneHistory = {};
+  return saveProject(name);
 }
 
 // Clear only the active project's user data; geography and releases stay installed.
