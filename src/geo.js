@@ -105,6 +105,18 @@ export async function loadRegions(detail) {
   return toRegions(await loadRaw(id), id);
 }
 
+/** The country a subdivision belongs to, or null for a region that is a country. */
+export function parentCountry(region) {
+  const p = region.feature?.properties;
+  return p?.adm0_a3 ? { key: p.adm0_a3, name: p.admin, feature: { properties: { ADMIN: p.admin } } } : null;
+}
+
+/** "State · United States of America"; some subdivisions have no recorded type. */
+export function subdivisionLabel(region) {
+  const country = parentCountry(region);
+  return country ? [region.feature.properties.type_en, country.name].filter(Boolean).join(' · ') : '';
+}
+
 export function regionCentroid(region) {
   return geoCentroid(region.feature); // [lng, lat]
 }

@@ -26,7 +26,7 @@ npm run verify:offline
 
 - Two destinations, each with its own map in the same project: **Explore** for country guides and a bundled World Bank snapshot (GDP, population, GDP per capita, life expectancy, with two-indicator comparisons), and **Create** for the user's own data.
 - Synchronized 3D globe and 2D map, with automatic 2D fallback when WebGL is unavailable.
-- Country and first-order subdivision views, plus rivers, lakes, borders, search, manual colors, labels, undo/redo, and persistence.
+- Country and first-order subdivision views in both destinations (**View → Detail**), plus rivers, lakes, borders, search, manual colors, labels, undo/redo, and persistence.
 - An area of focus: one country, subdivision, or region — or a longitude/latitude rectangle drawn on the 2D map — is marked as the map's subject. Its boundary is outlined, everything around it is dimmed, and both views fly to frame it. The focus travels with saved projects, share links, JSON exports, and images.
 - Six 2D projections: Equirectangular, Mercator, Natural Earth, Robinson, Winkel Tripel, and Van der Grinten.
 - CSV/JSON import and export, numeric and categorical choropleths, custom color ranges, live legends, and downloadable CSV templates. Linear, quantile, and log scales apply to sequential ramps; a diverging ramp (including a custom range with a middle color) is always linear on each side of its midpoint.
@@ -94,6 +94,7 @@ Preserve these when extending the app:
 - Units are stored per field in `choropleth.prefixes`, never as one value for the whole map: switching the displayed measure from GDP to Population must not carry a dollar sign onto a population count.
 - `timeline.series` holds every imported measure; `label`/`years`/`values` duplicate whichever is active so that every existing reader sees the shape it always saw. `persist` strips that duplicate on the way out and `normalizeTimeline` rebuilds it on the way in — storing it doubled a fifty-year timeline from 200 KB to 400 KB against an uncompressed quota.
 - Timeline import is explicit about replacing versus adding, because guessing produced the worst case: re-importing a corrected file whose header cell was blank left the original behind under its old name, and the switcher then offered two measures for one dataset.
+- World Bank indicators are keyed by country, so an indicator is never on screen over subdivision geography. `setDetail` refuses the switch, choosing an indicator returns to National, and undo/redo restore National with one, because the detail level itself is not in the history. A subdivision's guide shows its country's facts under the country's name (`parentCountry` in `src/geo.js`).
 - `switchableFields` in `src/timeline.js` is the single rule for whether the on-map switch appears. It is empty for a loaded timeline and for a single field, so the switch cannot invent a choice — which is how a timeline's placeholder `Value` ended up sitting next to a real column.
 - The value labels are their own hit targets. A label sits at its region's visual centre, which for a coastal or crescent-shaped country falls over a neighbour or open water, so without that, pointing at a country's own number showed somebody else's data.
 

@@ -6,7 +6,7 @@ import { formatCell, prefixFor, withPrefix } from '../../choropleth.js';
 import { useStore } from '../../store.js';
 import { hasTimeline, yearAt } from '../../timeline.js';
 
-import { regionCodes } from '../../geo.js';
+import { regionCodes, subdivisionLabel } from '../../geo.js';
 
 
 
@@ -66,7 +66,8 @@ export function Tooltip({ hover, regionsByKey, data: dataProp }) {
   const r = regionsByKey.get(hover);
   if (!r) return null;
   if (destination === 'explore' && !atlas) return <div className="tooltip country-tooltip" ref={box}>
-    <strong>{r.name}</strong><CountryIndicators regionKey={r.key} compact />
+    <strong>{r.name}</strong>
+    {subdivisionLabel(r) ? <div className="dim small">{subdivisionLabel(r)}</div> : <CountryIndicators regionKey={r.key} compact />}
   </div>;
   const entry = data[r.key] || {};
   const timed = hasTimeline(timeline);

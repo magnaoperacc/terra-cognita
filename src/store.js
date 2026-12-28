@@ -4,7 +4,7 @@ import { activeProjectId, newProjectId, readProject, readProjects, removeProject
 import { useSyncExternalStore } from 'react';
 import { storage } from './exportedMap.js';
 import { DEFAULT_MAP_COLORS } from './palette.js';
-import { focusFor, normalizeFocus } from './focus.js';
+import { focusFor, normalizeFocus, isBoxFocus } from './focus.js';
 import { DESTINATIONS, destinationFor, sceneSlice, withoutHistory } from './workspace.js';
 import { normalizeDataset } from './datasets.js';
 
@@ -308,13 +308,18 @@ export function commit(patch) {
   emit();
 }
 
+// World Bank values are keyed by country, and the detail level is not part of
+// the history, so stepping back to an indicator brings its geography with it.
+const onOwnGeography = (next) => (next.atlas && next.detail !== 'countries'
+  ? { ...next, detail: 'countries', selection: null } : next);
+
 // A view-only visitor has no undo buttons, and the shortcut would step back past
 // the shared map itself, leaving an empty one behind the view-only bar.
 export function undo() {
   if (state.viewOnly || !past.length) return;
   const snapshot = past.pop();
   future.push(snapshotLike(state, snapshot));
-  state = { ...state, ...snapshot };
+  state = onOwnGeography({ ...state, ...snapshot });
   emit();
 }
 
@@ -322,7 +327,7 @@ export function redo() {
   if (state.viewOnly || !future.length) return;
   const snapshot = future.pop();
   past.push(snapshotLike(state, snapshot));
-  state = { ...state, ...snapshot };
+  state = onOwnGeography({ ...state, ...snapshot });
   emit();
 }
 
@@ -375,6 +380,21 @@ export function setRegionFields(key, fields) {
   const data = { ...state.data, [key]: { ...cur, fields } };
   if (!fields.length && !cur.color) delete data[key];
   commit({ data });
+}
+
+// --- detail level ----------------------------------------------------------
+
+/**
+ * Switch between countries and subdivisions. In Explore a region focus is only
+ * the trace of a selection, so it leaves with it; Create keeps a focus that was
+ * set on purpose. An indicator has no subdivision values to show.
+ */
+export function setDetail(detail) {
+  const exploring = state.destination === 'explore';
+  if (exploring && state.atlas && detail !== 'countries') return;
+  const { focus } = state;
+  const stale = exploring && focus && !isBoxFocus(focus) && focus.detail !== detail;
+  set({ detail, selection: null, ...(stale ? { focus: null } : {}) });
 }
 
 // --- area of focus ---------------------------------------------------------
