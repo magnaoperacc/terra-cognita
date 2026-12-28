@@ -17,7 +17,8 @@ export async function loadSavedMap(id) {
 
 const REASONS = {
   413: 'the map is too large for a link. Download the JSON project and send that instead',
-  429: 'too many links were made in the last minute. Wait a minute, then try again'
+  429: 'too many links were made in the last minute. Wait a minute, then try again',
+  507: 'no more links can be saved today. Try again tomorrow, or download the JSON project and send that instead'
 };
 
 // Copying the same map again gives the same link instead of saving it twice.

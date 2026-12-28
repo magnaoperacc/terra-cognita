@@ -1,4 +1,5 @@
 import { fromBase64Url } from '../src/share.js';
+import { callerKey, within } from './caller.js';
 
 // Saved maps. Each is written once and never changed, so a link keeps showing
 // what it showed when it was sent; editing a map saves a new one.
@@ -20,10 +21,17 @@ function newId() {
 const now = () => Math.floor(Date.now() / 1000);
 const put = (store, id, text) => store.put(id, text, { expirationTtl: KEEP, metadata: { renewed: now() } });
 
-/** `state` is the encoded document; `spec` is the request an AI assistant made it from, for later edits. */
-export async function saveMap(store, { state, spec }) {
-  const id = newId();
-  await put(store, id, JSON.stringify({ state, spec }));
+/** Counts a save against worker/budget.js. Its size in UTF-8 is what gets stored. */
+const reserve = (env, text, caller) => env.BUDGET.getByName('maps').reserve({ ...caller, bytes: new TextEncoder().encode(text).length });
+
+/**
+ * `state` is the encoded document; `spec` is the request an AI assistant made it from, for later edits.
+ * `caller` is `{ pool, address }` for the budget. Answers the new id, or null when the budget is used up.
+ */
+export async function saveMap(env, { state, spec }, caller) {
+  const id = newId(), text = JSON.stringify({ state, spec });
+  if (!await reserve(env, text, caller)) return null;
+  await put(env.MAPS, id, text);
   return id;
 }
 
@@ -79,6 +87,7 @@ export async function mapsApi(request, env, waitUntil) {
   const url = new URL(request.url), id = url.pathname.match(/^\/api\/maps\/([^/]+)$/)?.[1];
   if (id) {
     if (request.method !== 'GET') return json({ error: 'Method not allowed' }, 405);
+    if (!await within(env.READ_LIMIT, callerKey(request))) return json({ error: 'Too many requests' }, 429);
     const saved = env.MAPS && await openMap(env.MAPS, id, waitUntil);
     return saved ? json({ state: saved.state }) : json({ error: 'Map not found' }, 404);
   }
@@ -86,11 +95,13 @@ export async function mapsApi(request, env, waitUntil) {
   if (request.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
   // Other websites must not save maps through their visitors.
   if (request.headers.get('origin') !== url.origin) return json({ error: 'Not allowed from here' }, 403);
-  if (!env.MAPS) return json({ error: 'This copy of the site cannot save maps' }, 503);
-  const key = request.headers.get('cf-connecting-ip') || 'unknown';
-  if (env.SHARE_LIMIT && !(await env.SHARE_LIMIT.limit({ key })).success) return json({ error: 'Too many maps' }, 429);
+  // Without its budget, saving would have no ceiling, so it is off.
+  if (!env.MAPS || !env.BUDGET) return json({ error: 'This copy of the site cannot save maps' }, 503);
+  const address = callerKey(request);
+  if (!await within(env.SHARE_LIMIT, address)) return json({ error: 'Too many maps' }, 429);
   const state = await readLimited(request);
   if (state === null) return json({ error: 'The map is too large' }, 413);
   if (!await isMap(state)) return json({ error: 'Not a map' }, 400);
-  return json({ id: await saveMap(env.MAPS, { state }) }, 201);
+  const saved = await saveMap(env, { state }, { pool: 'web', address });
+  return saved ? json({ id: saved }, 201) : json({ error: 'No more maps can be saved today' }, 507);
 }

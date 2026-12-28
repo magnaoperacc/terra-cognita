@@ -3,6 +3,9 @@ import { buildMatcher, csvToData, csvToTimeline, isTimelineCSV, parseCSV } from 
 import { focusForBox } from '../src/focus.js';
 import { encodeState } from '../src/share.js';
 
+// Far more than a map can show, and few enough to analyze quickly: the work grows with columns times places.
+const MAX_COLUMNS = 300;
+
 /** A problem the AI can fix by changing its request. */
 export class MapError extends Error {}
 
@@ -53,6 +56,7 @@ async function chooseDetail(ids, wanted, loadRegions) {
 async function fromCSV(spec, loadRegions) {
   const rows = parseCSV(spec.csv);
   if (rows.length < 2) throw new MapError('The CSV needs a header row and at least one data row.');
+  if (rows[0].length > MAX_COLUMNS) throw new MapError(`The CSV has ${rows[0].length} columns. The most is ${MAX_COLUMNS}, so leave out the ones the map does not need.`);
   const header = rows[0].map((cell) => cell.trim().toLowerCase());
   const points = header.some((h) => /^lat(itude)?$/.test(h)) && header.some((h) => /^(lng|lon|longitude)$/.test(h));
   const ids = rows.slice(1).map((row) => (row[0] || '').trim()).filter(Boolean);
