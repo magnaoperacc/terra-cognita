@@ -190,7 +190,7 @@ export function describe({ count, noun, missed, choropleth, legend, years, year,
   if (legend) lines.push(`Colored by "${choropleth.field}": ${list(legend, 20)}.`);
   else if (choropleth.field) lines.push(`Colored by "${choropleth.field}" on a ${choropleth.scale} scale, ${choropleth.ramp} colors.`);
   if (years?.length > 1) lines.push(`Timeline ${years[0]} to ${years.at(-1)}, opening on ${year}.`);
-  else if (year) lines.push(`Year: ${year}.`);
+  else if (year) lines.push(`Shows ${year} only, with nothing to play. For an animated timeline, call update_map with from_year and to_year.`);
   if (focus) lines.push(`Framed on ${focus.name}.`);
   lines.push(source ? `Source shown: ${source}` : 'No source was given, so the map says "Source: not given". Tell the user, and add one with update_map if you have it.');
   return lines.join('\n');

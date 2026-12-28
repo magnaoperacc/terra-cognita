@@ -64,3 +64,33 @@ assert.deepEqual(store.getProjects().map(p => p.id), projectsBeforeClear);
 store.undo();
 for (const key of ['data', 'timeline', 'choropleth', 'points', 'derived', 'sources']) assert.deepEqual(store.getState()[key], beforeClear[key]);
 console.log('PASS clear current data and one-step undo');
+
+// Looking at someone's view-only map must not touch the visitor's own project.
+{
+  const { viewDocument, leaveView, keepViewedCopy, commit, getState, getProjects, getProjectId, saveProject, createProject } = await import('../src/store.js');
+  createProject('Mine');
+  const mine = getProjectId(), stored = () => JSON.parse(localStorage.getItem(`idg-project:${mine}`));
+  commit({ data: { FRA: { fields: [{ k: 'v', v: '1' }] } } }); // still unsaved when the link opens
+  const shared = (year) => [{ data: {}, points: [], derived: [], sources: { data: null, series: {} }, workspaceScenes: {}, destination: 'explore',
+    timeline: { label: 'L', years: [year], values: {}, series: { L: { years: [year], values: {} } } } }, { viewOnly: true }];
+  viewDocument(...shared('1960'));
+  assert.deepEqual(getState().timeline.years, ['1960']);
+  assert.equal(stored().data.FRA.fields[0].v, '1', 'the edit in progress is saved first');
+  saveProject();
+  viewDocument(...shared('2024'));
+  assert.deepEqual(getState().timeline.years, ['2024'], 'a second link replaces the first');
+  saveProject();
+  assert.equal(stored().data.FRA.fields[0].v, '1', 'a viewed map is never saved');
+  leaveView();
+  assert.equal(getState().viewOnly, false); assert.equal(getState().data.FRA.fields[0].v, '1', 'the visitor\'s project comes back');
+  viewDocument(...shared('1960'));
+  const count = getProjects().length;
+  assert(keepViewedCopy('Shared map'));
+  assert.equal(getProjects().length, count + 1); assert.notEqual(getProjectId(), mine);
+  assert.equal(getState().viewOnly, false); assert.deepEqual(getState().timeline.years, ['1960']);
+  assert.equal(stored().data.FRA.fields[0].v, '1', 'an editable copy is a project of its own');
+  createProject('Empty'); const empty = getProjectId();
+  viewDocument(...shared('1970')); keepViewedCopy('Reused');
+  assert.equal(getProjectId(), empty, 'an empty project is used rather than left behind');
+  console.log('PASS view-only maps never replace the visitor\'s project');
+}
