@@ -299,9 +299,9 @@ CHN,14687744000000,17820460000000,17881782000000`}</pre>
 
           <Section id="sharing" title="Share links and view-only">
             <p>
-              <strong>Copy shareable link</strong> puts the map inside the link itself: its data, colours,
-              scales, projection, area of focus, timeline, and current year. Nothing is stored on a
-              server, except for maps made by <a href="#ai">an AI assistant</a>.
+              <strong>Copy shareable link</strong> saves a copy of the map on our server and copies a
+              short link to it. The copy holds its data, colours, scales, projection, area
+              of focus, timeline, and current year.
             </p>
             <ul>
               <li>The link does not save your zoom, pan, or globe position. To make it open on a particular area, set an <a href="#focus">area of focus</a> first.</li>
@@ -319,13 +319,15 @@ CHN,14687744000000,17820460000000,17881782000000`}</pre>
               timeline</strong> to show a single year without playback controls.
             </p>
             <p className="callout">
-              View-only hides controls; it does not protect the map. The recipient can choose{' '}
-              <strong>Make an editable copy</strong>, and anyone can read the data out of the link. Do not
-              use it for information that must stay confidential.
+              Anyone with the link can open the map and read its data, and view-only does not change
+              that: it hides controls, and the recipient can choose <strong>Make an editable
+              copy</strong>. There is no way to delete a shared map early. It is deleted after at
+              least a year without being opened. Do not share anything confidential this way.
             </p>
             <p>
-              Links can get long. Above 8,000 characters the app warns you, because some chat and
-              email apps cut links short. Send a JSON project instead.
+              Links made before December 2026 carried the whole map in the address. They no longer
+              open, so copy a new link from your project. To send a map without saving it on the
+              server, use a JSON project or an interactive map file instead.
             </p>
           </Section>
 
@@ -346,10 +348,9 @@ CHN,14687744000000,17820460000000,17881782000000`}</pre>
               Terra Cognita does not verify it.
             </p>
             <p className="callout">
-              Unlike an ordinary share link, these maps are saved on the server, with the data and
-              title the assistant sent. Anyone with the link can open one, and there is no way to
-              delete one early. A map is deleted after at least 90 days without being opened. Do not
-              use this for confidential information.
+              These maps are saved on the server like any <a href="#sharing">share link</a>, with the
+              data and title the assistant sent. Anyone with the link can open one, and it is deleted
+              after at least a year without being opened. Do not use this for confidential information.
             </p>
           </Section>
 

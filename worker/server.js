@@ -86,7 +86,7 @@ export function createServer({ store, origin, waitUntil, loadRegions, loadMeasur
     if (!await allowSave()) throw new MapError('Too many maps were made in the last minute. Wait a minute, then try again.');
     const { state, report } = await buildMap(spec, { loadRegions, loadMeasure });
     const id = await saveMap(store, { state, spec });
-    return `${origin}/app#m=${id}\n\n${describe(report)}\n\nAnyone with the link can open the map and make an editable copy. It is deleted after at least 90 days without being opened.`;
+    return `${origin}/app#m=${id}\n\n${describe(report)}\n\nAnyone with the link can open the map and make an editable copy. It is deleted after at least a year without being opened.`;
   };
 
   server.registerTool('find_regions', {
@@ -156,6 +156,7 @@ export function createServer({ store, origin, waitUntil, loadRegions, loadMeasur
   }, guarded(async ({ map, remove = [], ...changes }) => {
     const id = mapIdFrom(map), saved = id && store && await openMap(store, id, waitUntil);
     if (!saved) throw new MapError('That map was not found. It may have expired, or the link is incomplete. Make a new one with create_map.');
+    if (!saved.spec) throw new MapError('That map was shared from the app, not made by an assistant, so it cannot be changed here. Open the link to edit it, or make a new map with create_map.');
     const spec = { ...saved.spec };
     // New data makes settings tied to the old columns or years meaningless.
     if (changes.csv || changes.measure) {

@@ -7,16 +7,21 @@
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
     // Everything else is served as plain files without running (or billing) the Worker.
-    "run_worker_first": ["/mcp", "/api/maps/*"]
+    "run_worker_first": ["/mcp", "/api/maps", "/api/maps/*"]
   },
-  // Maps saved by the MCP server. The first deployment creates the namespace.
+  // Maps behind share links, from the app and the MCP server. The first deployment creates the namespace.
   "kv_namespaces": [{ "binding": "MAPS" }],
-  // Saved maps per address per minute.
-  "ratelimits": [{ "name": "SAVE_LIMIT", "namespace_id": "1001", "simple": { "limit": 60, "period": 60 } }],
+  // Saved maps per address per minute. People using Claude share addresses, so the
+  // MCP server's limit is higher. Namespace ids are shared by the whole account:
+  // Terra Altera uses 1003.
+  "ratelimits": [
+    { "name": "SAVE_LIMIT", "namespace_id": "1001", "simple": { "limit": 300, "period": 60 } },
+    { "name": "SHARE_LIMIT", "namespace_id": "1002", "simple": { "limit": 20, "period": 60 } }
+  ],
   "routes": [
     { "pattern": "terracognita.magnaopera.cc", "custom_domain": true }
   ],
   // Cloudflare builds a preview for each pull request and needs this block, even empty.
-  // Previews get no MAPS binding, so the MCP server there cannot save maps.
+  // Previews get no MAPS binding, so neither the app nor the MCP server there can save maps.
   "previews": {}
 }

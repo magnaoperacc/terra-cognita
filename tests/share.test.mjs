@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {buildShareUrl,encodeState,decodeState,gzip,gunzip,toBase64Url,fromBase64Url,sanitizePayload} from '../src/share.js';
+import {encodeState,decodeState,gzip,gunzip,toBase64Url,fromBase64Url,sanitizePayload} from '../src/share.js';
 const state={data:{USA:{fields:[{k:'name',v:'United States 🇺🇸'}]}},view:'map',timeline:{label:'GDP',years:['2020'],values:{USA:{2020:'1'}}}};
 const decoded=await decodeState(await encodeState(state));
 assert.equal(decoded.v,1);assert.deepEqual(decoded.data,state.data);assert.deepEqual(decoded.timeline,state.timeline);
@@ -19,12 +19,6 @@ assert.deepEqual(sanitizePayload({sources:{data:{kind:'file',name:'data.csv'},se
 assert.deepEqual(sanitizePayload({}).sources,{data:null,series:{}});
 await assert.rejects(gunzip(await gzip(new Uint8Array(32*1024*1024+1))),/32 MB/);
 console.log('PASS share round-trip, versions, base64url, sanitation and decompression ceiling');
-
-globalThis.location = { href: "https://example.test/app?admin=1&environment=test#old" };
-const sharedUrl = new URL(await buildShareUrl(state));
-assert.equal(sharedUrl.searchParams.has("admin"), false);
-assert.equal(sharedUrl.searchParams.get("environment"), "test");
-assert.ok(sharedUrl.hash.startsWith("#d="));
 
 // Links and exports made from the removed workspace open on present-day data.
 const oldLink = sanitizePayload({ v: 1, destination: 'history', detail: 'history-old', dataset_id: 'history-old', as_of: '1914', frameIndex: 12, data: {} });

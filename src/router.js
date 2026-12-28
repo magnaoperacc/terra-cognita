@@ -4,7 +4,7 @@ import { isStandalone } from './exportedMap.js';
 // ---------------------------------------------------------------------------
 // A four-route path router, small enough not to warrant a dependency.
 //
-// Paths rather than hashes: the hash already carries share payloads (#d=...),
+// Paths rather than hashes: the hash already carries share links (#m=...),
 // and a router competing for it would break every existing link. The offline
 // single-file build has no server to route against, so it always renders the
 // workspace.
