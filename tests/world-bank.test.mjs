@@ -65,6 +65,8 @@ assert(observationCSV(doc).includes(gdp.code));
 assert(observationCSV(doc).includes(gdp.termsUrl));
 const importedTimeline = { timeline: { series: { '=IMPORTED()': { years: ['2020'], values: { USA: { '2020': '+1+1' } } } } }, sources: { series: {} } };
 assert(observationCSV(importedTimeline).includes("USA,,'=IMPORTED(),,2020,'+1+1"));
+importedTimeline.timeline.series['=IMPORTED()'].values.USA['2020'] = -10.7957;
+assert(observationCSV(importedTimeline).includes(',2020,-10.7957,'));
 assert.equal(destinationFor({ detail: 'history-old' }), 'explore');
 assert.equal(destinationFor({ timeline: { years: ['2020'] } }), 'create');
 assert.equal(destinationFor({}), 'explore');
