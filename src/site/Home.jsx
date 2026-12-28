@@ -22,7 +22,7 @@ const STEPS = [
   {
     n: '04',
     title: 'Export or share',
-    body: 'Save a PNG, JPEG, animated GIF, or WebM video, download an interactive map that opens offline, or copy a link that carries your map. Links can be view-only.'
+    body: 'Save a PNG, JPEG, animated GIF, or WebM video, download an interactive map that opens offline, or copy a short link to your map. Links can be view-only.'
   }
 ];
 
@@ -38,7 +38,7 @@ const FEATURES = [
   },
   {
     title: 'Private by default',
-    body: 'Nothing you import is uploaded. Your work is saved in your own browser, and leaves it only when you export a file or send someone a link.'
+    body: 'Your work is saved in your own browser. It leaves only when you export a file, or copy a share link, which saves a copy of that map on our server.'
   }
 ];
 
@@ -94,7 +94,7 @@ export default function Home({ path }) {
           <p className="site-lead">
             Terra Cognita puts your own data on a 3D globe and on 2D maps. Import a CSV,
             colour regions by any field, animate it year by year, and export or share
-            the result — all in the browser, with nothing uploaded anywhere.
+            the result — all in the browser, with no account.
           </p>
         </div>
         <HeroGlobe />

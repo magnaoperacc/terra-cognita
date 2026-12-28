@@ -20,7 +20,7 @@ npm run verify:offline
 - `npm run prepare:hero` regenerates the landing page's coarse land outline (`src/site/hero-land.json`).
 - Hosted deployments must rewrite unknown paths to `index.html`. If they cannot, use `?p=/about`-style routing.
 - The single-file offline build is written to `dist-offline/Terra Cognita (offline).html` and opens directly into the workspace. Only `npm run build:offline` makes it. The hosted app has no button that downloads the workspace; its **Download interactive map** button saves one view-only map.
-- `npm run build` also writes `dist/mcp-data/`, which the MCP server reads. To run the server locally, build, then `npx wrangler dev`.
+- `npm run build` also writes `dist/mcp-data/`, which the MCP server reads. To run the server locally, build, then `npx wrangler dev`. Share links need it too: `npm run dev` and `npm start` have nowhere to save maps.
 - `npm run build` also writes `dist/viewer-shell.html`, which that button needs. Deploy the whole of `dist/`.
 
 ## Product
@@ -37,11 +37,11 @@ npm run verify:offline
 - Numbers on the map are optional, and follow whichever field is coloured — a timeline or an ordinary imported column.
 - PNG, JPEG, animated GIF, and WebM export, with optional title/source, legend, year, and focus highlight. Animations have independent timing and optional globe spin; unsupported WebM falls back to GIF.
 - Named local projects, managed from one menu in the stage toolbar; CSV mapping previews and drag-and-drop imports, latitude/longitude points, and derived ratio, difference, percentage, and year-over-year fields.
-- Share links contain the visualization in the URL hash, including the area of focus and the year on screen. They carry only the destination on screen, and not the camera: zoom, pan, and globe position start fresh for the recipient unless a focus frames them. View-only links hide editing controls but are an interface restriction, not encryption.
+- Share links are short: the map is saved on the server and the link carries its id. It includes the area of focus and the year on screen. They carry only the destination on screen, and not the camera: zoom, pan, and globe position start fresh for the recipient unless a focus frames them. View-only links hide editing controls but are an interface restriction, not encryption.
 - A shared timeline is interactive by default — the dock opens on arrival and the recipient can play, scrub, set the frame rate, and toggle the value labels — or the sharer can withhold the controls and hand over one year. A view-only link always locks the data, the measure shown, its color scale, the projection, the map colors, and the layers.
 - Interactive map export: one view-only HTML file holding the current map, its data, and the geography it needs, which opens anywhere without a connection on the view it was left on. Its viewer can also change the projection, layers, and measure, which a view-only link locks.
 - An MCP server at `/mcp`, so Claude and other AI assistants can make maps from the user's data or a World Bank measure and hand back a short link. No account is needed.
-- Hosted pages: `/`, `/app`, `/about`, and `/support`, plus the password-protected `/admin`. The workspace links to `/support`. The hash is reserved for share data.
+- Hosted pages: `/`, `/app`, `/about`, and `/support`, plus the password-protected `/admin`. The workspace links to `/support`. The hash is reserved for share links.
 - Present-day geography only. Older projects and links that used a removed workspace open in Explore or Create.
 
 ## Code map
@@ -55,7 +55,7 @@ npm run verify:offline
 | Area of focus | `src/focus.js`, plus `fitFeature` in both views |
 | Theme and page kind | `src/theme.js`, the bootstrap in `index.html` |
 | Brand lockup | `src/site/Brand.jsx`, `src/site/HeroGlobe.jsx`, `src/site/hero.js` |
-| Sharing and export | `src/share.js`, `src/exporter.js`, `src/htmlExport.js`, `src/exportedMap.js` |
+| Sharing and export | `src/share.js`, `src/savedMap.js`, `src/exporter.js`, `src/htmlExport.js`, `src/exportedMap.js` |
 | Geography | `src/geo.js`, `public/data/`, `scripts/prepare-geography.mjs` |
 | Admin and feature flags | `server/`, `src/features.js`, `src/featureFlagDefinitions.js` |
 | MCP server and saved maps | `worker/`, `scripts/mcp-data.mjs`, `wrangler.jsonc`, `src/savedMap.js` |
@@ -81,10 +81,12 @@ Preserve these when extending the app:
 - `MapView.frameRenderer()` caches static geometry for timeline GIFs. GIF frames are streamed and share one palette to control memory and color flicker.
 - An exported animation frame is a year the view is *not* showing — the 2D fast path deliberately never advances the live map — so its numbers must be built for that frame, never read back off the on-screen overlay. `frameLabels` and `placeLabels` in `src/labels.js` are the one implementation of both steps; the overlay measures its boxes from the DOM and the exporter from a canvas in `labelFont()`, and nothing else forks. See `tests/labels.test.mjs`.
 - Web geography is lazy-loaded; the offline builder gzip/base64-embeds it. Preserve zero external runtime assets, including fonts.
-- Share payloads are backward compatible and stay at `v: 1`. New fields are omitted when empty, so an older link decodes to the behavior it always had: missing `viewOnly` means editable, missing `focus` means no focus, missing `frameIndex` means the first year. Hash changes must also be handled after initial load.
+- Share payloads are backward compatible and stay at `v: 1`. New fields are omitted when empty, so an older saved map decodes to the behavior it always had: missing `viewOnly` means editable, missing `focus` means no focus, missing `frameIndex` means the first year. Hash changes must also be handled after initial load.
 - A view-only map is never written to storage: `persist` skips it, so the visitor's own project survives and the next link opens without a prompt. `keepViewedCopy` turns it into a project, a new one if the current one has work in it.
-- A saved map (`/app#m=<id>`) is written once and never changed; `update_map` saves a new one. It holds the same encoded payload as a `#d=` link and opens through the same `decodeState`, so it is validated the same way. The request that made it is stored beside it for later edits, and never served.
-- The Worker runs only for `/mcp` and `/api/maps/*`. Everything else must stay a static asset, which costs nothing and keeps working if the Worker's daily limit is reached.
+- A saved map (`/app#m=<id>`) is written once and never changed; copying a changed map, or `update_map`, saves a new one. It is kept for at least a year after it was last opened. `decodeState` validates it on opening, as it does an exported map. For a map made by an assistant, the request is stored beside it for later edits, and never served.
+- Anyone can call `POST /api/maps`, so `worker/maps.js` accepts only same-origin requests, limits size and rate, and checks that the body unpacks to a map. The file is kept in step with Terra Altera's copy.
+- Links that carried the whole map (`#d=`) were removed. The app only says that they no longer work.
+- The Worker runs only for `/mcp`, `/api/maps` and `/api/maps/*`. Everything else must stay a static asset, which costs nothing and keeps working if the Worker's daily limit is reached.
 - The MCP server builds maps with the app's own importer and coloring code. It reads small prebuilt indexes instead of geography, because parsing the full files takes over half a second of CPU per request.
 - `buildMatcher(regions, ids)` needs the whole region column to place a subdivision name that two countries share. Never pass it a guess: an unmatched name is reported to the user, a wrong match is not.
 - Browser storage is reached only through `storage()` in `src/exportedMap.js`. Every `file://` page shares one localStorage, so an exported map that read or wrote it directly would reach the projects of whoever opened it.

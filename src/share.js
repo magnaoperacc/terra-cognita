@@ -2,7 +2,8 @@ import { normalizeDerived } from './timeline.js';
 import { normalizePoints } from './points.js';
 import { usedHistory, withoutHistory } from './workspace.js';
 // ---------------------------------------------------------------------------
-// Shareable links: JSON → gzip → base64url → URL hash (#d=...).
+// The form a map takes behind a share link and inside an exported map:
+// JSON → gzip → base64url.
 // Uses native CompressionStream/DecompressionStream (no library needed).
 // ---------------------------------------------------------------------------
 
@@ -174,12 +175,4 @@ export async function decodeState(encoded) {
     throw new Error(`this link was made by a newer version of Terra Cognita (format ${payload.v})`);
   }
   return sanitizePayload(payload);
-}
-
-export async function buildShareUrl(state, options) {
-  const encoded = await encodeState(state, options);
-  const base = new URL(location.href);
-  base.hash = '';
-  base.searchParams.delete('admin');
-  return `${base}#d=${encoded}`;
 }

@@ -6,8 +6,8 @@ import { useStore, set, undo, redo, getState, loadDocument, viewDocument, leaveV
 import { loadData, loadRegions, loadRaw, labelPoint, regionCentroid } from './geo.js';
 import { clampIndex, hasTimeline, timelineExtent, timelineFrame, yearAt } from './timeline.js';
 import { codesTemplateCSV, csvToData, csvToTimeline, dataToCSV, isTimelineCSV, timelineTemplateCSV, mergeDataPatch, parseCSV } from './parsers.js';
-import { buildShareUrl, decodeState, sanitizePayload } from './share.js';
-import { loadSavedMap } from './savedMap.js';
+import { decodeState, sanitizePayload } from './share.js';
+import { createShareLink, loadSavedMap } from './savedMap.js';
 import { getMapPalette } from './palette.js';
 import { dimOutsideFocus, focusFor, focusForBox, focusMembership, isBoxFocus, normalizeFocus, resolveFocus } from './focus.js';
 import { analyzeFields, analyzeFrameFields, buildColorModel, defaultChoropleth, suggestScale } from './choropleth.js';
@@ -16,7 +16,7 @@ import {
   download, downloadBlob, DataPanel, ChoroplethPanel, Legend, AppearancePanel, ValueLabels,
   WorkPanel, WorkNav, ExplorePanel, Onboarding, FocusBar, FieldSwitch, NumbersPanel
 } from './ui.jsx';
-import { exportedMap } from './exportedMap.js';
+import { exportedMap, isStandalone } from './exportedMap.js';
 import { buildHTMLExport, exportFilename, exportTitle, loadViewerShell } from './htmlExport.js';
 import { loadWorldBank } from './worldBankCache.js';
 import { CSVPreview } from './ui/overlays/CSVPreview.jsx';
@@ -125,7 +125,7 @@ export default function App() {
   const [draggingFile, setDraggingFile] = useState(false);
   const dragDepth = useRef(0);
   const [pendingShare, setPendingShare] = useState(null);
-  const [shareCopyError, setShareCopyError] = useState('');
+  const [sharing, setSharing] = useState(false);
   const [drawing, setDrawing] = useState(false);
   const globeApi = useRef(null);
   const mapApi = useRef(null);
@@ -178,7 +178,8 @@ export default function App() {
       if (!match || match[0] === lastHash) return;
       const opened = lastHash = match[0];
       setLinkError('');
-      (match[1] === 'm' ? loadSavedMap(match[2]) : decodeState(match[2]))
+      // Links used to carry the whole map after #d=. Say so rather than open nothing.
+      (match[1] === 'm' ? loadSavedMap(match[2]) : Promise.reject(new Error('it is an old type of link that no longer works. Ask the sender for a new one')))
         .then((p) => {
           // A slow saved map must not replace a link opened after it.
           if (opened !== lastHash) return;
@@ -571,21 +572,21 @@ export default function App() {
   // --- share links -----------------------------------------------------------------
   const copyShareLink = async () => {
     let url;
+    setSharing(true);
     try {
-      setShareCopyError('');
-      if (!(await refreshFeatureFlags()).export_to_url) { say('Export to URL is disabled.'); return; }
-      url = await buildShareUrl(getState(), {
+      if (!(await refreshFeatureFlags()).export_to_url) { say('Share links are disabled.'); return; }
+      url = await createShareLink(getState(), {
         viewOnly: shareOptions.viewOnly,
         meta: shareOptions.viewOnly ? getState().shareMeta : null,
         interactiveTimeline: shareOptions.interactiveTimeline !== false
       });
-      if (url.length > 8000) { setPendingShare(url); return; }
       await navigator.clipboard.writeText(url);
-      say(`${shareOptions.viewOnly ? 'View-only link' : 'Share link'} copied (${(url.length / 1024).toFixed(1)} KB).`);
+      say(`${shareOptions.viewOnly ? 'View-only link' : 'Share link'} copied.`);
     } catch (e) {
-      if (url) { setPendingShare(url); setShareCopyError('Your browser could not copy automatically. Select and copy the link below, or download the project.'); }
-      else say(`Share failed: ${e.message}`);
-    }
+      // Saving can outlast the moment in which a browser allows copying.
+      if (url) setPendingShare(url);
+      else say(`Share failed: ${e.message}.`);
+    } finally { setSharing(false); }
   };
 
   const saveHTML = async () => {
@@ -1232,10 +1233,11 @@ export default function App() {
             </>}
             {panel === 'export' && <SharePanel
               credits={sourceCredits(s.sources, yearAt(s.timeline, s.frameIndex))}
-              urlExportEnabled={featureFlags.export_to_url && !exportedMap}
+              urlExportEnabled={featureFlags.export_to_url && !isStandalone}
               onSaveHTML={exportedMap ? undefined : saveHTML}
               savingHTML={savingHTML}
               onCopyLink={copyShareLink}
+              sharing={sharing}
               onExport={exportImage}
               onCancelExport={cancelExport}
               onExportJSON={exportJSON}
@@ -1307,14 +1309,12 @@ export default function App() {
         setCSVPreview(null);
         onImportFile({ name, text: async () => text }, mode, true);
       }} />}
-      {featureFlags.export_to_url && pendingShare && <WorkPanel title={shareCopyError ? 'Copy share link' : 'This share link is very long'} onClose={() => setPendingShare(null)} className="share-warning">
-        {pendingShare.length > 8000 && <p>This link has {pendingShare.length.toLocaleString()} characters. Some apps may cut it short.</p>}
-        {shareCopyError && <><p role="status">{shareCopyError}</p><label className="control-label">Share link<textarea readOnly value={pendingShare} onFocus={event => event.target.select()} /></label></>}
-        <button className="btn" onClick={() => { exportJSON(); setPendingShare(null); }}>Download JSON project instead</button>
-        <button className="btn" onClick={async () => {
+      {featureFlags.export_to_url && pendingShare && <WorkPanel title="Your share link is ready" onClose={() => setPendingShare(null)} className="share-warning">
+        <label className="control-label">Share link<input readOnly value={pendingShare} onFocus={event => event.target.select()} /></label>
+        <button className="btn primary" onClick={async () => {
           try { await navigator.clipboard.writeText(pendingShare); setPendingShare(null); say('Share link copied.'); }
-          catch { setShareCopyError('Your browser could not copy automatically. Select and copy the link below, or download the project.'); }
-        }}>{shareCopyError ? 'Try copying again' : 'Copy anyway'}</button>
+          catch { say('Could not copy automatically. Select the link and copy it.'); }
+        }}>Copy link</button>
       </WorkPanel>}
 
       <input ref={importRef} type="file" accept=".json,.csv" hidden

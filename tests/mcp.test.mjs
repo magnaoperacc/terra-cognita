@@ -137,7 +137,7 @@ const refuse = async (args, pattern, tool = 'create_map') => { const { text, fai
 }
 {
   const text = (await make({ csv: 'c,v\nFrance,1\nSpain,2' })).text, id = mapIdFrom(text.split('\n')[0]);
-  assert.match(id, MAP_ID); assert.equal(writes.at(-1).expirationTtl, 120 * 86400);
+  assert.match(id, MAP_ID); assert.equal(writes.at(-1).expirationTtl, 400 * 86400);
   const count = writes.length; await openMap(env.MAPS, id); assert.equal(writes.length, count, 'a recent map is not rewritten');
   stored.get(id).metadata.renewed -= 31 * 86400; await openMap(env.MAPS, id); assert.equal(writes.length, count + 1, 'an older one has its life extended');
   assert.equal((await get('/api/maps/nope')).status, 404); assert.equal((await get(`/api/maps/${'a'.repeat(20)}`)).status, 404);

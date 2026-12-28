@@ -1,9 +1,9 @@
 // The hosted Worker. Cloudflare serves the app's files itself; this code runs
-// only for the two paths in wrangler.jsonc's `run_worker_first`.
+// only for the paths in wrangler.jsonc's `run_worker_first`.
 import { createMcpHandler } from '@modelcontextprotocol/server';
 import { MapError } from './buildMap.js';
 import { createServer } from './server.js';
-import { openMap } from './maps.js';
+import { mapsApi } from './maps.js';
 
 // The build's data never changes while a Worker instance lives, so each file is
 // read once per instance and the parsed regions keep their match index.
@@ -18,19 +18,12 @@ function dataFile(env, name) {
   return cache.get(name);
 }
 
-const json = (value, status) => Response.json(value, { status, headers: { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } });
-
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const waitUntil = (promise) => ctx.waitUntil(promise);
 
-    const map = url.pathname.match(/^\/api\/maps\/([^/]+)$/);
-    if (map) {
-      if (request.method !== 'GET') return json({ error: 'Method not allowed' }, 405);
-      const saved = env.MAPS && await openMap(env.MAPS, map[1], waitUntil);
-      return saved ? json({ state: saved.state }) : json({ error: 'Map not found' }, 404);
-    }
+    if (/^\/api\/maps(\/|$)/.test(url.pathname)) return mapsApi(request, env, waitUntil);
 
     if (url.pathname === '/mcp') {
       // A person who opens the connector address in a browser gets the instructions.

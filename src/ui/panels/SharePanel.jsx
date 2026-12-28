@@ -29,7 +29,7 @@ function MetaFields({ meta, setMeta }) {
 }
 
 export function SharePanel({
-  onCopyLink, onSaveHTML, savingHTML = false, onExport, onCancelExport, onExportJSON, onExportCSV, exporting, progress, options, setOptions,
+  onCopyLink, sharing = false, onSaveHTML, savingHTML = false, onExport, onCancelExport, onExportJSON, onExportCSV, exporting, progress, options, setOptions,
   urlExportEnabled = true, timeline, view, readOnly, shareOptions, setShareOptions, meta, setMeta, credits = [], hasFocus = false, pixelExport = false, children
 }) {
   const timed = hasTimeline(timeline);
@@ -40,10 +40,10 @@ export function SharePanel({
     <>
       {urlExportEnabled && <div className="panel-section">
         <h3>Link</h3>
-        <button className="btn wide" onClick={onCopyLink}>
-          {shareOptions?.viewOnly ? '🔗 Copy view-only link' : '🔗 Copy shareable link'}
+        <button className="btn wide" disabled={sharing} onClick={onCopyLink}>
+          {sharing ? 'Saving the map…' : shareOptions?.viewOnly ? '🔗 Copy view-only link' : '🔗 Copy shareable link'}
         </button>
-        <div className="dim small">The whole map travels inside the link, including its data.</div>
+        <div className="dim small">Saves a copy of this map and its data on our server. Anyone with the link can open it. It is deleted after a year without being opened, and cannot be deleted sooner.</div>
         {!readOnly && (
           <label className="check">
             <input type="checkbox" checked={!!shareOptions?.viewOnly}
@@ -59,7 +59,7 @@ export function SharePanel({
               Interactive timeline
             </label>
             {shareOptions?.interactiveTimeline === false && <div className="dim small">
-              Opens on the current year with no playback controls. Every year’s data is still in the link.
+              Opens on the current year with no playback controls. Every year’s data is still in the shared map.
             </div>}
           </>
         )}
@@ -71,7 +71,7 @@ export function SharePanel({
             <MetaFields meta={meta} setMeta={setMeta} />
             <p className="callout small">
               View-only hides the editing controls but does not protect the data: anyone can
-              extract it from the link. Do not share anything confidential this way.
+              extract it from the shared map. Do not share anything confidential this way.
             </p>
           </div>
         )}
