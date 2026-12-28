@@ -108,29 +108,25 @@ const hold = (seconds, pointed) => {
   for (let i = 0; i < seconds * 20; i++) { clock += 50; wound.step(clock, pointed, pointed); }
 };
 wound.step(clock);
-assert.equal(wound.scale, 1, 'the globe starts at its own size');
 hold(10, true);
-assert.ok(Math.abs(wound.scale - 1.05) < 1e-6, 'ten seconds of pointing grows it 5% — 0.5% a second');
 const atTen = wound.speed;
+assert.ok(atTen > SPIN.hover, 'holding the pointer winds it past the ordinary hover rate');
 hold(10, true);
-assert.ok(Math.abs(wound.scale - 1.1) < 1e-6, 'and it keeps growing at the same rate');
-assert.ok(wound.speed > atTen + 10, 'it keeps speeding up, past the ordinary hover rate');
-hold(600, true);
-assert.ok(Math.abs(wound.scale - SPIN.maxScale) < 1e-6, 'growth stops at the ceiling');
-assert.ok(wound.speed <= SPIN.maxSpeed && wound.speed > SPIN.maxSpeed * 0.99, 'and so does the speed');
+assert.ok(wound.speed > atTen + 10, 'and it keeps speeding up');
+hold(100, true);
+assert.ok(wound.speed <= SPIN.maxSpeed && wound.speed > SPIN.maxSpeed * 0.99, 'until it reaches the top speed');
 // Above half a 15° meridian gap per frame the graticule appears to run backwards.
 assert.ok(SPIN.maxSpeed * SPIN.minInterval < 7.5, 'the top speed never strobes into reverse');
 clock += 50;
-const full = wound.scale;
+const full = wound.speed;
 wound.step(clock, false, false);
-assert.ok(wound.scale < full && wound.scale > full - 0.2, 'letting go shrinks it smoothly, not in one jump');
+assert.ok(wound.speed < full && wound.speed > full * 0.8, 'letting go slows it smoothly, not in one jump');
 hold(10, false);
-assert.ok(wound.scale - 1 < 1e-3 && Math.abs(wound.speed - SPIN.idle) < 0.5, 'back to its own size and idle rate');
+assert.ok(Math.abs(wound.speed - SPIN.idle) < 0.5, 'back to the idle rate');
 
 // Keyboard focus gets the hover response, but resting focus is not a held cursor.
 const focused = createSpin();
 for (let t = 0; t <= 20000; t += 50) focused.step(t, true, false);
-assert.equal(focused.scale, 1, 'focus alone never grows the globe');
-assert.ok(focused.speed <= SPIN.hover, 'nor winds it past the hover rate');
+assert.ok(focused.speed <= SPIN.hover, 'focus alone never winds it past the hover rate');
 
 console.log('hero tests passed: rim on the limb at 6 rotations, 24 meridians / 11 parallels, clock advances and eases, a held pointer winds it up');

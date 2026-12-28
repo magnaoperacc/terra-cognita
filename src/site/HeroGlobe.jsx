@@ -22,8 +22,9 @@ import land from './hero-land.json';
 // and the pill on `:hover` — no `:has()`, and no JavaScript at all between
 // pointing at the globe and it responding.
 //
-// Resting the cursor on it is an easter egg: it slowly grows and spins faster
-// for as long as it is held (see `SPIN`), and unwinds when the pointer leaves.
+// Resting the cursor on it is an easter egg: it spins faster and
+// faster for as long as it is held (see `SPIN`), and unwinds when the pointer
+// leaves.
 //
 // The geometry and the rotation clock live in `hero.js`, where they can be
 // measured by a test.
@@ -60,11 +61,7 @@ export default function HeroGlobe() {
     const step = (now) => {
       const held = pointed();
       const degrees = spin.step(now, held || focused(), held);
-      if (degrees) {
-        setRotation((previous) => (previous + degrees) % 360);
-        // The host, not the artwork, so the link's hit area grows with it.
-        if (host.current) host.current.style.transform = `scale(${spin.scale})`;
-      }
+      if (degrees) setRotation((previous) => (previous + degrees) % 360);
       frame.current = requestAnimationFrame(step);
     };
 

@@ -77,11 +77,9 @@ export function heroPaths(land, rotation) {
 export const SPIN = {
   idle: 4,            // degrees per second — one turn every 90 seconds
   hover: 26,          // fast enough to read as a response, not a spin
-  // The easter egg: keep the pointer on the globe and it winds up, growing half
-  // a percent of its own size and gaining speed every second it is held.
-  growth: 0.005,      // of its size, per second held
+  // The easter egg: keep the pointer on the globe and it keeps gaining
+  // speed for as long as it is held. Its size never changes.
   acceleration: 3,    // degrees per second, per second held
-  maxScale: 2,        // reached after 200 seconds
   // At 30 fps this is 6° a frame. Past 7.5°, half the gap between meridians,
   // the graticule would strobe and seem to turn backwards.
   maxSpeed: 180,
@@ -100,17 +98,15 @@ export const SPIN = {
  * rather than a closure inside an effect — so a test can step it.
  */
 export function createSpin(options = {}) {
-  const { idle, hover, growth, acceleration, maxScale, maxSpeed, ease, minInterval, maxStep } = { ...SPIN, ...options };
+  const { idle, hover, acceleration, maxSpeed, ease, minInterval, maxStep } = { ...SPIN, ...options };
   let last = null;
   let speed = idle;
   let held = 0;       // seconds of pointing currently wound into the globe
-  const maxHeld = (maxScale - 1) / growth;
+  const maxHeld = (maxSpeed - hover) / acceleration;
 
   return {
     /** Current rate, degrees per second. */
     get speed() { return speed; },
-    /** Current size, as a multiple of the globe's own. */
-    get scale() { return 1 + growth * held; },
     /** Drop the clock, so the next frame starts a fresh interval. */
     reset() { last = null; },
     /**
@@ -130,11 +126,10 @@ export function createSpin(options = {}) {
       if (since < minInterval) return 0;
       last = now;
       const elapsed = Math.min(maxStep, since);
-      // Unwinding eases too, so letting go never snaps the globe back to size,
-      // and returning part-way picks up from whatever is left.
+      // Unwinding eases too, so returning part-way picks up from whatever is left.
       if (pointed) held = Math.min(maxHeld, held + elapsed);
       else held *= 1 - ease;
-      const target = engaged ? Math.min(maxSpeed, hover + acceleration * held) : idle;
+      const target = engaged ? hover + acceleration * held : idle;
       // Eased rather than switched, so pointing at the globe reads as spinning
       // it up instead of a jump cut — and letting go eases back the same way.
       speed += (target - speed) * ease;
