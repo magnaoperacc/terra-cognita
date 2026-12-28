@@ -10,11 +10,12 @@ export function securityHeaders(html) {
     .map(([, code]) => `'sha256-${createHash('sha256').update(code).digest('base64')}'`);
   const policy = [
     "default-src 'self'",
-    ["script-src 'self'", ...hashes].join(' '),
+    // Cloudflare Web Analytics, which Cloudflare adds to pages as it serves them.
+    ["script-src 'self' https://static.cloudflareinsights.com", ...hashes].join(' '),
     "style-src 'self' 'unsafe-inline'", // React and the globe set styles inline.
     "img-src 'self' data: blob:",
     "font-src 'self' data:",
-    "connect-src 'self' data: blob:",
+    "connect-src 'self' data: blob: https://cloudflareinsights.com",
     "worker-src 'self' blob:",
     "object-src 'none'", "base-uri 'none'", "form-action 'self'", "frame-ancestors 'self'"
   ].join('; ');
