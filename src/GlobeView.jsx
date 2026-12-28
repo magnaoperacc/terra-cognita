@@ -10,7 +10,7 @@ import { useStore, set } from './store.js';
 import { ALT, DETAIL, RENDER_ORDER, buildLines, buildPoints, buildSurface, graticuleGeometries, paintRange } from './globeLayers.js';
 import { buildRegionIndex } from './pick.js';
 import { outlineGeometry } from './mapProjections.js';
-import { boxBounds, boxRing, dimBorderColor, focusCamera, shouldAnimate } from './focus.js';
+import { boxBounds, boxOutline, dimBorderColor, focusCamera, globeBox, shouldAnimate } from './focus.js';
 
 // Layers are ordered by ALT, one 10 m rung apart, which is small enough that a
 // border stays on its coast and large enough that no layer's *geometric* sag
@@ -52,7 +52,7 @@ function disposeObject(object) {
   object.material?.dispose();
 }
 
-function GlobeView({ regions, rivers, lakes, onSelect, onHover, colorForRegion, focusKey, focusBox, apiRef }) {
+function GlobeView({ regions, rivers, lakes, onSelect, onHover, colorForRegion, focusKey, focusBox, drawing, onDrawn, apiRef }) {
   const onRegionKey = useRegionKeyboard(regions, onHover, onSelect);
   const elRef = useRef(null);
   const globeRef = useRef(null);
@@ -64,6 +64,7 @@ function GlobeView({ regions, rivers, lakes, onSelect, onHover, colorForRegion, 
   const lastSize = useRef({ width: 0, height: 0 });
   const draggingRef = useRef(false);
   const wantRotateRef = useRef(false);
+  const locateRef = useRef(null);         // client x, y -> [lng, lat], or null off the globe
   const flightTargetRef = useRef(null);   // camera a focus flight is heading for
 
   const { theme, mapColors, layers, selection, rotationsPerMinute, view, points } = useStore((s) => s);
@@ -158,17 +159,25 @@ function GlobeView({ regions, rivers, lakes, onSelect, onHover, colorForRegion, 
     const hit = new Vector3();
     const sphere = new Sphere(new Vector3(), globe.getGlobeRadius() * (1 + ALT.land));
 
-    const featureAt = (event) => {
+    const locate = (clientX, clientY) => {
       const rect = el.getBoundingClientRect();
       if (!rect.width || !rect.height) return null;
-      pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
-      pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+      pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
       raycaster.setFromCamera(pointer, globe.camera());
       const group = attachGroup();
       group.getWorldPosition(sphere.center);
       if (!raycaster.ray.intersectSphere(sphere, hit)) return null;
       group.worldToLocal(hit);
       const { lat, lng } = globe.toGeoCoords(hit);
+      return [lng, lat];
+    };
+    locateRef.current = locate;
+
+    const featureAt = (event) => {
+      const at = locate(event.clientX, event.clientY);
+      if (!at) return null;
+      const [lng, lat] = at;
       const S = stateRef.current;
       if (S.showLakes && S.lookupLake) {
         const lakeIndex = S.lookupLake(lng, lat);
@@ -466,16 +475,70 @@ function GlobeView({ regions, rivers, lakes, onSelect, onHover, colorForRegion, 
     const globe = globeRef.current;
     if (!globe) return;
     const region = focusKey ? regions.find((r) => r.key === focusKey) : null;
-    // A drawn box is a polygon like any other by the time it gets here, so it
-    // goes down the same line builder and lands on the same rung.
     const outline = region
       ? outlineGeometry(region.feature.geometry)
-      : focusBox ? { type: 'Polygon', coordinates: [boxRing(focusBox)] } : null;
+      : focusBox ? boxOutline(focusBox) : null;
     const geometry = outline
       ? buildLines([outline], globe.getGlobeRadius(), ALT.focus, DETAIL.land.densify)
       : null;
     setLayer('focus', geometry && lineObject(geometry, colorsRef.current.focusStroke, RENDER_ORDER.focus));
   }, [regions, focusKey, focusBox, setLayer]);
+
+  // --- drawing an area -------------------------------------------------------
+  // The same rubber band as the 2D map. The area it makes follows meridians and
+  // parallels, which on a sphere looks different from the rectangle, so its
+  // outline is drawn live as well.
+  useEffect(() => {
+    const globe = globeRef.current;
+    const el = elRef.current;
+    if (!drawing || !globe) return undefined;
+    let start = null, box = null;
+    const band = document.createElement('div');
+    band.className = 'draw-band';
+    const reset = () => { start = null; box = null; band.remove(); setLayer('draft', null); };
+
+    const down = (e) => {
+      e.stopPropagation();
+      if (e.button !== 0 || !e.isPrimary) return;
+      start = [e.clientX, e.clientY];
+      el.setPointerCapture?.(e.pointerId);
+      e.preventDefault();
+    };
+    const move = (e) => {
+      e.stopPropagation();
+      if (!start || !e.isPrimary) return;
+      const rect = el.getBoundingClientRect();
+      Object.assign(band.style, {
+        left: `${Math.min(start[0], e.clientX) - rect.left}px`, top: `${Math.min(start[1], e.clientY) - rect.top}px`,
+        width: `${Math.abs(e.clientX - start[0])}px`, height: `${Math.abs(e.clientY - start[1])}px`,
+        borderColor: colorsRef.current.focusStroke
+      });
+      if (!band.parentNode) el.appendChild(band);
+      box = globeBox(locateRef.current, start, [e.clientX, e.clientY]);
+      const geometry = box && buildLines([boxOutline(box)], globe.getGlobeRadius(), ALT.focus, DETAIL.land.densify);
+      setLayer('draft', geometry && lineObject(geometry, colorsRef.current.focusStroke, RENDER_ORDER.focus));
+    };
+    const up = (e) => {
+      e.stopPropagation();
+      if (!start || !e.isPrimary) return;
+      const moved = Math.hypot(e.clientX - start[0], e.clientY - start[1]);
+      const drawn = moved < 6 ? null : globeBox(locateRef.current, start, [e.clientX, e.clientY]);
+      reset();
+      onDrawn?.(drawn);
+    };
+    const cancel = (e) => { e.stopPropagation(); reset(); };
+
+    // Capture phase, so neither the orbit controls nor region picking see it.
+    const listeners = { pointerdown: down, pointermove: move, pointerup: up, pointercancel: cancel };
+    for (const [type, fn] of Object.entries(listeners)) el.addEventListener(type, fn, true);
+    const cursor = el.style.cursor;
+    el.style.cursor = 'crosshair';
+    return () => {
+      for (const [type, fn] of Object.entries(listeners)) el.removeEventListener(type, fn, true);
+      el.style.cursor = cursor;
+      reset();
+    };
+  }, [drawing, onDrawn, setLayer]);
 
   // --- theme: recolor materials in place, no geometry work -------------------
   useEffect(() => {
@@ -507,7 +570,7 @@ function GlobeView({ regions, rivers, lakes, onSelect, onHover, colorForRegion, 
       // case: three.js keeps the rotation state advancing whether or not
       // anything is painted, and coming back to a globe that has silently spun
       // for ten minutes is neither useful nor free.
-      const wanted = rotationsPerMinute > 0 && view === 'globe' && !motion.matches && !document.hidden;
+      const wanted = rotationsPerMinute > 0 && view === 'globe' && !motion.matches && !document.hidden && !drawing;
       // OrbitControls' unit is already rotations per minute.
       controls.autoRotateSpeed = rotationsPerMinute;
       // dragRef holds the pointer state; resuming just clears the pause, so the
@@ -522,7 +585,7 @@ function GlobeView({ regions, rivers, lakes, onSelect, onHover, colorForRegion, 
       motion.removeEventListener('change', apply);
       document.removeEventListener('visibilitychange', apply);
     };
-  }, [rotationsPerMinute, view]);
+  }, [rotationsPerMinute, view, drawing]);
 
   return <div className="view-canvas" ref={elRef} tabIndex={view === 'globe' ? 0 : -1} role="application" aria-label="Globe. Use left and right arrows or a letter to browse regions, Enter to select." onKeyDown={onRegionKey} />;
 }

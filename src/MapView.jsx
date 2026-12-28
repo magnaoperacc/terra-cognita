@@ -148,6 +148,7 @@ function MapView({ regions, rivers, lakes, onSelect, onHover, colorForRegion, fo
   // box rather than a screen artefact: it stays put when the projection or the
   // zoom changes, and it means the same thing to the globe.
   const [drag, setDrag] = useState(null);
+  const drewRef = useRef(false);   // the press now ending was a drawing, not a click
 
   const toProjected = useCallback((clientX, clientY) => {
     const rect = svgRef.current.getBoundingClientRect();
@@ -181,24 +182,28 @@ function MapView({ regions, rivers, lakes, onSelect, onHover, colorForRegion, fo
       const to = toProjected(e.clientX, e.clientY);
       const moved = Math.hypot(e.clientX - start.clientX, e.clientY - start.clientY);
       start = null;
+      drewRef.current = true;
       setDrag(null);
       // A click rather than a drag, or a rectangle that missed the globe: leave
       // the existing focus alone rather than inventing an area.
       onDrawn?.(moved < 6 ? null : screenBox(proj, from, to));
     };
 
+    // The browser took the gesture over, so there is no end point to use.
+    const cancel = () => { start = null; setDrag(null); };
+
     // Capture phase, so the rectangle wins over d3-zoom's own pan for as long
     // as drawing is armed; zoom is re-enabled the moment it is disarmed.
     el.addEventListener('pointerdown', down, true);
     el.addEventListener('pointermove', move, true);
     el.addEventListener('pointerup', up, true);
-    el.addEventListener('pointercancel', up, true);
+    el.addEventListener('pointercancel', cancel, true);
     select(el).on('.zoom', null);
     return () => {
       el.removeEventListener('pointerdown', down, true);
       el.removeEventListener('pointermove', move, true);
       el.removeEventListener('pointerup', up, true);
-      el.removeEventListener('pointercancel', up, true);
+      el.removeEventListener('pointercancel', cancel, true);
       if (zoomRef.current) select(el).call(zoomRef.current).on('dblclick.zoom', null);
     };
   }, [drawing, onDrawn, proj, toProjected]);
@@ -215,7 +220,9 @@ function MapView({ regions, rivers, lakes, onSelect, onHover, colorForRegion, fo
 
   const handleMove = useCallback((e) => onHover(resolve(e.target)), [onHover, resolve]);
   const handleClick = useCallback((e) => {
-    if (drawing || e.defaultPrevented) return;
+    // Letting go of a drawn rectangle also fires a click, by which time drawing
+    // is already over. Taken for a click on empty map, it cleared the new focus.
+    if (drawing || drewRef.current || e.defaultPrevented) return;
     const key = e.target?.getAttribute?.('data-region-key');
     onSelect(key || null);
   }, [onSelect, drawing]);
@@ -645,7 +652,7 @@ function MapView({ regions, rivers, lakes, onSelect, onHover, colorForRegion, fo
   }, [proj, size.w, size.h]);
 
   return (
-    <div className={`view-canvas map-wrap ${drawing ? 'drawing' : ''}`} ref={wrapRef} tabIndex={active ? 0 : -1} role="application" aria-label="Map. Use left and right arrows or a letter to browse regions, Enter to select." onKeyDown={onRegionKey} onClick={handleClick} style={{ background: pal.spaceBg }}>
+    <div className={`view-canvas map-wrap ${drawing ? 'drawing' : ''}`} ref={wrapRef} tabIndex={active ? 0 : -1} role="application" aria-label="Map. Use left and right arrows or a letter to browse regions, Enter to select." onKeyDown={onRegionKey} onPointerDownCapture={() => { drewRef.current = false; }} onClick={handleClick} style={{ background: pal.spaceBg }}>
       <svg
         ref={svgRef}
         width={size.w}

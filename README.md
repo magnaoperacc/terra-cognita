@@ -28,7 +28,7 @@ npm run verify:offline
 - Two destinations, each with its own map in the same project: **Explore** for country guides and a bundled World Bank snapshot (GDP, population, GDP per capita, life expectancy, with two-indicator comparisons), and **Create** for the user's own data.
 - Synchronized 3D globe and 2D map, with automatic 2D fallback when WebGL is unavailable.
 - Country and first-order subdivision views in both destinations (**View → Detail**), plus rivers, lakes, borders, search, manual colors, labels, undo/redo, and persistence.
-- An area of focus: one country, subdivision, or region — or a longitude/latitude rectangle drawn on the 2D map — is marked as the map's subject. Its boundary is outlined, everything around it is dimmed, and both views fly to frame it. The focus travels with saved projects, share links, JSON exports, and images.
+- An area of focus: one country, subdivision, or region — or a longitude/latitude rectangle drawn on the 2D map or the globe — is marked as the map's subject. Its boundary is outlined, everything around it is dimmed, and both views fly to frame it. The focus travels with saved projects, share links, JSON exports, and images.
 - Six 2D projections: Equirectangular, Mercator, Natural Earth, Robinson, Winkel Tripel, and Van der Grinten.
 - CSV/JSON import and export, numeric and categorical choropleths, custom color ranges, live legends, and downloadable CSV templates. Linear, quantile, and log scales apply to sequential ramps; a diverging ramp (including a custom range with a middle color) is always linear on each side of its midpoint.
 - Wide-CSV timelines: region codes in the first column and years in the header. Playback reuses the normal data-coloring pipeline and locks the scale across all years by default. **Replace series** and **Add series** say which they do, and the dock picks between the measures that have been imported.
@@ -121,7 +121,7 @@ Preserve these when extending the app:
 - `focusCamera` / `projectedBounds` + `fitTransform` — the same framing decision as a globe altitude and as a 2D zoom transform.
 - `shouldAnimate` — flights jump instead of animating under `prefers-reduced-motion`, and in a hidden tab, where neither `requestAnimationFrame` nor globe.gl's tween loop runs. Both views also land an in-progress flight on `visibilitychange`.
 
-Areas are drawn on the 2D map because a rectangle in longitude/latitude has an obvious meaning on a projection and none on a sphere you are orbiting; arming the tool switches to the map rather than offering a gesture that cannot be made. The box then applies to both views. Corners are converted through the projection's own inverse on release, so the result is geographic rather than a screen artifact.
+Areas are drawn in whichever view is showing, and the box then applies to both. On the 2D map `screenBox` covers everything under the rectangle, through the projection's own inverse. On the globe `globeBox` uses the middles of the rectangle's sides instead: meridians converge there, and covering the whole rectangle would make a box around Europe reach Canada. Its outline is drawn live, since it follows meridians and parallels and not the rectangle. A rectangle drawn around a pole becomes a cap. Through the MCP server the same box is `focus_area`.
 
 Setting a focus turns auto-rotation off: OrbitControls' auto-rotate overrides a camera flight while it runs, and a spinning globe carries the area straight back out of frame. Clearing the focus does not turn it back on.
 

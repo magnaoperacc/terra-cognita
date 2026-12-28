@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { mcpData } from '../scripts/mcp-data.mjs';
+import { boxContains } from '../src/focus.js';
 import { decodeState } from '../src/share.js';
 import worker from '../worker/index.js';
 import { surround } from '../worker/buildMap.js';
@@ -83,6 +84,26 @@ const refuse = async (args, pattern, tool = 'create_map') => { const { text, fai
   assert.deepEqual(surround([[170, 0, 175, 5], [-178, -5, -170, 2]]), { west: 170, east: -170, south: -5, north: 5 });
   assert.deepEqual(surround([[-10, 0, 5, 1], [-5, 0, 20, 1]]), { west: -10, east: 20, south: 0, north: 1 });
   console.log('PASS state names select subdivisions and frame their country, across the date line too');
+}
+{
+  const csv = 'c,v\nFrance,1\nSpain,2\nJapan,3', area = { west: -6, south: 30, east: 37, north: 46 };
+  const named = await make({ csv, focus_area: { ...area, name: 'Mediterranean' }, view: 'globe' });
+  assert.deepEqual(named.map.focus, { kind: 'box', ...area, name: 'Mediterranean' }); assert.match(named.text, /Framed on Mediterranean/);
+  assert.match((await make({ csv, focus_area: area })).map.focus.name, /46\.0°N 6\.0°W/);
+  const pacific = (await make({ csv, focus_area: { west: 150, south: -40, east: -120, north: 20 } })).map.focus;
+  assert(boxContains(pacific, 179, 0) && boxContains(pacific, -150, 0) && !boxContains(pacific, 0, 0));
+  const band = (await make({ csv, focus_area: { west: -180, south: -23, east: 180, north: 23 } })).map.focus;
+  assert(boxContains(band, 0, 0) && boxContains(band, 179, 0) && !boxContains(band, 0, 40));
+  // Either kind of focus replaces the other.
+  const link = named.text.split('\n')[0];
+  const region = await call('update_map', { map: link, focus: 'France' });
+  assert.equal((await open(region.text)).focus.key, 'FRA');
+  assert.equal((await open((await call('update_map', { map: region.text.split('\n')[0], focus_area: area })).text)).focus.kind, 'box');
+  assert.equal((await open((await call('update_map', { map: link, remove: ['focus_area'] })).text)).focus, undefined);
+  await refuse({ csv, focus: 'France', focus_area: area }, /not both/);
+  await refuse({ csv, focus_area: { ...area, south: 60 } }, /south must be less/); await refuse({ csv, focus_area: { ...area, west: 37 } }, /must differ/);
+  await refuse({ csv, focus_area: { ...area, north: 95 } }, /north/);
+  console.log('PASS an area of focus can be any rectangle');
 }
 {
   const gdp = await make({ measure: 'NY.GDP.PCAP.CD', year: 2020 });

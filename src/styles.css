@@ -580,7 +580,10 @@ textarea { padding-block: var(--cu-space-2); }
 .focus-bar-actions .btn { min-height: 1.9rem; padding: 0 var(--cu-space-2); font-size: var(--cu-text-xs); }
 .focus-change { display: grid; gap: var(--cu-space-2); margin-top: var(--cu-space-2); }
 .focus-change .btn { justify-self: start; }
-.map-wrap.drawing { cursor: crosshair; }
+/* Without touch-action the browser scrolls instead, and cancels the drag. */
+.map-wrap.drawing { cursor: crosshair; touch-action: none; }
+/* The rubber band on the globe; the 2D map draws its own as SVG. */
+.draw-band { position: absolute; z-index: 1; pointer-events: none; border: 1.5px dashed; }
 
 .focus-actions { margin-top: var(--cu-space-3); }
 .focus-current { display: grid; gap: 2px; margin-bottom: var(--cu-space-2); }

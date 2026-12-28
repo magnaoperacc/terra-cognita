@@ -1,5 +1,6 @@
 import { analyzeFields, buildColorModel, defaultChoropleth, suggestScale } from '../src/choropleth.js';
 import { buildMatcher, csvToData, csvToTimeline, isTimelineCSV, parseCSV } from '../src/parsers.js';
+import { focusForBox } from '../src/focus.js';
 import { encodeState } from '../src/share.js';
 
 /** A problem the AI can fix by changing its request. */
@@ -104,7 +105,18 @@ async function fromMeasure(spec, loadRegions, loadMeasure) {
   };
 }
 
+/** A longitude/latitude rectangle, as if drawn on the map. */
+function drawnArea({ west, east, south, north, name }) {
+  if (south >= north) throw new MapError('In focus_area, south must be less than north.');
+  if (west === east) throw new MapError('In focus_area, west and east must differ. For the whole way round, use -180 and 180.');
+  // ±180 are one meridian, so a band around the world has to stop just short of it.
+  const whole = east - west >= 360;
+  return focusForBox({ west: whole ? -179.999 : west, east: whole ? 179.999 : east, south, north }, name?.trim());
+}
+
 function chooseFocus(spec, { detail, regions, keys = [] }, countries) {
+  if (spec.focus && spec.focus_area) throw new MapError('Give either focus or focus_area, and not both.');
+  if (spec.focus_area) return drawnArea(spec.focus_area);
   if (spec.focus === 'none') return null;
   if (spec.focus) {
     const key = buildMatcher(regions)(spec.focus);
