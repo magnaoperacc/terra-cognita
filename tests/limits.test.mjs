@@ -75,6 +75,7 @@ const at = (days) => { Date.now = () => realNow() + days * DAY; };
 {
   const inline = [...securityHeaders('<script>one()</script><script type="module" src="/a.js"></script><script>two()</script>').matchAll(/'sha256-[^']+'/g)];
   assert.equal(inline.length, 2, 'each inline script is named, and files are not');
+  assert.match(securityHeaders(''), /script-src 'self' https:\/\/static\.cloudflareinsights\.com/, 'Cloudflare Web Analytics may load');
   const lines = securityHeaders('').split('\n'); assert(lines.every((line) => line.length < 2000));
   const config = JSON.parse(readFileSync(new URL('../wrangler.jsonc', import.meta.url), 'utf8').replace(/^\s*\/\/.*$/gm, ''));
   assert.equal(config.workers_dev, false); assert(config.limits.cpu_ms <= 5000);
