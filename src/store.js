@@ -438,6 +438,16 @@ export function setFocus(region, detail) {
   set({ focus: focusFor(region, detail) });
 }
 
+/**
+ * Close the selected region. In Explore the region's focus was only the trace of
+ * selecting it and leaves too; a drawn area was asked for in its own right, and
+ * stays until it is cleared.
+ */
+export function clearSelection() {
+  const { destination, focus } = state;
+  set({ selection: null, ...(destination === 'explore' && !isBoxFocus(focus) ? { focus: null } : {}) });
+}
+
 export function clearFocus() {
   if (!state.focus) return;
   set({ focus: null });

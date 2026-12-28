@@ -40,7 +40,12 @@ const mapFields = {
   unit_prefix: z.string().max(5).optional().describe('Put before numbers, such as $.'),
   projection: z.enum(PROJECTIONS).optional().describe('Default naturalEarth.'),
   view: z.enum(['map', 'globe']).optional().describe('Flat map (default) or 3D globe.'),
-  focus: z.string().max(200).optional().describe('One place to frame and highlight. The rest is dimmed. Maps of one country\'s subdivisions are framed on it already; "none" turns that off.')
+  focus: z.string().max(200).optional().describe('One place to frame and highlight. The rest is dimmed. Maps of one country\'s subdivisions are framed on it already; "none" turns that off.'),
+  focus_area: z.object({
+    west: z.number().min(-180).max(180), south: z.number().min(-90).max(90), east: z.number().min(-180).max(180), north: z.number().min(-90).max(90),
+    name: z.string().max(200).optional().describe('What to call the area, such as "Mediterranean". Default: its coordinates.')
+  }).optional().describe('Instead of focus: a rectangle to frame and highlight, in degrees, for an area that is not one place, such as the Mediterranean: {"west": -6, "south": 30, "east": 37, "north": 46}. '
+    + 'It is outlined, and regions whose center lies outside it are dimmed. To cross the date line, make west greater than east. Works on the flat map and the globe.')
 };
 
 const text = (value, isError) => ({ content: [{ type: 'text', text: value }], ...(isError ? { isError } : {}) });
@@ -167,6 +172,8 @@ export function createServer({ store, origin, waitUntil, loadRegions, loadMeasur
     }
     for (const key of remove) delete spec[key];
     if (changes.colors) delete spec.custom_colors;
+    if (changes.focus) delete spec.focus_area;
+    if (changes.focus_area) delete spec.focus;
     return save({ ...spec, ...changes });
   }));
 

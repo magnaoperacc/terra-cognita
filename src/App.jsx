@@ -2,7 +2,7 @@ import { PixelMapPanel } from './ui/panels/PixelMapPanel.jsx';
 import { exportPixelPNG } from './pixelPng.js';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import MapView, { PROJECTIONS } from './MapView.jsx';
-import { useStore, set, undo, redo, getState, loadDocument, viewDocument, leaveView, keepViewedCopy, commit, normalizeTimeline, normalizeRotation, setFocus, setDetail, clearFocus, putSeries, createProject, switchDestination } from './store.js';
+import { useStore, set, undo, redo, getState, loadDocument, viewDocument, leaveView, keepViewedCopy, commit, normalizeTimeline, normalizeRotation, setFocus, setDetail, clearFocus, clearSelection, putSeries, createProject, switchDestination } from './store.js';
 import { loadData, loadRegions, loadRaw, labelPoint, regionCentroid } from './geo.js';
 import { clampIndex, hasTimeline, timelineExtent, timelineFrame, yearAt } from './timeline.js';
 import { codesTemplateCSV, csvToData, csvToTimeline, dataToCSV, isTimelineCSV, timelineTemplateCSV, mergeDataPatch, parseCSV } from './parsers.js';
@@ -422,7 +422,7 @@ export default function App() {
     const cameras = selectionCameras.current;
     selectionCameras.current = null;
     setHover(null);
-    set({ selection: null, ...(current.destination === 'explore' ? { focus: null } : {}) });
+    clearSelection();
     if (current.destination !== 'explore' || !cameras) return;
     if (cameras.map || current.view === 'map') {
       if (cameras.map) mapApi.current?.setCamera(cameras.map);
@@ -498,34 +498,24 @@ export default function App() {
     say('Focus cleared.');
   };
 
-  /**
-   * Drawing an area is a 2D-map gesture: a rectangle in lng/lat has an obvious
-   * meaning on a projection and none at all on a sphere you are orbiting, so
-   * arming it switches to the map rather than offering a gesture that cannot be
-   * made. The resulting box then applies to both views.
-   */
+  /** Drawn in whichever view is showing; the resulting box applies to both. */
   const startDrawing = () => {
-    if (getState().view !== 'map') {
-      set({ view: 'map' });
-      say('Switched to the 2D map — drag a rectangle to set the area.');
-    } else {
-      say('Drag a rectangle on the map to set the area.');
-    }
+    say(`Drag a rectangle on the ${getState().view === 'globe' ? 'globe' : 'map'} to set the area.`);
     setDrawing(true);
   };
 
-  // Drawing is a map gesture; leaving the map disarms it rather than leaving a
-  // crosshair cursor waiting on a view that cannot honour it.
-  useEffect(() => {
-    if (s.view !== 'map' && drawing) setDrawing(false);
-  }, [s.view, drawing]);
+  // Switching views puts the tool down rather than leaving it armed somewhere
+  // it was not picked up.
+  useEffect(() => () => setDrawing(false), [s.view]);
 
   const finishDrawing = useCallback((box) => {
     setDrawing(false);
     if (!box) return;
     const focus = focusForBox(box);
     if (!focus) { say('That area was too small to use.'); return; }
-    set({ focus });
+    // It replaces a selected region's focus, and with it the camera to go back to.
+    selectionCameras.current = null;
+    set({ focus, ...(getState().destination === 'explore' ? { selection: null } : {}) });
     if (getState().rotationsPerMinute > 0) set({ rotationsPerMinute: 0 });
     say(`Focused on the drawn area — ${focus.name}.`);
   }, [say]);
@@ -1136,13 +1126,13 @@ export default function App() {
         {s.webglOk && globeMounted && (
           <div aria-hidden={s.view !== 'globe'} className={`view-layer ${s.view === 'globe' ? 'shown' : 'hidden'}`}>
             <Suspense fallback={<div role="status">Loading globe…</div>}>
-              <GlobeView {...viewProps} apiRef={globeApi} />
+              <GlobeView {...viewProps} apiRef={globeApi} drawing={drawing && s.view === 'globe'} onDrawn={finishDrawing} />
             </Suspense>
             <ValueLabels apiRef={globeApi} labels={valueLabels} active={s.view === 'globe'} placementRef={labelPlacement} onHover={onHover} />
           </div>
         )}
         <div aria-hidden={s.view !== 'map'} className={`view-layer ${s.view === 'map' ? 'shown' : 'hidden'} ${comparing ? 'comparison-a' : ''}`}>
-          <MapView {...viewProps} active={s.view === 'map'} apiRef={mapApi} drawing={drawing} onDrawn={finishDrawing} />
+          <MapView {...viewProps} active={s.view === 'map'} apiRef={mapApi} drawing={drawing && s.view === 'map'} onDrawn={finishDrawing} />
           <ValueLabels apiRef={mapApi} labels={valueLabels} active={s.view === 'map'} placementRef={labelPlacement} onHover={onHover} />
           {s.view === 'map' && (
             <div className="zoom-controls">

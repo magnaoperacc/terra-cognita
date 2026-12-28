@@ -71,7 +71,7 @@ export function ExplorePanel({ projections, hasFocus, onDraw, drawing, children 
         <h3>Area of focus</h3>
         <div className="dim small">Highlight one area and dim everything around it. Select a region on the map, or draw a rectangle.</div>
         <div className="inline-actions focus-actions">
-          <button className={`btn ${drawing ? 'active' : ''}`} onClick={onDraw}>{drawing ? 'Drag on the map…' : 'Draw an area'}</button>
+          <button className={`btn ${drawing ? 'active' : ''}`} onClick={onDraw}>{drawing ? `Drag on the ${view === 'globe' ? 'globe' : 'map'}…` : 'Draw an area'}</button>
         </div>
       </div>}
 

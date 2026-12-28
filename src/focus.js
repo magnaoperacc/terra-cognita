@@ -324,6 +324,9 @@ export function projectedBounds(box, project, step = 5) {
   return Number.isFinite(x0) ? [[x0, y0], [x1, y1]] : null;
 }
 
+/** Degrees of longitude past which a box goes all the way round. */
+const WHOLE = 359.9;
+
 /** The framing box for a drawn area, in the shape `focusBounds` returns. */
 export function boxBounds(box) {
   const span = ((box.east - box.west + 540) % 360) - 180;
@@ -335,19 +338,19 @@ export function boxBounds(box) {
     south: box.south,
     north: box.north,
     lng: ((west + width / 2 + 540) % 360) - 180,
-    lat: (box.south + box.north) / 2,
+    // A cap is centred on its pole, not halfway down one of its meridians.
+    lat: width > WHOLE && box.north > 89.9 ? 90 : width > WHOLE && box.south < -89.9 ? -90 : (box.south + box.north) / 2,
     pieces: 1,
     of: 1
   };
 }
 
 /** The perimeter of a drawn box as a GeoJSON ring, for the outline layers. */
-export function boxRing(box, step = 2) {
+export function boxRing(box, step = 2, wrap = (lng) => ((lng + 540) % 360) - 180) {
   const bounds = boxBounds(box);
   const width = bounds.east - bounds.west;
   const count = Math.max(2, Math.min(360, Math.ceil(width / step)));
   const at = (i) => bounds.west + (width * i) / count;
-  const wrap = (lng) => ((lng + 540) % 360) - 180;
   const ring = [];
   for (let i = 0; i <= count; i++) ring.push([wrap(at(i)), bounds.south]);
   for (let i = count; i >= 0; i--) ring.push([wrap(at(i)), bounds.north]);
@@ -362,7 +365,14 @@ export function boxRing(box, step = 2) {
  * ring's inside as the rest of the planet, and strokes the edge of the map too.
  */
 export function boxOutline(box) {
-  return { type: 'LineString', coordinates: boxRing(box) };
+  // Longitudes run on past 180 rather than wrapping, because the globe joins
+  // points as numbers: 179 to -179 would be a line round the rest of the planet.
+  const ring = boxRing(box, 2, (lng) => lng);
+  const { west, east } = boxBounds(box);
+  if (east - west <= WHOLE) return { type: 'LineString', coordinates: ring };
+  // All the way round there are no sides, only a parallel at the top and bottom.
+  const half = (ring.length - 1) / 2;
+  return { type: 'MultiLineString', coordinates: [ring.slice(0, half), ring.slice(half, -1)] };
 }
 
 /**
@@ -418,6 +428,72 @@ export function screenBox(projection, [ax, ay], [bx, by], steps = 32) {
   // Just inside the antimeridian: at exactly ±180 the two sides are the same
   // number, and a box around the whole world would wrap to one of no width.
   return { west: Math.max(west, -179.999), south, east: Math.min(east, 179.999), north };
+}
+
+/**
+ * The lng/lat box for a rectangle drawn on the globe, or null when it misses.
+ * `locate(x, y)` gives the [lng, lat] under a screen point, or null off the globe.
+ *
+ * Not `screenBox`: meridians converge so fast on a sphere that a box covering
+ * the whole rectangle would, for one drawn around Europe, also cover Canada.
+ * The middles of the rectangle's sides decide instead, so the box is about as
+ * big as what was drawn. Longitudes are measured from the rectangle's centre,
+ * which is what lets it lie across the antimeridian.
+ */
+export function globeBox(locate, [ax, ay], [bx, by], steps = 16) {
+  const x0 = Math.min(ax, bx), y0 = Math.min(ay, by);
+  const dx = Math.abs(ax - bx) / steps, dy = Math.abs(ay - by) / steps;
+  const hits = [];
+  for (let i = 0; i <= steps; i++) {
+    for (let j = 0; j <= steps; j++) {
+      const at = locate(x0 + dx * i, y0 + dy * j);
+      if (at) hits.push({ i, j, at });
+    }
+  }
+  if (!hits.length) return null;
+
+  // Only the part over the globe counts, or background would shift the middle.
+  const is = hits.map((h) => h.i), js = hits.map((h) => h.j);
+  const left = Math.max(0, Math.min(...is) - 1), right = Math.min(steps, Math.max(...is) + 1);
+  const top = Math.max(0, Math.min(...js) - 1), bottom = Math.min(steps, Math.max(...js) + 1);
+  const ci = (left + right) / 2, cj = (top + bottom) / 2;
+  const far = (h) => Math.hypot(h.i - ci, h.j - cj);
+  const middle = hits.reduce((best, h) => (far(h) < far(best) ? h : best));
+
+  // A side off the globe stops at the globe's edge.
+  const side = (i, j) => {
+    let on = [middle.i, middle.j], off = [i, j];
+    let at = locate(x0 + dx * i, y0 + dy * j);
+    if (at) return at;
+    at = middle.at;
+    for (let n = 0; n < 14; n++) {
+      const half = [(on[0] + off[0]) / 2, (on[1] + off[1]) / 2];
+      const found = locate(x0 + dx * half[0], y0 + dy * half[1]);
+      if (found) { on = half; at = found; } else off = half;
+    }
+    return at;
+  };
+  const sides = [side(left, cj), side(right, cj), side(ci, top), side(ci, bottom)];
+  const [w, e, n, s] = sides;
+
+  // Drawn around a pole: everything from there to the furthest side.
+  const reach = Math.min(...sides.map((at) => geoDistance(middle.at, at)));
+  for (const pole of [90, -90]) {
+    if (geoDistance(middle.at, [0, pole]) > reach / 2) continue;
+    const edge = pole > 0 ? Math.min(...sides.map((at) => at[1])) : Math.max(...sides.map((at) => at[1]));
+    return { west: -179.999, east: 179.999, south: Math.min(pole, edge), north: Math.max(pole, edge) };
+  }
+
+  const from = middle.at[0];
+  const across = [relative(w[0], from), relative(e[0], from)];
+  // A side past the pole comes back on the far side of the globe.
+  const past = (at) => Math.abs(relative(at[0], from)) > 90;
+  return {
+    west: from + Math.min(...across),
+    east: from + Math.max(...across),
+    south: past(s) && middle.at[1] < 0 ? -90 : Math.min(n[1], s[1]),
+    north: past(n) && middle.at[1] > 0 ? 90 : Math.max(n[1], s[1])
+  };
 }
 
 /** Centre of the framing box. */

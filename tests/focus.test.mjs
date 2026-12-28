@@ -5,10 +5,10 @@ import { resolve } from 'node:path';
 import {
   FOCUS_DIM, boxBounds, boxContains, boxOutline, boxRing, dimBorderColor, dimOutsideFocus, featureCenter,
   featureRadius, fitTransform, focusBounds, focusCamera, focusFor, focusForBox, focusMembership,
-  framePoints, isBoxFocus, normalizeBox, normalizeFocus, projectedBounds, resolveFocus, screenBox
+  framePoints, globeBox, isBoxFocus, normalizeBox, normalizeFocus, projectedBounds, resolveFocus, screenBox
 } from '../src/focus.js';
 import { PROJECTIONS } from '../src/mapProjections.js';
-import { geoPath } from 'd3-geo';
+import { geoOrthographic, geoPath } from 'd3-geo';
 import { mixColor, parseColor, PALETTES, getMapPalette } from '../src/palette.js';
 import { labelPoint, rewindFeature, toRegions } from '../src/geo.js';
 import { buildColorModel } from '../src/choropleth.js';
@@ -425,6 +425,43 @@ for (const id of Object.keys(PROJECTIONS)) {
   const [[, ], [x1]] = geoPath(p).bounds({ type: 'Sphere' });
   const [[, ], [right]] = geoPath(p).bounds(boxOutline(focusForBox({ west: -20, south: 6, east: 60, north: 50 })));
   assert.ok(right < x1 - 100, 'a drawn area outlines only itself');
+}
+
+// --- drawing on the globe --------------------------------------------------------
+{
+  // The globe as a camera over [lng, lat] sees it, 300 px in radius around 0, 0.
+  const over = (lng, lat) => {
+    const p = geoOrthographic().rotate([-lng, -lat]).translate([0, 0]).scale(300);
+    return (x, y) => (Math.hypot(x, y) < 300 ? p.invert([x, y]) : null);
+  };
+  const draw = (camera, a, b) => focusForBox(globeBox(over(...camera), a, b));
+  const has = (box, inside, outside, label) => {
+    for (const at of inside) assert.ok(boxContains(box, ...at), `${label}: ${at} is inside ${box.name}`);
+    for (const at of outside) assert.ok(!boxContains(box, ...at), `${label}: ${at} is outside ${box.name}`);
+  };
+  const europeDrawn = draw([15, 50], [-110, -100], [110, 90]);
+  has(europeDrawn, [[2.3, 48.8], [12.5, 41.9], [18, 59.3], [-3.7, 40.4]], [[-74, 40.7], [-51.7, 64.2], [77, 28.6], [15, 0]], 'Europe');
+  assert.deepEqual(draw([15, 50], [110, 90], [-110, -100]), europeDrawn, 'drag direction does not matter');
+
+  const pacificDrawn = draw([180, 0], [-100, -80], [100, 80]);
+  assert.ok(pacificDrawn.east < pacificDrawn.west, 'an area may lie across the antimeridian');
+  const line = boxOutline(pacificDrawn).coordinates;
+  assert.ok(line.every(([lng], i) => !i || Math.abs(lng - line[i - 1][0]) < 10), 'and its outline never jumps round the planet');
+  has(pacificDrawn, [[178, -12], [-172, 13]], [[0, 0], [139, 35], [-122, 37]], 'Pacific');
+
+  for (const sign of [1, -1]) {
+    const cap = draw([30, sign * 80], [-120, -120], [120, 120]);
+    has(cap, [[0, sign * 85], [179, sign * 80], [-90, sign * 75]], [[0, sign * 40], [0, sign * -80]], 'around a pole');
+    assert.equal(boxBounds(cap).lat, sign * 90, 'a cap is framed on its pole');
+    assert.equal(boxOutline(cap).type, 'MultiLineString', 'and has no sides to outline');
+  }
+  // Reaching past the pole without being drawn around it goes up to the pole.
+  const america = draw([-100, 50], [-150, -230], [150, 100]);
+  has(america, [[-100, 40], [-100, 89]], [[80, 60], [2.3, 48.8]], 'North America and the pole');
+
+  has(draw([0, 0], [-400, -400], [400, 400]), [[0, 0], [80, 0], [-80, 0]], [[180, 0], [120, 0]], 'the whole visible side');
+  has(draw([0, 0], [250, -40], [500, 40]), [[70, 0]], [[0, 0], [40, 0], [120, 0]], 'over the edge of the globe');
+  assert.equal(globeBox(over(0, 0), [400, 400], [500, 500]), null, 'background alone is not an area');
 }
 
 console.log(`focus tests passed: ${countries.length} country keys, ${cameras.length} camera fits, ` +

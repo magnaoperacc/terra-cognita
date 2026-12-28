@@ -254,7 +254,7 @@ CHN,14687744000000,17820460000000,17881782000000`}</pre>
             </p>
             <ul>
               <li><strong>One region</strong>: click it and choose <strong>Focus on</strong> in its panel. Explore does this for you when you select a country.</li>
-              <li><strong>A rectangle</strong>: choose <strong>View → Draw an area</strong> and drag on the 2D map. It covers every region whose centre falls inside.</li>
+              <li><strong>A rectangle</strong>: choose <strong>View → Draw an area</strong> and drag on the 2D map, in any projection, or on the 3D globe. It covers every region whose centre falls inside, and shows in both views.</li>
               <li>The bar over the map lets you refit the view, change the focus, or clear it.</li>
             </ul>
             <p>
@@ -341,7 +341,8 @@ CHN,14687744000000,17820460000000,17881782000000`}</pre>
               No account or key is needed. The assistant can map data you give it, or the World Bank
               measures in <strong>Explore</strong>. It replies with a link that opens the map
               view-only. Choose <strong>Make an editable copy</strong> to work on it yourself. Ask the
-              assistant for a change and it sends a new link; the old one keeps showing the old map.
+              assistant to focus on a country or an area such as the Mediterranean, and the map opens there. Ask
+              for a change and it sends a new link; the old one keeps showing the old map.
             </p>
             <p>
               Check the numbers. The source beside the map is what the assistant reported, and
