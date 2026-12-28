@@ -3,10 +3,12 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
-  FOCUS_DIM, boxBounds, boxContains, boxRing, dimBorderColor, dimOutsideFocus, featureCenter,
+  FOCUS_DIM, boxBounds, boxContains, boxOutline, boxRing, dimBorderColor, dimOutsideFocus, featureCenter,
   featureRadius, fitTransform, focusBounds, focusCamera, focusFor, focusForBox, focusMembership,
-  framePoints, isBoxFocus, normalizeBox, normalizeFocus, projectedBounds, resolveFocus
+  framePoints, isBoxFocus, normalizeBox, normalizeFocus, projectedBounds, resolveFocus, screenBox
 } from '../src/focus.js';
+import { PROJECTIONS } from '../src/mapProjections.js';
+import { geoPath } from 'd3-geo';
 import { mixColor, parseColor, PALETTES, getMapPalette } from '../src/palette.js';
 import { labelPoint, rewindFeature, toRegions } from '../src/geo.js';
 import { buildColorModel } from '../src/choropleth.js';
@@ -366,6 +368,64 @@ const still = await decodeState(await encodeState({ ...state, focus: null, rotat
 assert.equal(still.rotationsPerMinute, undefined, 'a still globe writes nothing at all');
 assert.equal(still.autoRotate, undefined);
 assert.equal(normalizeRotation(still), 0);
+
+// --- a drawn rectangle, read back through the projection ----------------------
+// Inverses do not fail outside the globe's outline, they return some other
+// place. A drag over North America begun on the background beside a Van der
+// Grinten globe used to come back as a box from Ireland to Korea.
+const mapAt = (id, w = 1900, h = 1100) => {
+  const p = PROJECTIONS[id].make();
+  p.fitExtent([[10, 10], [w - 10, h - 10]], { type: 'Sphere' });
+  return p;
+};
+{
+  // The reported drag: this scale and offset reproduce the screenshot.
+  const p = PROJECTIONS.vanDerGrinten.make().scale(1541.2 / Math.PI).translate([1535.9, 1107.4]);
+  const [lng] = p.invert([135, 83]);
+  assert.ok(lng > 100, 'the corner off the globe inverts to somewhere in Asia');
+  const box = focusForBox(screenBox(p, [135, 83], [1354, 1056]));
+  for (const [name, at] of Object.entries({
+    Anchorage: [-149.9, 61.2], Honolulu: [-157.8, 21.3], Chicago: [-87.6, 41.9], Nuuk: [-51.7, 64.2], Panama: [-79.5, 9]
+  })) assert.ok(boxContains(box, ...at), `${name} is inside the area drawn around it`);
+  for (const [name, at] of Object.entries({ Paris: [2.3, 48.8], Amman: [35.9, 31.9], Seoul: [127, 37.5], Hanoi: [105.8, 21] })) {
+    assert.ok(!boxContains(box, ...at), `${name} is not`);
+  }
+}
+for (const id of Object.keys(PROJECTIONS)) {
+  const p = mapAt(id);
+  const [[x0, y0], [x1, y1]] = geoPath(p).bounds({ type: 'Sphere' });
+  const mid = (y0 + y1) / 2;
+  // Any two opposite corners describe the same rectangle, and everything seen
+  // under it is in the box, wherever on the map it is drawn.
+  for (const [a, b] of [
+    [[x0 - 5, y0 - 5], [(x0 + x1) / 2, mid]],
+    [[(x0 + x1) / 2, mid], [x1 + 5, y1 + 5]],
+    [[x0 + (x1 - x0) * 0.6, y0 + (y1 - y0) * 0.2], [x0 + (x1 - x0) * 0.8, mid]]
+  ]) {
+    const box = screenBox(p, a, b);
+    assert.deepEqual(screenBox(p, [b[0], a[1]], [a[0], b[1]]), box, `${id}: drag direction does not matter`);
+    for (let lng = -177.5; lng < 180; lng += 5) for (let lat = -77.5; lat < 80; lat += 5) {
+      const [x, y] = p([lng, lat]);
+      const margin = 3; // clear of the edge, where sampling decides
+      if (x > a[0] + margin && x < b[0] - margin && y > a[1] + margin && y < b[1] - margin) {
+        assert.ok(boxContains(normalizeBox(box), lng, lat), `${id}: ${lng},${lat} was drawn around`);
+      }
+    }
+  }
+  const west = screenBox(p, [x0 - 5, y0 - 5], [(x0 + x1) / 2, y1 + 5]);
+  assert.ok(west.west < -179.9 && Math.abs(west.east) < 0.5, `${id}: the left half of the map is the western hemisphere`);
+  const all = normalizeBox(screenBox(p, [x0 - 5, y0 - 5], [x1 + 5, y1 + 5]));
+  assert.ok(boxContains(all, 179, 0) && boxContains(all, -179, 0) && boxContains(all, 0, 0), `${id}: the whole map is the whole world`);
+  assert.equal(screenBox(p, [x0 - 60, y0 - 60], [x0 - 20, y0 - 20]), null, `${id}: background alone is not an area`);
+}
+{
+  // Outlined as a polygon, this ring's spherical inside is the rest of the
+  // planet, and the globe's own limb was stroked along with the box.
+  const p = mapAt('vanDerGrinten');
+  const [[, ], [x1]] = geoPath(p).bounds({ type: 'Sphere' });
+  const [[, ], [right]] = geoPath(p).bounds(boxOutline(focusForBox({ west: -20, south: 6, east: 60, north: 50 })));
+  assert.ok(right < x1 - 100, 'a drawn area outlines only itself');
+}
 
 console.log(`focus tests passed: ${countries.length} country keys, ${cameras.length} camera fits, ` +
   'drawn areas, dimming, prefixes, field switching, static-timeline shares, hero land, rotation migration');

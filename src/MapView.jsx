@@ -9,7 +9,7 @@ import { zoom, zoomIdentity } from 'd3-zoom';
 import { interpolateZoom } from 'd3-interpolate';
 import { getMapPalette } from './palette.js';
 import { useStore } from './store.js';
-import { boxBounds, boxRing, dimBorderColor, fitTransform, focusBounds, projectedBounds, shouldAnimate } from './focus.js';
+import { boxBounds, boxOutline, dimBorderColor, fitTransform, focusBounds, projectedBounds, screenBox, shouldAnimate } from './focus.js';
 
 const SPHERE = { type: 'Sphere' };
 
@@ -121,10 +121,10 @@ function MapView({ regions, rivers, lakes, onSelect, onHover, colorForRegion, fo
     () => (focusKey ? regionPaths.find(({ r }) => r.key === focusKey)?.outline || '' : ''),
     [regionPaths, focusKey]
   );
-  // A drawn area is an ordinary GeoJSON polygon by the time it reaches the
-  // renderer, so it takes the same outline treatment the region focus does.
+  // A drawn area is ordinary GeoJSON by the time it reaches the renderer, so it
+  // takes the same outline treatment the region focus does.
   const focusBoxPath = useMemo(
-    () => (focusBox ? path({ type: 'Polygon', coordinates: [boxRing(focusBox)] }) || '' : ''),
+    () => (focusBox ? path(boxOutline(focusBox)) || '' : ''),
     [path, focusBox]
   );
   const focusOutline = focusPath || focusBoxPath;
@@ -144,17 +144,15 @@ function MapView({ regions, rivers, lakes, onSelect, onHover, colorForRegion, fo
 
   // --- drawing an area ---------------------------------------------------------
   // A rubber-band rectangle in screen space, converted to lng/lat on release
-  // through the projection's own inverse, so the result is a real geographic
+  // through the projection's own inverse (see `screenBox`), so the result is a real geographic
   // box rather than a screen artefact: it stays put when the projection or the
   // zoom changes, and it means the same thing to the globe.
   const [drag, setDrag] = useState(null);
 
-  const toLngLat = useCallback((clientX, clientY) => {
+  const toProjected = useCallback((clientX, clientY) => {
     const rect = svgRef.current.getBoundingClientRect();
-    const t = transformRef.current;
-    const point = proj.invert?.([t.invertX(clientX - rect.left), t.invertY(clientY - rect.top)]);
-    return point && Number.isFinite(point[0]) && Number.isFinite(point[1]) ? point : null;
-  }, [proj]);
+    return transformRef.current.invert([clientX - rect.left, clientY - rect.top]);
+  }, []);
 
   useEffect(() => {
     if (!drawing) { setDrag(null); return undefined; }
@@ -179,20 +177,14 @@ function MapView({ regions, rivers, lakes, onSelect, onHover, colorForRegion, fo
     };
     const up = (e) => {
       if (!start) return;
-      const from = toLngLat(start.clientX, start.clientY);
-      const to = toLngLat(e.clientX, e.clientY);
+      const from = toProjected(start.clientX, start.clientY);
+      const to = toProjected(e.clientX, e.clientY);
       const moved = Math.hypot(e.clientX - start.clientX, e.clientY - start.clientY);
       start = null;
       setDrag(null);
-      // A click rather than a drag, or a corner that fell off the projected
-      // globe: leave the existing focus alone rather than inventing an area.
-      if (moved < 6 || !from || !to) { onDrawn?.(null); return; }
-      onDrawn?.({
-        west: Math.min(from[0], to[0]),
-        east: Math.max(from[0], to[0]),
-        south: Math.min(from[1], to[1]),
-        north: Math.max(from[1], to[1])
-      });
+      // A click rather than a drag, or a rectangle that missed the globe: leave
+      // the existing focus alone rather than inventing an area.
+      onDrawn?.(moved < 6 ? null : screenBox(proj, from, to));
     };
 
     // Capture phase, so the rectangle wins over d3-zoom's own pan for as long
@@ -209,7 +201,7 @@ function MapView({ regions, rivers, lakes, onSelect, onHover, colorForRegion, fo
       el.removeEventListener('pointercancel', up, true);
       if (zoomRef.current) select(el).call(zoomRef.current).on('dblclick.zoom', null);
     };
-  }, [drawing, onDrawn, toLngLat]);
+  }, [drawing, onDrawn, proj, toProjected]);
 
   // --- delegated pointer handling ---------------------------------------------
   // One listener for the whole map instead of two per region, so hovering never
