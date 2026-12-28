@@ -1,4 +1,4 @@
-import { ParentBrand } from './Brand.jsx';
+import { MagnaOperaLink, ParentBrand } from './Brand.jsx';
 import { SitePage } from './SiteChrome.jsx';
 import { CONTACT_LINKS } from './contact.js';
 
@@ -23,7 +23,7 @@ export default function About({ path }) {
         </p>
         <p>
           Terra Cognita is part of{' '}
-          <span>Magna Opera</span>,
+          <MagnaOperaLink>Magna Opera</MagnaOperaLink>,
           where I make other focused tools for exploring data and answering interesting
           questions.
         </p>

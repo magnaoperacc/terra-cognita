@@ -1,6 +1,6 @@
 # Terra Cognita
 
-A Magna Opera app for coloring geographic regions, attaching data, and exploring the same state on a 3D globe or projected 2D map.
+A [Magna Opera](https://magnaopera.cc/) project for coloring geographic regions, attaching data, and exploring the same state on a 3D globe or projected 2D map.
 
 ## Run and verify
 

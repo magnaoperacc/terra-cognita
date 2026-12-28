@@ -32,6 +32,16 @@ export function BrandMark({ className = '', alt = '' }) {
   );
 }
 
+/** The parent site. Every "Magna Opera" mention in the interface links here. */
+export const MAGNA_OPERA_URL = 'https://magnaopera.cc/';
+
+/** Link to the parent site. Opens a new tab so an open workspace stays put. */
+export function MagnaOperaLink({ className, children }) {
+  return (
+    <a href={MAGNA_OPERA_URL} className={className} target="_blank" rel="noreferrer">{children}</a>
+  );
+}
+
 /** Horizontal lockup: the mark, the wordmark, and the Magna Opera endorsement. */
 export function BrandLockup({ className = '', title = 'Terra Cognita' }) {
   return (
@@ -42,7 +52,7 @@ export function BrandLockup({ className = '', title = 'Terra Cognita' }) {
       </SiteLink>
       <span className="brand-words">
         <SiteLink to="/" className="brand-word">{title}</SiteLink>
-        <SiteLink to="/about" className="brand-endorse">A Magna Opera project</SiteLink>
+        <MagnaOperaLink className="brand-endorse">A Magna Opera project</MagnaOperaLink>
       </span>
     </span>
   );
@@ -64,9 +74,9 @@ export function ResponsiveBrand({ className = '' }) {
   );
 }
 
-/** Parent affiliation as text only, linked to the About page. */
+/** Parent affiliation as text only, linked to the parent site. */
 export function ParentBrand() {
   return (
-    <SiteLink to="/about" className="brand-art parent-brand">A Magna Opera project</SiteLink>
+    <MagnaOperaLink className="brand-art parent-brand">A Magna Opera project</MagnaOperaLink>
   );
 }
