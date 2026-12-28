@@ -122,7 +122,7 @@ The globe draws its focus outline as a single line because WebGL renders every `
 
 It is inline SVG rather than an image, so `--cu-*` tokens resolve against the live document and the light/dark switch repaints it with everything else. The whole sphere is one link: a circular full-bleed anchor written *before* the artwork, so plain sibling selectors light the land and the `Go to app` pill on `:hover` with no JavaScript in between, and a keyboard reaches the same treatment through `:focus-visible`. Pointing at it also eases the rotation up — read from the anchor's own `:hover` inside the animation frame rather than from delegated pointer events, and gated on `(hover: hover)` so a touch device's sticky hover does not leave the globe spinning fast. `prefers-reduced-motion` drops the rotation and leaves the link responsive.
 
-Resting the cursor on the globe is an easter egg: it grows 0.5% a second, up to double size, and keeps spinning faster until the pointer leaves. Reduced motion turns it off along with the rotation.
+Resting the cursor on the globe is an easter egg: it keeps spinning faster, up to half a turn a second, until the pointer leaves. Reduced motion turns it off along with the rotation.
 
 The geometry and the rotation clock are in `src/site/hero.js` so `tests/hero.test.mjs` can measure them. Two things it holds in place: the rim is the projection's own `Sphere`, not a `geoCircle` around the origin — with the globe tilted, that circle is a bright ring cutting across the sphere's face rather than its edge — and the clock claims its start timestamp on the first frame, or every frame measures zero elapsed, falls under the frame-rate floor, and the globe never turns.
 
