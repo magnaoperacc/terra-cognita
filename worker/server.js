@@ -86,7 +86,7 @@ export function createServer({ store, origin, waitUntil, loadRegions, loadMeasur
     if (!await allowSave()) throw new MapError('Too many maps were made in the last minute. Wait a minute, then try again.');
     const { state, report } = await buildMap(spec, { loadRegions, loadMeasure });
     const id = await saveMap(store, { state, spec });
-    return `${origin}/app#m=${id}\n\n${describe(report)}\n\nAnyone with the link can open the map and make an editable copy. It is deleted after at least a year without being opened.`;
+    return `${origin}/app#m=${id}\n\n${describe(report)}\n\nThe map and its data are saved on Terra Cognita's server. Anyone with the link can open the map and make an editable copy. It is deleted after at least a year without being opened.`;
   };
 
   server.registerTool('find_regions', {

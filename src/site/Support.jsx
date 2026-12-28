@@ -62,8 +62,9 @@ export default function Support({ path }) {
           <Section id="getting-started" title="Getting started">
             <p>
               Open <SiteLink to="/app">the app</SiteLink>. There is nothing to install and no
-              account to create. The data you import stays in your browser unless you export it
-              or share it. Maps made by <a href="#ai">an AI assistant</a> are saved on the server.
+              account to create. The data you import stays in your browser until
+              you <a href="#sharing">copy a share link</a>, which saves a copy of that map on our
+              server. Maps made by <a href="#ai">an AI assistant</a> are saved there too.
             </p>
             <p>
               The workspace has two destinations. <strong>Explore</strong> has country guides and
@@ -147,11 +148,17 @@ Japan,4204494000000`}</pre>
             </p>
             <h3>Naming regions</h3>
             <p>
-              Codes are the safest choice: three-letter ISO codes such as <code>USA</code> at
-              National detail, and ISO 3166-2 codes such as <code>US-CA</code> at Subnational. Names
-              must match the map’s spelling, so <code>United States of America</code> works and{' '}
-              <code>United States</code> does not. Set the detail level under <strong>View</strong>{' '}
-              before importing.
+              Names and codes both work. For countries, use common names such
+              as <code>United States</code>, <code>UK</code>, or <code>Czech Republic</code>, World
+              Bank spellings, or two- and three-letter ISO codes such as <code>US</code>{' '}
+              and <code>USA</code>. For states and provinces, use names or ISO 3166-2 codes such
+              as <code>US-CA</code>. Set the detail level under <strong>View</strong> before importing.
+            </p>
+            <p>
+              Codes are the safest choice, because some names could mean two places. A country name
+              such as <code>Korea</code> is skipped. When a state or province name is used in more than one
+              country, the app goes by the other rows: <code>Florida</code> is in the United States
+              if the rest of the file is US states.
             </p>
             <p>
               <strong>Data → CSV templates</strong> downloads every accepted code, national or
@@ -202,7 +209,7 @@ Lima,-12.05,-77.04,5,#e76f51`}</pre>
             </p>
             <ul>
               <li><strong>Ramps</strong>: Blues, Viridis, Warm, Red ↔ Blue, Pink ↔ Green, Spectral, or a custom range where you pick the low, optional middle, and high colours. <strong>Reverse ramp</strong> flips any of them.</li>
-              <li><strong>Scales</strong>: linear, quantile, or log, for ramps that run from low to high. Quantile puts a similar number of regions in each of seven colours.</li>
+              <li><strong>Scales</strong>: linear, quantile, or log, for ramps that run from low to high. Quantile puts a similar number of regions in each of seven colours. A new measure starts on log when a few values are far larger than the rest, and on linear otherwise.</li>
               <li><strong>Log</strong> treats zero and negative values as no data. If your field contains any, also set a minimum clamp above zero; otherwise the remaining values are coloured on a linear scale.</li>
               <li><strong>Two-sided ramps</strong> (Red ↔ Blue, Pink ↔ Green, Spectral, and a custom range with a middle colour) have a <strong>Midpoint</strong> instead. They are always linear on each side of it, and the quantile and log settings do not change that.</li>
               <li><strong>Clamps</strong>: set a minimum or maximum to stop one outlier flattening everything else. <strong>Use the data extremes</strong> resets them.</li>
@@ -338,7 +345,8 @@ CHN,14687744000000,17820460000000,17881782000000`}</pre>
             </p>
             <p><code>https://terracognita.magnaopera.cc/mcp</code></p>
             <p>
-              No account or key is needed. The assistant can map data you give it, or the World Bank
+              No account or key is needed. The assistant can also check which place names Terra Cognita
+              recognizes and list the World Bank measures. It can map data you give it, or the World Bank
               measures in <strong>Explore</strong>. It replies with a link that opens the map
               view-only. Choose <strong>Make an editable copy</strong> to work on it yourself. Ask the
               assistant for a change and it sends a new link; the old one keeps showing the old map.
@@ -379,7 +387,7 @@ CHN,14687744000000,17820460000000,17881782000000`}</pre>
           <Section id="troubleshooting" title="Troubleshooting">
             <dl className="faq">
               <dt>Some rows in my CSV were “not found”.</dt>
-              <dd>The region column did not match a code or a name. <strong>Data → Matching</strong> lists the rows that were skipped. Use codes from a CSV template, and check that <strong>View → Detail</strong> is National for countries or Subnational for states and provinces.</dd>
+              <dd>The region column did not match a code or a name the app knows, or the name could mean more than one place. <strong>Data → Matching</strong> lists the rows that were skipped. Use codes from a CSV template, and check that <strong>View → Detail</strong> is National for countries or Subnational for states and provinces.</dd>
 
               <dt>My data loaded but the map did not change colour.</dt>
               <dd>Open <strong>Style</strong> and check that your field is selected. If it is not listed, fewer than two regions have a value, or too many of the values are not readable as numbers.</dd>
@@ -397,7 +405,13 @@ CHN,14687744000000,17820460000000,17881782000000`}</pre>
               <dd>WebGL is unavailable or disabled, so the app uses the 2D map. Everything except the 3D view still works.</dd>
 
               <dt>A shared link will not open.</dt>
-              <dd>It was probably cut short by a chat or email app. Send the whole link, or a JSON project instead.</dd>
+              <dd>Check that the whole link was copied. A shared map is deleted after at least a year without being opened, and links made before December 2026 no longer work. Ask the sender for a new one.</dd>
+
+              <dt>The app will not make a share link.</dt>
+              <dd>Check your connection. If the app says the map is too large, send a JSON project instead. If it says too many links were made, wait a minute and try again.</dd>
+
+              <dt>My AI assistant says it cannot save a map.</dt>
+              <dd>Too many maps were made in the last minute. Wait a minute, then ask again.</dd>
 
               <dt>The app says my map is too large to save.</dt>
               <dd>The browser’s storage for this site is full. Export a JSON project to keep your work, then delete projects you no longer need.</dd>

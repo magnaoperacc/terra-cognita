@@ -10,13 +10,14 @@ Terra Cognita is a browser-based geographic exploration and map-making applicati
 | 2D geography | SVG map renderer using D3 geographic projections, scales, selection, and zoom. Runtime geography is prepared from Natural Earth data as TopoJSON. |
 | 3D geography | WebGL globe using Three.js and `globe.gl`, with custom merged geometry, coloring, overlays, and picking. The app falls back to 2D if WebGL is unavailable. |
 | Data and state | Shared app store and timeline modules; named projects use browser `localStorage`. A validated, optional published World Bank snapshot update is cached in IndexedDB. CSV/JSON parsing, choropleths, calculations, and exports run mainly in the browser. |
-| Server | A Node.js server serves the built app and provides session-protected Admin APIs, feature flags, and staged releases. |
+| Hosting | A Cloudflare Worker (`worker/`) serves the built app at terracognita.magnaopera.cc. It saves shared maps in Workers KV through `/api/maps`, and runs the MCP server at `/mcp`. Everything else is served as plain files. |
+| Admin server | A separate Node.js server (`server/`) serves the built app and provides session-protected Admin APIs, feature flags, and staged releases. The Cloudflare site does not run it. |
 | Packaging | Standard hosted Vite build plus a single-file offline HTML build with embedded assets, made with `npm run build:offline` and not offered for download by the hosted app. The offline file supports the workspace but has no live Admin service or network update path. The hosted app can download one map as a view-only HTML file, built from `dist/viewer-shell.html`. |
 
 ## Core functionality
 
 - **Explore:** Browse present-day countries on the map or globe; search, select, focus, and inspect country details. A bundled, dated World Bank WDI catalog provides GDP, population, GDP per capita, and life-expectancy timelines, charts, tables, choropleths, and country comparisons. Country profile facts are also bundled; source links may open externally.
-- **Create:** Import CSV/JSON data, review region matching, add points or derived fields, choose colors/labels/projections, and build numeric or categorical choropleths. Save named local projects, undo/redo edits, share a state through a URL, or export data and images. Image and animation formats include PNG, JPEG, GIF, and WebM where supported.
+- **Create:** Import CSV/JSON data, review region matching, add points or derived fields, choose colors/labels/projections, and build numeric or categorical choropleths. Save named local projects, undo/redo edits, share a map through a short link, which saves a copy of it on the server, or export data and images. Image and animation formats include PNG, JPEG, GIF, and WebM where supported.
 - **Admin:** Password-protected controls for feature flags and staged content. Production promotion is an explicit Admin operation.
 
 ## Architecture pointers

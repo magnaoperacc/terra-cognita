@@ -37,8 +37,12 @@ const FEATURES = [
     body: '251 countries and 4,596 first-level subdivisions, on a 3D globe or six 2D projections.'
   },
   {
-    title: 'Private by default',
-    body: 'Your work is saved in your own browser. It leaves only when you export a file, or copy a share link, which saves a copy of that map on our server.'
+    title: 'Ask an AI assistant',
+    body: 'Connect Claude, or another assistant that supports MCP, and ask for a map. It replies with a link you can open and edit.'
+  },
+  {
+    title: 'You choose what is shared',
+    body: 'Your work is saved in your own browser. A copy goes to our server only when you copy a share link, or when you ask an AI assistant to make a map.'
   }
 ];
 
@@ -94,7 +98,7 @@ export default function Home({ path }) {
           <p className="site-lead">
             Terra Cognita puts your own data on a 3D globe and on 2D maps. Import a CSV,
             colour regions by any field, animate it year by year, and export or share
-            the result — all in the browser, with no account.
+            the result. There is nothing to install and no account.
           </p>
         </div>
         <HeroGlobe />

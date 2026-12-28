@@ -86,8 +86,9 @@ export function SiteFooter() {
         <div>
           <strong>Terra Cognita</strong>
           <p className="dim small">
-            Interactive 2D and 3D maps for your own geographic data. Runs entirely in your
-            browser — nothing you import is uploaded anywhere.
+            Interactive 2D and 3D maps for your own geographic data. Your work is saved in your
+            browser. A map is saved on our server only when you copy a share link or ask an AI
+            assistant to make one.
           </p>
         </div>
         <nav aria-label="Footer">

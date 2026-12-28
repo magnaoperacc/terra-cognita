@@ -43,7 +43,7 @@ export function SharePanel({
         <button className="btn wide" disabled={sharing} onClick={onCopyLink}>
           {sharing ? 'Saving the map…' : shareOptions?.viewOnly ? '🔗 Copy view-only link' : '🔗 Copy shareable link'}
         </button>
-        <div className="dim small">Saves a copy of this map and its data on our server. Anyone with the link can open it. It is deleted after a year without being opened, and cannot be deleted sooner.</div>
+        <div className="dim small">Saves a copy of this map and its data on our server. Anyone with the link can open it. It is deleted after at least a year without being opened, and you cannot delete it sooner.</div>
         {!readOnly && (
           <label className="check">
             <input type="checkbox" checked={!!shareOptions?.viewOnly}
