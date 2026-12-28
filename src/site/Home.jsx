@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import HeroGlobe from './HeroGlobe.jsx';
 import { SitePage, SiteLink } from './SiteChrome.jsx';
 import ExamplePreview from './ExamplePreview.jsx';
@@ -43,12 +43,25 @@ const FEATURES = [
 ];
 
 /**
- * The live example is deliberately click-to-load: the full country geometry is
- * several megabytes, and a landing page should not spend that before a visitor
- * has asked to see anything.
+ * The live example loads itself once it is scrolled into view. Not on arrival:
+ * the full country geometry is several megabytes and takes about a second to
+ * decode and draw, which would stall the top of the page for visitors who never
+ * get this far. A browser asking to save data keeps the button instead.
  */
 function ExampleStage() {
   const [shown, setShown] = useState(false);
+  const stage = useRef(null);
+
+  useEffect(() => {
+    if (navigator.connection?.saveData) return undefined;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return;
+      observer.disconnect();
+      setShown(true);
+    });
+    observer.observe(stage.current);
+    return () => observer.disconnect();
+  }, []);
 
   return (
     <section className="site-shell home-example">
@@ -59,7 +72,7 @@ function ExampleStage() {
           Hover a region to read its value.
         </p>
       </div>
-      <div className="example-stage">
+      <div ref={stage} className="example-stage">
         {shown ? <ExamplePreview /> : (
           <div className="example-placeholder">
             <p>A live 2D map, coloured by an example dataset.</p>
