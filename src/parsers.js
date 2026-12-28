@@ -198,6 +198,12 @@ export function csvToTimeline(text, regions, regionsForYear) {
 
 // --- example / template CSVs --------------------------------------------------
 
+export const csvCell = (value) => {
+  let text = String(value);
+  if (/^[\t\r\n]|^\s*[=+\-@]/.test(text)) text = `'${text}`;
+  return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+};
+
 const esc = (v) => (/[",\n]/.test(v) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
 
 /**
@@ -246,12 +252,12 @@ export function dataToCSV(data, regions) {
   Object.values(data).forEach((d) => (d.fields || []).forEach((f) => keys.add(f.k)));
   const cols = ['region', 'color', ...keys];
   const byKey = new Map(regions.map((r) => [r.key, r]));
-  const lines = [cols.map(esc).join(',')];
+  const lines = [cols.map(csvCell).join(',')];
   for (const [key, d] of Object.entries(data)) {
     const r = byKey.get(key);
     const row = [r ? (r.iso || r.name) : key, d.color || ''];
     for (const k of keys) row.push((d.fields || []).find((f) => f.k === k)?.v || '');
-    lines.push(row.map((v) => esc(String(v))).join(','));
+    lines.push(row.map(csvCell).join(','));
   }
   return lines.join('\n');
 }
