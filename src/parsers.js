@@ -144,15 +144,18 @@ export function csvToData(text, regions) {
     if (!key) { missed.push(id); continue; }
     matched++;
     const entry = patch[key] || { fields: [] };
+    const fields = new Map(entry.fields.map((field) => [field.k, field]));
     for (let c = 1; c < header.length; c++) {
       const v = (row[c] ?? '').trim();
       if (!v) continue;
       if (c === colorCol) entry.color = v;
       else {
         const k = header[c].trim();
-        entry.fields = [...entry.fields.filter((field) => field.k !== k), { k, v }];
+        fields.delete(k); // A repeated column moves to the end.
+        fields.set(k, { k, v });
       }
     }
+    entry.fields = [...fields.values()];
     patch[key] = entry;
   }
   return { patch, matched, missed };

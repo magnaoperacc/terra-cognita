@@ -19,6 +19,12 @@ What changed in Terra Cognita and the Terra Cognita MCP, newest first. Dates are
 - The website, welcome card and Support page now say clearly when a map is saved on our server. The website footer used to say that nothing you import is uploaded anywhere. That stopped being true for maps you share or make with an AI assistant.
 - The Support page now covers the new name matching, the log scale default, and what to do when a link or an assistant's map fails.
 
+### Security
+
+- Saving maps now has daily limits, for each visitor and for everyone together, and a limit on the total stored. The app tells you when one is reached. Maps already saved still open. To count them, a visitor's address is kept until the next day.
+- The site now sends security headers that block outside scripts and stop other websites from putting the app in a frame.
+- The Terra Cognita MCP limits how many requests, tool calls and CSV columns it accepts. A very wide CSV could keep it busy for over a minute.
+
 ### Fixed
 
 - An area of focus drawn from outside the edge of a curved map no longer jumps to another part of the world.

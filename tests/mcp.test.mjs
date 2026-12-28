@@ -5,9 +5,11 @@ import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/cli
 import { mcpData } from '../scripts/mcp-data.mjs';
 import { boxContains } from '../src/focus.js';
 import { decodeState } from '../src/share.js';
-import worker from '../worker/index.js';
+import { budgetBinding } from './cloudflare.mjs';
 import { surround } from '../worker/buildMap.js';
 import { MAP_ID, mapIdFrom, openMap } from '../worker/maps.js';
+
+const { default: worker } = await import('../worker/index.js');
 
 const ORIGIN = 'https://maps.example';
 const files = await mcpData();
@@ -22,7 +24,8 @@ const env = {
     async put(id, value, options) { writes.push({ id, ...options }); stored.set(id, { value, metadata: options.metadata }); },
     async getWithMetadata(id) { return stored.get(id) || { value: null, metadata: null }; }
   },
-  SAVE_LIMIT: { limit: async () => ({ success: allowed }) }
+  BUDGET: await budgetBinding(),
+  SHARE_LIMIT: { limit: async () => ({ success: allowed }) }
 };
 const ctx = { waitUntil() {} };
 const get = (path, headers) => worker.fetch(new Request(`${ORIGIN}${path}`, { headers }), env, ctx);
@@ -168,3 +171,31 @@ const refuse = async (args, pattern, tool = 'create_map') => { const { text, fai
   console.log('PASS saved maps last while they are opened, and cannot be guessed, changed or deleted');
 }
 await client.close();
+{
+  // Hostile requests, sent without the client so that nothing tidies them up.
+  const limits = [], seen = (name) => ({ limit: async (options) => { limits.push({ name, ...options }); return { success: name !== 'full' }; } });
+  const send = (body, ip, extra = {}) => worker.fetch(new Request(`${ORIGIN}/mcp`, { method: 'POST', body: JSON.stringify(body),
+    headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', 'cf-connecting-ip': ip } }), { ...env, MCP_LIMIT: seen('mcp'), SHARE_LIMIT: seen('share'), SAVE_LIMIT: seen('claude'), ...extra }, ctx);
+  const map = (id, csv = 'c,v\nFrance,1\nSpain,2') => ({ jsonrpc: '2.0', id, method: 'tools/call', params: { name: 'create_map', arguments: { title: 'T', csv } } });
+
+  await (await send(map(1), '203.0.113.9')).text();
+  assert.deepEqual(limits, [{ name: 'mcp', key: '203.0.113.9', delta: 5 }, { name: 'share', key: '203.0.113.9', delta: 1 }], 'a stranger gets a person\'s allowance');
+  limits.length = 0; await (await send(map(1), '160.79.106.35')).text();
+  assert.deepEqual(limits.map(({ name, delta }) => [name, delta]), [['mcp', 1], ['claude', 1]], 'Claude\'s users share a larger one');
+  for (const [ip, name] of [['160.79.103.255', 'share'], ['160.79.112.0', 'share'], ['153.61.223.255', 'claude'], ['153.61.224.0', 'share'], ['2001:db8::1', 'share']]) {
+    limits.length = 0; await (await send(map(1), ip)).text(); assert.equal(limits[1].name, name, ip);
+  }
+  const limited = await send(map(1), '203.0.113.9', { MCP_LIMIT: seen('full') });
+  assert.equal(limited.status, 429); assert.equal(limited.headers.get('retry-after'), '60');
+
+  const before = writes.length;
+  const batch = await (await send(Array.from({ length: 50 }, (_, i) => map(i + 1)), '203.0.113.9')).text();
+  assert.equal(writes.length - before, 5, 'a batch cannot stand in for many requests'); assert.match(batch, /at most 5 calls/);
+
+  const started = performance.now(), columns = Array.from({ length: 40000 }, (_, i) => i);
+  assert.match(await (await send(map(1, `c,${columns.map((i) => `f${i}`).join(',')}\nFrance,${columns.join(',')}\nSpain,${columns.join(',')}`), '203.0.113.9')).text(), /The most is 300/);
+  assert(performance.now() - started < 3000, 'a very wide CSV is refused before it costs anything');
+  assert.match(await (await send(map(1), '203.0.113.9', { BUDGET: undefined })).text(), /cannot save maps/);
+  assert.match(await (await send(map(1), '203.0.113.9', { BUDGET: { getByName: () => ({ reserve: async () => false }) } })).text(), /try again tomorrow/);
+  console.log('PASS abuse of the MCP server is limited');
+}

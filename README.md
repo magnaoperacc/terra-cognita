@@ -84,7 +84,7 @@ Preserve these when extending the app:
 - Share payloads are backward compatible and stay at `v: 1`. New fields are omitted when empty, so an older saved map decodes to the behavior it always had: missing `viewOnly` means editable, missing `focus` means no focus, missing `frameIndex` means the first year. Hash changes must also be handled after initial load.
 - A view-only map is never written to storage: `persist` skips it, so the visitor's own project survives and the next link opens without a prompt. `keepViewedCopy` turns it into a project, a new one if the current one has work in it.
 - A saved map (`/app#m=<id>`) is written once and never changed; copying a changed map, or `update_map`, saves a new one. It is kept for at least a year after it was last opened. `decodeState` validates it on opening, as it does an exported map. For a map made by an assistant, the request is stored beside it for later edits, and never served.
-- Anyone can call `POST /api/maps`, so `worker/maps.js` accepts only same-origin requests, limits size and rate, and checks that the body unpacks to a map. The file is kept in step with Terra Altera's copy.
+- Anyone can call `POST /api/maps`, so `worker/maps.js` accepts only same-origin requests, limits size, rate and total (see [Limits on cost and abuse](#limits-on-cost-and-abuse)), and checks that the body unpacks to a map. `maps.js`, `budget.js` and `caller.js` are kept in step with Terra Altera's copies.
 - Links that carried the whole map (`#d=`) were removed. The app only says that they no longer work.
 - The Worker runs only for `/mcp`, `/api/maps` and `/api/maps/*`. Everything else must stay a static asset, which costs nothing and keeps working if the Worker's daily limit is reached.
 - The MCP server builds maps with the app's own importer and coloring code. It reads small prebuilt indexes instead of geography, because parsing the full files takes over half a second of CPU per request.
@@ -108,6 +108,29 @@ Preserve these when extending the app:
 - World Bank indicators are keyed by country, so an indicator is never on screen over subdivision geography. `setDetail` refuses the switch, choosing an indicator returns to National, and undo/redo restore National with one, because the detail level itself is not in the history. A subdivision's guide shows its country's facts under the country's name (`parentCountry` in `src/geo.js`).
 - `switchableFields` in `src/timeline.js` is the single rule for whether the on-map switch appears. It is empty for a loaded timeline and for a single field, so the switch cannot invent a choice — which is how a timeline's placeholder `Value` ended up sitting next to a real column.
 - The value labels are their own hit targets. A label sits at its region's visual centre, which for a coastal or crescent-shaped country falls over a neighbour or open water, so without that, pointing at a country's own number showed somebody else's data.
+
+## Limits on cost and abuse
+
+Saving a map and the MCP server need no account, and Cloudflare bills for use without a ceiling of its own. These limits set one.
+
+| Limit | Value | Where |
+| --- | --- | --- |
+| Requests to `/api/` and `/mcp` | 100 per address per 10 seconds, on both sites together | Cloudflare dashboard, magnaopera.cc, Security rules. Refused before the Worker runs, so not billed |
+| Maps saved | 20 per address per minute; 300 for each address Claude uses | `wrangler.jsonc` |
+| Maps opened | 300 per address per minute | `wrangler.jsonc` |
+| MCP requests | 120 per address per minute; 600 for each address Claude uses | `wrangler.jsonc` |
+| CPU time | 3 seconds per request | `wrangler.jsonc` |
+| Maps saved each day | 100 maps or 40 MB per address, 3,000 maps or 250 MB for everyone, with a separate allowance of that size for Claude | `worker/budget.js` |
+| Everything saved | 10 GB, about $5 a month | `worker/budget.js` |
+| One MCP request | 5 tool calls, 1 MB of CSV, 300 columns | `worker/server.js`, `worker/buildMap.js` |
+
+- The per-minute limits are approximate and count separately in each Cloudflare location. `SaveBudget`, a Durable Object, is the one exact count. Without its `BUDGET` binding, saving is off.
+- When a daily or total limit is reached, nobody can save until it frees up, but saved maps still open. The Worker logs `Save refused` with the reason. To allow more, raise the number in `worker/budget.js`.
+- Visitors' addresses are kept only for the daily count and deleted the next day. An IPv6 address counts as its whole /64.
+- These limits do not replace a spending limit on the Cloudflare account, which covers all Workers.
+- `workers_dev` is off because the firewall rule covers only the custom domain.
+- `npm run build` writes `dist/_headers` with the content security policy (`scripts/security-headers.mjs`). A new outside script, font or API has to be added there.
+- `SaveBudget` was added by a migration. Cloudflare cannot roll back to a version from before it; revert the code and deploy again instead.
 
 ## Area of focus
 

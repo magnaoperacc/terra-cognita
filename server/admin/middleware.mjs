@@ -11,13 +11,13 @@ const object = value => value && typeof value === 'object' && !Array.isArray(val
 const digest = value => createHash('sha256').update(value).digest();
 const cookie = (token, age) => `${cookieName}=${token}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${age}`;
 
-async function body(req) {
+async function body(req, limit = 15 * 1024 * 1024) {
   if (!/^application\/json(?:;|$)/i.test(req.headers['content-type'] || '')) throw fail(415, 'Use application/json.');
   let size = 0;
   const chunks = [];
   for await (const chunk of req) {
     size += chunk.length;
-    if (size > 15 * 1024 * 1024) throw fail(413, 'Upload exceeds the 10 MiB file limit.');
+    if (size > limit) throw fail(413, limit > 1024 * 1024 ? 'Upload exceeds the 10 MiB file limit.' : 'The request is too large.');
     chunks.push(chunk);
   }
   try { return JSON.parse(Buffer.concat(chunks).toString()); }
@@ -78,7 +78,8 @@ export function adminMiddleware({ store = adminStore, password = process.env.ADM
         const entry = attempts.get(ip) || { count: 0, until: now + 15 * 60 * 1000 };
         if (entry.count >= 10) { res.setHeader('Retry-After', Math.ceil((entry.until - now) / 1000)); throw fail(429, 'Too many login attempts. Try again later.'); }
         entry.count++; attempts.set(ip, entry);
-        const input = await body(req);
+        // Nobody has signed in yet, so read no more than a password needs.
+        const input = await body(req, 4096);
         if (typeof input?.password !== 'string' || !timingSafeEqual(digest(input.password), digest(password))) throw fail(401, 'Incorrect password.');
         attempts.delete(ip);
         sessions.delete(token);

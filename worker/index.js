@@ -3,7 +3,10 @@
 import { createMcpHandler } from '@modelcontextprotocol/server';
 import { MapError } from './buildMap.js';
 import { createServer } from './server.js';
-import { mapsApi } from './maps.js';
+import { callerKey, isClaude, within } from './caller.js';
+import { mapsApi, saveMap } from './maps.js';
+
+export { SaveBudget } from './budget.js';
 
 // The build's data never changes while a Worker instance lives, so each file is
 // read once per instance and the parsed regions keep their match index.
@@ -28,8 +31,15 @@ export default {
     if (url.pathname === '/mcp') {
       // A person who opens the connector address in a browser gets the instructions.
       if (request.method === 'GET' && request.headers.get('accept')?.includes('text/html')) return Response.redirect(`${url.origin}/support#ai`, 302);
+      // Everyone using Claude arrives from the same few addresses, so those get
+      // more room. Any other address is one caller, held to what a person can use.
+      const claude = isClaude(request), address = callerKey(request);
+      if (!await within(env.MCP_LIMIT, address, claude ? 1 : 5)) {
+        return Response.json({ jsonrpc: '2.0', id: null, error: { code: -32000, message: 'Too many requests. Wait a minute, then try again.' } }, { status: 429, headers: { 'Retry-After': '60' } });
+      }
       const { fetch } = createMcpHandler(() => createServer({
-        store: env.MAPS, origin: url.origin, waitUntil,
+        // Without its budget, saving would have no ceiling, so it is off.
+        store: env.BUDGET && env.MAPS, origin: url.origin, waitUntil,
         loadRegions: (detail) => dataFile(env, `${detail}.json`),
         loadMeasures: () => dataFile(env, 'measures.json'),
         loadMeasure: async (code) => {
@@ -37,9 +47,8 @@ export default {
           if (!known.includes(code)) { throw new MapError(`There is no measure "${code}". Available: ${known.join(', ')}.`); }
           return dataFile(env, `${code}.json`);
         },
-        // Every person using Claude reaches this Worker from Anthropic's addresses,
-        // so this limit is shared between them and has to be generous.
-        allowSave: async () => !env.SAVE_LIMIT || (await env.SAVE_LIMIT.limit({ key: request.headers.get('cf-connecting-ip') || 'unknown' })).success
+        allowSave: () => within(claude ? env.SAVE_LIMIT : env.SHARE_LIMIT, address),
+        saveMap: (map) => saveMap(env, map, claude ? { pool: 'claude' } : { pool: 'web', address })
       }), { onerror: (error) => console.error(error) });
       return fetch(request);
     }

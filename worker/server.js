@@ -5,11 +5,13 @@ import { DATASETS } from '../src/datasets.js';
 import { buildMatcher } from '../src/parsers.js';
 import { foldName } from '../src/regionNames.js';
 import { MapError, buildMap, describe } from './buildMap.js';
-import { mapIdFrom, openMap, saveMap } from './maps.js';
+import { mapIdFrom, openMap } from './maps.js';
 
 const PROJECTIONS = ['naturalEarth', 'robinson', 'winkel3', 'mercator', 'equirectangular', 'vanDerGrinten'];
 const COLORS = Object.keys(RAMPS).filter((id) => !['categories', 'custom'].includes(id));
 const MAX_CSV = 1_000_000;
+// Old clients may send several calls in one HTTP request, which the rate limit counts once.
+const MAX_CALLS = 5;
 
 const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Use a color like #1f77b4');
 const year = z.number().int();
@@ -49,8 +51,11 @@ const mapFields = {
 };
 
 const text = (value, isError) => ({ content: [{ type: 'text', text: value }], ...(isError ? { isError } : {}) });
-const guarded = (run) => async (args) => {
-  try { return text(await run(args)); }
+const guardedBy = (admit) => (run) => async (args) => {
+  try {
+    admit();
+    return text(await run(args));
+  }
   catch (error) {
     if (error instanceof MapError) return text(error.message, true);
     console.error(error);
@@ -78,9 +83,12 @@ const label = (region) => `${region.name}${region.countryName ? `, ${region.coun
  * One server per request; nothing is kept between them.
  *
  * `store` holds saved maps, `loadRegions` and `loadMeasure` read the build's data
- * slices, and `allowSave` says whether this caller may save another map now.
+ * slices, `allowSave` says whether this caller may save another map now, and
+ * `saveMap` answers the new map's id, or null when no more may be saved today.
  */
-export function createServer({ store, origin, waitUntil, loadRegions, loadMeasure, loadMeasures, allowSave }) {
+export function createServer({ store, origin, waitUntil, loadRegions, loadMeasure, loadMeasures, allowSave, saveMap }) {
+  let calls = 0;
+  const guarded = guardedBy(() => { if (++calls > MAX_CALLS) throw new MapError(`Send at most ${MAX_CALLS} calls in one request.`); });
   const server = new McpServer({ name: 'terra-cognita', title: 'Terra Cognita', version: '1.0.0', websiteUrl: origin }, {
     instructions: 'Terra Cognita makes interactive world maps from data. Use create_map with the user\'s own data as csv, or with a World Bank measure. '
       + 'Give the user the link exactly as returned. Report any places that were not recognized. Never invent data: say where numbers come from in source.'
@@ -90,7 +98,8 @@ export function createServer({ store, origin, waitUntil, loadRegions, loadMeasur
     if (!store) throw new MapError('This copy of Terra Cognita cannot save maps.');
     if (!await allowSave()) throw new MapError('Too many maps were made in the last minute. Wait a minute, then try again.');
     const { state, report } = await buildMap(spec, { loadRegions, loadMeasure });
-    const id = await saveMap(store, { state, spec });
+    const id = await saveMap({ state, spec });
+    if (!id) throw new MapError('No more maps can be saved today. Tell the user to try again tomorrow.');
     return `${origin}/app#m=${id}\n\n${describe(report)}\n\nThe map and its data are saved on Terra Cognita's server. Anyone with the link can open the map and make an editable copy. It is deleted after at least a year without being opened.`;
   };
 
