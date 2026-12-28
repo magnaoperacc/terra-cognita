@@ -396,7 +396,7 @@
 @keyframes example-spin { to { transform: rotate(1turn); } }
 @media (prefers-reduced-motion: reduce) { .example-spinner { animation: none; } }
 
-.feature-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--cu-space-4); }
+.feature-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--cu-space-4); }
 .feature-card {
   padding: var(--cu-space-5);
   background: var(--cd-surface);
@@ -411,7 +411,6 @@
 
 @media (max-width: 960px) {
   .home-steps { grid-template-columns: repeat(2, 1fr); }
-  .feature-grid { grid-template-columns: repeat(2, 1fr); }
 }
 @media (max-width: 640px) {
   .home-steps, .feature-grid { grid-template-columns: 1fr; }

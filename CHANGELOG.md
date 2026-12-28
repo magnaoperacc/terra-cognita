@@ -1,0 +1,100 @@
+# Terra Cognita change log
+
+What changed in Terra Cognita and the Terra Cognita MCP, newest first. Dates are Las Vegas time. Entries before December 28, 2026 were written afterwards from the project's commit history.
+
+## December 28, 2026
+
+### Added
+
+- **Terra Cognita MCP.** Claude and other AI assistants can now make maps for you. They can check place names, list the World Bank measures, make a map, and change a map. Connect them to `https://terracognita.magnaopera.cc/mcp`. No account is needed.
+- Importing a CSV now understands common country names such as United States, UK and Czech Republic, World Bank spellings, and two-letter country codes.
+- When a state or province name is used in more than one country, the app looks at the other rows to pick the right one.
+- New measures start on a log scale when a few values are far larger than the rest.
+
+### Changed
+
+- **Share links are now short.** Copying a link saves a copy of the map on our server. A map is deleted after at least a year without being opened.
+- **Old share links no longer open.** Links made before this change held the whole map in the address. The app tells you when you open one. Copy a new link from your project instead.
+- View-only maps no longer replace your own project. They open straight away, and an editable copy becomes a new project.
+- The website, welcome card and Support page now say clearly when a map is saved on our server. The website footer used to say that nothing you import is uploaded anywhere. That stopped being true for maps you share or make with an AI assistant.
+- The Support page now covers the new name matching, the log scale default, and what to do when a link or an assistant's map fails.
+
+### Fixed
+
+- An area of focus drawn from outside the edge of a curved map no longer jumps to another part of the world.
+
+## December 27, 2026
+
+### Added
+
+- Download any map as one interactive HTML file that opens without a connection.
+- Every dropdown has a search box.
+- States and provinces are available in Explore as well as Create.
+- A Help link in the app, and a Support page checked against how the app really works.
+- A preview image when a link to the site is shared.
+- The MIT License.
+
+### Changed
+
+- World Bank maps are at the front of Explore. Their data loads only when you pick a measure.
+- Each control has one place in the app, instead of several copies.
+- Solid blue is used only for main actions, so they stand out.
+- Pixel map moved from View to Export, and Export has clearer groups.
+- On phones, the toolbar has two rows and the map fits above the open panel.
+- The name Terra Cognita is used everywhere, as a Magna Opera project with links to magnaopera.cc. Projects saved under the old name still open.
+- The homepage example loads when you scroll to it. The homepage globe spins faster while you point at it.
+
+### Fixed
+
+- View-only links now lock the projection, map colors, layers and measure, and ignore undo.
+- Panels, the legend, the focus bar and the timeline no longer cover each other.
+- Closing the welcome card no longer moves you to Explore.
+- The 2D map keeps its center when a panel opens or closes.
+- The stray line through eastern Russia, Wrangel Island and Antarctica is gone.
+- The homepage headline no longer overlaps the globe.
+
+### Security
+
+- CSV exports are safe to open in a spreadsheet. A cell that looks like a formula is no longer run as one. Plain numbers stay numbers, and importing the file again restores the original text.
+
+## December 26, 2026
+
+### Added
+
+- **Explore**, with a guide to every country and World Bank maps of GDP, population, GDP per capita and life expectancy.
+- Compare two World Bank measures as a chart, as two maps side by side, or as one calculated map.
+- An Admin area for turning features on and off and releasing content.
+
+### Changed
+
+- The app is split into Explore, for looking at the world, and Create, for your own data. Each keeps its own map.
+- Terra Cognita shows present-day borders only.
+- New Terra Cognita and Magna Opera logos and colors.
+
+## September 5, 2026
+
+The first saved version, then called Carta Datum. It already had:
+
+- A 3D globe and a 2D map of the same data, with six map projections.
+- Countries, states and provinces, rivers and lakes, and search.
+- CSV and JSON import, color scales, categories, and timelines that play through the years.
+- An area of focus, numbers on the map, share links and view-only links.
+- PNG, JPEG and GIF export, and an offline version in one file.
+
+Later the same day:
+
+### Added
+
+- WebM video export, and an optional title and source on images.
+- Several named projects in one browser.
+- A preview when you import a CSV, and drag-and-drop import.
+- Points from latitude and longitude.
+- Calculated fields: ratio, difference, percentage and year-over-year change.
+
+### Changed
+
+- Smaller map files, so the app loads less data.
+
+## Work that was later removed
+
+Between September 25 and December 26, 2026, a History tab and a tool for importing historical borders were built and then removed. That work is in the [Terra Altera change log](https://github.com/magnaoperacc/terra-altera/blob/main/CHANGELOG.md), because Terra Altera's code history includes it.
