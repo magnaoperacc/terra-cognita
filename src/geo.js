@@ -1,6 +1,7 @@
 import { feature } from 'topojson-client';
 import { geoArea, geoCentroid } from 'd3-geo';
 import { DATA_FILES, normalizeDataset } from './datasets.js';
+import { COUNTRY_ALIASES } from './regionNames.js';
 
 // ---------------------------------------------------------------------------
 // Geometry loading + normalization into the internal region format:
@@ -94,7 +95,15 @@ export function toRegions(fc, datasetId) {
     if (!key || seen.has(key)) key = `${key || 'r'}_${i}`;
     seen.add(key);
     rewindFeature(f);
-    regions.push({ key, name: String(name), iso: iso ? String(iso) : '', admin: admin ? String(admin) : '', feature: f });
+    const known = datasetId === 'countries' ? COUNTRY_ALIASES.get(key) : null;
+    regions.push({
+      key, name: String(name), iso: iso ? String(iso) : '', admin: admin ? String(admin) : '', feature: f,
+      // Only the importer reads these: other names for the region, and the
+      // country a subdivision belongs to.
+      aliases: [...new Set([p.NAME_EN, p.ADMIN, p.name_en, ...(known?.names || [])])].filter((other) => other && other !== name),
+      alias_codes: known ? [known.code] : [],
+      country: datasetId === 'provinces' ? p.adm0_a3 || '' : ''
+    });
   });
   return regions;
 }

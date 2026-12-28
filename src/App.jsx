@@ -9,7 +9,7 @@ import { codesTemplateCSV, csvToData, csvToTimeline, dataToCSV, isTimelineCSV, t
 import { buildShareUrl, decodeState, sanitizePayload } from './share.js';
 import { getMapPalette } from './palette.js';
 import { dimOutsideFocus, focusFor, focusForBox, focusMembership, isBoxFocus, normalizeFocus, resolveFocus } from './focus.js';
-import { analyzeFields, analyzeFrameFields, buildColorModel, defaultChoropleth } from './choropleth.js';
+import { analyzeFields, analyzeFrameFields, buildColorModel, defaultChoropleth, suggestScale } from './choropleth.js';
 import {
   SearchBox, RegionPanel, Tooltip, TimelinePanel, ThemeSwitch, SharePanel, HistoryButtons, Toast,
   download, downloadBlob, DataPanel, ChoroplethPanel, Legend, AppearancePanel, ValueLabels,
@@ -676,7 +676,10 @@ export default function App() {
       timeline: putSeries(base, label, years, values),
       // Point the colouring at the imported series so a fresh import is visible
       // immediately, exactly as a plain CSV import would be.
-      choropleth: { ...getState().choropleth, field: label, kind: 'numeric', min: null, max: null }
+      choropleth: {
+        ...getState().choropleth, field: label, kind: 'numeric', min: null, max: null,
+        ...(getState().choropleth.field === label ? {} : { scale: suggestScale(Object.values(values).flatMap((byYear) => Object.values(byYear))) })
+      }
     });
     set({
       playing: false,

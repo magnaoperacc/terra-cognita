@@ -115,13 +115,23 @@ export function analyzeFrameFields(data, label, baseFields) {
     .sort((a, b) => b.coverage - a.coverage || (a.kind === 'numeric' ? -1 : 1));
 }
 
+/**
+ * The scale a new measure starts on. When one value is many times the typical
+ * one, a linear ramp paints everything else the same color; a log scale does
+ * not, but it needs every value to be positive.
+ */
+export function suggestScale(values) {
+  const sorted = values.map(parseNumeric).filter((n) => n != null).sort((a, b) => a - b);
+  if (sorted.length < 8 || sorted[0] <= 0) return 'linear';
+  return sorted.at(-1) / sorted[Math.floor(sorted.length / 2)] >= 20 ? 'log' : 'linear';
+}
+
 export function defaultChoropleth(data, current = {}) {
   const fields = analyzeFields(data);
   const existing = fields.find((f) => f.field === current.field);
   const chosen = existing || fields.find((f) => f.kind === 'numeric') || fields[0];
   if (!chosen) return { ...current, field: '', kind: null };
   return {
-    scale: 'linear',
     min: null,
     max: null,
     midpoint: null,
@@ -131,6 +141,7 @@ export function defaultChoropleth(data, current = {}) {
     ...current,
     field: chosen.field,
     kind: chosen.kind,
+    scale: existing && current.scale ? current.scale : chosen.kind === 'numeric' ? suggestScale(chosen.values) : 'linear',
     ramp: current.field === chosen.field ? (current.ramp || (chosen.kind === 'numeric' ? 'blues' : 'categories')) : (chosen.kind === 'numeric' ? 'blues' : 'categories')
   };
 }
