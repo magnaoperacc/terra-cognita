@@ -1,6 +1,7 @@
 node_modules/
 dist/
 dist-offline/
+.wrangler/
 /_*.mjs
 __pycache__/
 

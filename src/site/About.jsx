@@ -30,8 +30,10 @@ export default function About({ path }) {
 
         <h2>How it is built</h2>
         <p>
-          Everything runs in your browser. Data you import stays on your machine — there is
-          no account and no upload. Geography comes from{' '}
+          The app runs in your browser. Data you import stays on your machine — there is
+          no account and no upload. The one exception is a map you ask an AI assistant to make,
+          which is <a href="/support#ai">saved on the server</a> so that it can have a link.
+          Geography comes from{' '}
           <a href="https://www.naturalearthdata.com" target="_blank" rel="noreferrer">Natural Earth</a>,
           which is in the public domain.
         </p>

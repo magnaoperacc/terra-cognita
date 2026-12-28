@@ -1,4 +1,5 @@
 import { normalizePoints } from './points.js';
+import { foldName } from './regionNames.js';
 // CSV import/export for region data. Geography is always the built-in Natural
 // Earth data and is never accepted from user input.
 
@@ -39,27 +40,76 @@ export function parseCSV(text) {
   return rows;
 }
 
-/** Name / ISO / admin-code lookup shared by every CSV importer. */
-export function buildMatcher(regions) {
-  const byName = new Map(), byCode = new Map();
-  const aliases = new Map();
-  const alias = (text, key) => {
+const SHORT_CODE = /^[a-z0-9]{1,3}$/;
+
+const lower = (text) => String(text ?? '').trim().toLowerCase();
+
+// Indexing 4,596 subdivisions is most of the work of a match, and one import
+// asks for the same list several times.
+const indexes = new WeakMap();
+function regionIndex(regions) {
+  if (indexes.has(regions)) return indexes.get(regions);
+  const index = { byCode: new Map(), byName: new Map(), byAlias: new Map(), byAliasCode: new Map(), byShort: new Map(), country: new Map() };
+  const add = (map, text, key) => {
     if (!text) return;
-    const name = String(text).trim().toLowerCase();
-    aliases.set(name, aliases.has(name) && aliases.get(name) !== key ? null : key);
+    if (!map.has(text)) map.set(text, new Set());
+    map.get(text).add(key);
   };
   for (const r of regions) {
-    byName.set(r.name.toLowerCase(), r.key);
-    if (r.iso) byCode.set(r.iso.toLowerCase(), r.key);
-    if (r.admin) byCode.set(r.admin.toLowerCase(), r.key);
-    byCode.set(r.key.toLowerCase(), r.key);
-    if (r.qid) byCode.set(r.qid.toLowerCase(), r.key);
-    for (const name of [r.name_local, ...(r.aliases || []), ...(r.alias_codes || [])]) alias(name, r.key);
+    index.country.set(r.key, r.country || '');
+    for (const code of [r.iso, r.admin, r.key, r.qid]) if (code) index.byCode.set(lower(code), r.key);
+    add(index.byName, lower(r.name), r.key);
+    for (const name of [r.name, r.name_local, ...(r.aliases || [])]) add(index.byAlias, foldName(name), r.key);
+    for (const code of r.alias_codes || []) add(index.byAliasCode, lower(code), r.key);
+    // "TX" out of "US-TX".
+    if (r.country && /^[A-Z]{2}-/.test(r.iso)) add(index.byShort, lower(r.iso.slice(3)), r.key);
   }
+  indexes.set(regions, index);
+  return index;
+}
+
+/**
+ * Name / ISO / admin-code lookup shared by every importer.
+ *
+ * `ids` is the file's own region column. Subdivision names repeat between
+ * countries (Florida is also in Uruguay), so a repeated name goes to the country
+ * that the file as a whole fits best, and to nobody when that does not decide it.
+ */
+export function buildMatcher(regions, ids = []) {
+  const { byCode, byName, byAlias, byAliasCode, byShort, country } = regionIndex(regions);
   // Codes win over names, so "Georgia" the country never shadows a state code.
+  const candidates = (id) => byName.get(lower(id)) || byAliasCode.get(lower(id)) || byAlias.get(foldName(id));
+
+  const column = [...new Set(ids.map(lower))].filter(Boolean);
+  const tally = (find) => {
+    const votes = new Map();
+    for (const id of column) {
+      const code = byCode.get(id);
+      const owners = new Set([...(code ? [code] : find(id) || [])].map((key) => country.get(key)).filter(Boolean));
+      for (const owner of owners) votes.set(owner, (votes.get(owner) || 0) + 1);
+    }
+    return votes;
+  };
+  const votes = tally(candidates);
+  // Bare state codes look like country codes, so they count only when one
+  // country explains nearly the whole column.
+  const allShort = column.length > 2 && column.every((id) => SHORT_CODE.test(id));
+  const [home, homeVotes] = allShort ? [...tally((id) => byShort.get(id))].sort((a, b) => b[1] - a[1])[0] || [] : [];
+  const shortHome = homeVotes >= column.length * 0.9 ? home : null;
+
+  const only = (keys, owner) => {
+    const inside = [...keys || []].filter((key) => country.get(key) === owner);
+    return inside.length === 1 ? inside[0] : null;
+  };
   return (id) => {
-    const k = String(id).trim().toLowerCase();
-    return byCode.get(k) ?? byName.get(k) ?? aliases.get(k) ?? null;
+    const exact = byCode.get(lower(id));
+    if (exact) return exact;
+    if (shortHome) { const key = only(byShort.get(lower(id)), shortHome); if (key) return key; }
+    const keys = candidates(id);
+    if (!keys) return null;
+    if (keys.size === 1) return [...keys][0];
+    const ranked = [...new Set([...keys].map((key) => country.get(key)))].sort((a, b) => (votes.get(b) || 0) - (votes.get(a) || 0));
+    return (votes.get(ranked[0]) || 0) > (votes.get(ranked[1]) || 0) ? only(keys, ranked[0]) : null;
   };
 }
 
@@ -84,7 +134,7 @@ export function csvToData(text, regions) {
       !normalizePoints([{lat:row[latCol],lng:row[lngCol]}]).length).map((row) => row[nameCol] || 'Invalid coordinates') };
   }
   const colorCol = header.findIndex((h) => /^(color|colour|fill|hex)$/i.test(h.trim()));
-  const match = buildMatcher(regions);
+  const match = buildMatcher(regions, rows.slice(1).map((row) => row[0]));
   const patch = {};
   let matched = 0, missed = [];
   for (const row of rows.slice(1)) {
@@ -170,9 +220,10 @@ export function csvToTimeline(text, regions, regionsForYear) {
   if (cells.length < 2) throw new Error('Timeline CSV needs at least two year columns in the top row.');
   const first = String(rows[0][0] ?? '').trim();
   const label = isGenericHeader(first) ? 'Value' : first;
-  const match = buildMatcher(regions);
+  const ids = rows.slice(1).map((row) => row[0]);
+  const match = buildMatcher(regions, ids);
   const years = cells.map((c) => c.year);
-  const matchers = regionsForYear ? new Map(years.map(year => [year, buildMatcher(regionsForYear(year))])) : null;
+  const matchers = regionsForYear ? new Map(years.map(year => [year, buildMatcher(regionsForYear(year), ids)])) : null;
   const values = {};
   let matched = 0;
   const missed = [];

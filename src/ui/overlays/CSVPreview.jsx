@@ -12,7 +12,7 @@ export function CSVPreview({ rows, regions, onConfirm, onClose }) {
     /^(lat|latitude)$/i.test(header.trim()) ? 'latitude' : /^(lng|lon|longitude)$/i.test(header.trim()) ? 'longitude' : index === 0 ? 'region' : /^(color|colour|fill|hex)$/i.test(header.trim()) ? 'color' : 'value'));
   const keyColumn = mapping.indexOf('region');
   const pointMode = mapping.includes('latitude') && mapping.includes('longitude');
-  const match = useMemo(() => buildMatcher(regions), [regions]);
+  const match = useMemo(() => buildMatcher(regions, rows.slice(1).map((row) => row[keyColumn])), [regions, rows, keyColumn]);
   const missed = rows.slice(1).filter((row) => pointMode
     ? !normalizePoints([{ lat: row[mapping.indexOf('latitude')], lng: row[mapping.indexOf('longitude')] }]).length
     : !match(row[keyColumn] || '')).map((row) => row[keyColumn] || '(invalid coordinates)');

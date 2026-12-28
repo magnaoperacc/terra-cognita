@@ -1,5 +1,6 @@
 import { timelineFrame } from './timeline.js';
 import { csvCell } from './parsers.js';
+import { suggestScale } from './choropleth.js';
 
 export const WB_ADAPTER_VERSION = 'wb-v2-wdi/1';
 export const WB_API = 'https://api.worldbank.org/v2/';
@@ -170,7 +171,7 @@ export function atlasDocument(snapshot, atlas, previousTimeline = {}) {
     }
   }
   return { atlas, data: {}, points: [], derived, timeline, sources, detail: 'countries',
-    choropleth: { field: timeline.label, kind: 'numeric', ramp: 'viridis', scale: atlas.mode === 'calculate' && atlas.op === 'difference' ? 'linear' : 'linear', min: null, max: null, midpoint: null, reverse: false, categoryColors: {}, prefixes: {} } };
+    choropleth: { field: timeline.label, kind: 'numeric', ramp: 'viridis', scale: suggestScale(Object.values(timeline.values).flatMap(byYear => Object.values(byYear))), min: null, max: null, midpoint: null, reverse: false, categoryColors: {}, prefixes: {} } };
 }
 
 export function sourceCredits(sources, year) {

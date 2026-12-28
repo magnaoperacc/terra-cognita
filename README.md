@@ -20,6 +20,7 @@ npm run verify:offline
 - `npm run prepare:hero` regenerates the landing page's coarse land outline (`src/site/hero-land.json`).
 - Hosted deployments must rewrite unknown paths to `index.html`. If they cannot, use `?p=/about`-style routing.
 - The single-file offline build is written to `dist-offline/Terra Cognita (offline).html` and opens directly into the workspace. Only `npm run build:offline` makes it. The hosted app has no button that downloads the workspace; its **Download interactive map** button saves one view-only map.
+- `npm run build` also writes `dist/mcp-data/`, which the MCP server reads. To run the server locally, build, then `npx wrangler dev`.
 - `npm run build` also writes `dist/viewer-shell.html`, which that button needs. Deploy the whole of `dist/`.
 
 ## Product
@@ -39,6 +40,7 @@ npm run verify:offline
 - Share links contain the visualization in the URL hash, including the area of focus and the year on screen. They carry only the destination on screen, and not the camera: zoom, pan, and globe position start fresh for the recipient unless a focus frames them. View-only links hide editing controls but are an interface restriction, not encryption.
 - A shared timeline is interactive by default — the dock opens on arrival and the recipient can play, scrub, set the frame rate, and toggle the value labels — or the sharer can withhold the controls and hand over one year. A view-only link always locks the data, the measure shown, its color scale, the projection, the map colors, and the layers.
 - Interactive map export: one view-only HTML file holding the current map, its data, and the geography it needs, which opens anywhere without a connection on the view it was left on. Its viewer can also change the projection, layers, and measure, which a view-only link locks.
+- An MCP server at `/mcp`, so Claude and other AI assistants can make maps from the user's data or a World Bank measure and hand back a short link. No account is needed.
 - Hosted pages: `/`, `/app`, `/about`, and `/support`, plus the password-protected `/admin`. The workspace links to `/support`. The hash is reserved for share data.
 - Present-day geography only. Older projects and links that used a removed workspace open in Explore or Create.
 
@@ -56,6 +58,8 @@ npm run verify:offline
 | Sharing and export | `src/share.js`, `src/exporter.js`, `src/htmlExport.js`, `src/exportedMap.js` |
 | Geography | `src/geo.js`, `public/data/`, `scripts/prepare-geography.mjs` |
 | Admin and feature flags | `server/`, `src/features.js`, `src/featureFlagDefinitions.js` |
+| MCP server and saved maps | `worker/`, `scripts/mcp-data.mjs`, `wrangler.jsonc`, `src/savedMap.js` |
+| Country names and codes | `src/regionNames.js`, `buildMatcher` in `src/parsers.js` |
 | Site and routing | `src/Root.jsx`, `src/router.js`, `src/site/` |
 | Brand and theme | `src/brand/`, `src/site/Brand.jsx`, `src/palette.js`, `src/favicon.js` |
 | Offline build and exported-map viewer | `scripts/build-offline.mjs`, `scripts/verify-offline.mjs`, `scripts/viewer-shell.mjs` |
@@ -78,6 +82,10 @@ Preserve these when extending the app:
 - An exported animation frame is a year the view is *not* showing — the 2D fast path deliberately never advances the live map — so its numbers must be built for that frame, never read back off the on-screen overlay. `frameLabels` and `placeLabels` in `src/labels.js` are the one implementation of both steps; the overlay measures its boxes from the DOM and the exporter from a canvas in `labelFont()`, and nothing else forks. See `tests/labels.test.mjs`.
 - Web geography is lazy-loaded; the offline builder gzip/base64-embeds it. Preserve zero external runtime assets, including fonts.
 - Share payloads are backward compatible and stay at `v: 1`. New fields are omitted when empty, so an older link decodes to the behavior it always had: missing `viewOnly` means editable, missing `focus` means no focus, missing `frameIndex` means the first year. Hash changes must also be handled after initial load.
+- A saved map (`/app#m=<id>`) is written once and never changed; `update_map` saves a new one. It holds the same encoded payload as a `#d=` link and opens through the same `decodeState`, so it is validated the same way. The request that made it is stored beside it for later edits, and never served.
+- The Worker runs only for `/mcp` and `/api/maps/*`. Everything else must stay a static asset, which costs nothing and keeps working if the Worker's daily limit is reached.
+- The MCP server builds maps with the app's own importer and coloring code. It reads small prebuilt indexes instead of geography, because parsing the full files takes over half a second of CPU per request.
+- `buildMatcher(regions, ids)` needs the whole region column to place a subdivision name that two countries share. Never pass it a guess: an unmatched name is reported to the user, a wrong match is not.
 - Browser storage is reached only through `storage()` in `src/exportedMap.js`. Every `file://` page shares one localStorage, so an exported map that read or wrote it directly would reach the projects of whoever opened it.
 - An exported map is the app's own single-file build with the map injected ahead of it. `npm run build` writes that shell to `dist/viewer-shell.html` and it must be deployed with the rest of `dist/`; the offline build embeds it. The file holds one detail level, so nothing may load geography before the embedded map has been opened.
 - Panels dismiss through `useDismiss` in `src/ui/dismiss.js` and nothing else. It closes on a click that both starts and ends outside the panel — a press alone would dismiss on the first pixel of a map pan — and on Escape, answered by one panel at a time in `DISMISS_LEVEL` order. It never consults focus: color pickers and file choosers steal focus without any document-level pointer event.
@@ -158,7 +166,7 @@ The intentional exception is `src/palette.js`. WebGL materials, SVG attributes, 
 
 ## Tests
 
-`npm test` runs every `tests/*.test.mjs` suite: searchable dropdowns, World Bank data, workspace destinations, country insights, the admin server, feature flags, pixel maps, choropleths, timelines, labels, focus, the landing globe, geography, globe geometry, CSV parsing, store persistence/history/projects, share validation, view-only locks, interactive HTML export, and region picking. The geometry suite checks area, world coverage, shared-edge subdivision, layer placement, border alignment, lakes, and open-water spill. Run the complete command set above after changes affecting data, rendering, export, branding, or offline packaging.
+`npm test` runs every `tests/*.test.mjs` suite: searchable dropdowns, World Bank data, workspace destinations, country insights, region names, the MCP server through a real client, the admin server, feature flags, pixel maps, choropleths, timelines, labels, focus, the landing globe, geography, globe geometry, CSV parsing, store persistence/history/projects, share validation, view-only locks, interactive HTML export, and region picking. The geometry suite checks area, world coverage, shared-edge subdivision, layer placement, border alignment, lakes, and open-water spill. Run the complete command set above after changes affecting data, rendering, export, branding, or offline packaging.
 
 ## Password-protected admin portal
 
