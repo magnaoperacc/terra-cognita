@@ -352,6 +352,24 @@ CHN,14687744000000,17820460000000,17881782000000`}</pre>
               assistant to focus on a country or an area such as the Mediterranean, and the map opens there. Ask
               for a change and it sends a new link; the old one keeps showing the old map.
             </p>
+            <h3>Connecting ChatGPT</h3>
+            <p>
+              Pasting the address into a chat does not connect it. ChatGPT can only open it as a web
+              page, which leads back here. Add it as a custom MCP server first:
+            </p>
+            <ol>
+              <li>On a computer, open <a href="https://chatgpt.com/plugins" target="_blank" rel="noopener noreferrer">chatgpt.com/plugins</a> and sign in.</li>
+              <li>Select the plus button, then <strong>Add custom MCP server</strong>.</li>
+              <li>Name it Terra Cognita and enter the address above under <strong>Connection</strong>.</li>
+              <li>Choose no authentication, accept the warning, then select <strong>Create as a plugin</strong>.</li>
+              <li>Start a new chat with Terra Cognita turned on and ask for a map.</li>
+            </ol>
+            <p>
+              If you cannot see that option, your ChatGPT plan or workspace may not allow custom MCP
+              servers. OpenAI decides this and changes the steps from time to time, so check <a href="https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt" target="_blank" rel="noopener noreferrer">OpenAI&rsquo;s
+              guide</a>.
+            </p>
+            <h3>Before you use the map</h3>
             <p>
               Check the numbers. The source beside the map is what the assistant reported, and
               Terra Cognita does not verify it.
