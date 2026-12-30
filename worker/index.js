@@ -12,21 +12,21 @@ export { SaveBudget } from './budget.js';
 // The build's data never changes while a Worker instance lives, so each file is
 // read once per instance and the parsed regions keep their match index.
 const cache = new Map();
-function dataFile(env, name, folder = 'mcp-data') {
-  name = `${folder}/${name}`;
-  if (!cache.has(name)) {
-    cache.set(name, env.ASSETS.fetch(new Request(`https://assets.local/${name}`)).then((response) => {
-      if (!response.ok || !/json/.test(response.headers.get('content-type') || '')) throw new Error(`Missing data file ${name}`);
-      return response.json();
-    }).catch((error) => { cache.delete(name); throw error; }));
-  }
+function dataFile(env, name) {
+  name = `mcp-data/${name}`;
+  if (!cache.has(name)) cache.set(name, readFile(env, name).catch((error) => { cache.delete(name); throw error; }));
   return cache.get(name);
+}
+async function readFile(env, name) {
+  const response = await env.ASSETS.fetch(new Request(`https://assets.local/${name}`));
+  if (!response.ok || !/json/.test(response.headers.get('content-type') || '')) throw new Error(`Missing data file ${name}`);
+  return response.json();
 }
 
 let library;
 /** Every measure, searched and loaded. The list is kept for as long as the instance lives. */
 function measures(env) {
-  const readData = (name) => dataFile(env, name, 'data/measures');
+  const readData = (name) => readFile(env, `data/measures/${name}`); // Not kept: together the UN files would fill the Worker's memory.
   library ||= measureLibrary({ readData, readBundled: (code) => dataFile(env, `${code}.json`) });
   return { ...library, readData };
 }
@@ -54,12 +54,19 @@ export default {
         // Without its budget, saving would have no ceiling, so it is off.
         store: env.BUDGET && env.MAPS, origin: url.origin, waitUntil,
         loadRegions,
+        loadFormer: () => dataFile(env, 'former-states.json'),
         loadGuides: () => dataFile(env, 'guides.json'),
         loadMeasures: () => dataFile(env, 'measures.json'),
         ...measures(env),
         allowSave: () => within(claude ? env.SAVE_LIMIT : env.SHARE_LIMIT, address),
         saveMap: (map) => saveMap(env, map, caller),
-        exportFile: (id, options) => exportFile(env, { origin: url.origin, id, options, caller })
+        exportFile: (map, options) => exportFile(env, { origin: url.origin, map, options, caller }),
+        // Terra Historica counts what this caller saves against its own daily budget.
+        historica: env.HISTORICA && {
+          create: (spec) => env.HISTORICA.create(spec, caller), change: (id, changes, remove) => env.HISTORICA.change(id, changes, remove, caller),
+          lookUp: (query) => env.HISTORICA.lookUp(query), open: (id) => env.HISTORICA.open(id)
+        },
+        historyOrigin: env.HISTORICA_ORIGIN
       }), { onerror: (error) => console.error(error) });
       return fetch(request);
     }

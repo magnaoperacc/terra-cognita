@@ -1,5 +1,7 @@
 import { RAMPS, analyzeFields, buildColorModel, defaultChoropleth, suggestScale } from '../src/choropleth.js';
 import { buildMatcher, csvToData, csvToTimeline, isTimelineCSV, parseCSV } from '../src/parsers.js';
+import { formerStates, isPast } from '../src/borders/former.js';
+import { BORDERS_FROM, BORDERS_TO, bordersAvailable } from '../src/borders/model.js';
 import { focusForBox } from '../src/focus.js';
 import { decodeState, encodeState } from '../src/share.js';
 import { hasTimeline, openingYear, timelineFrame } from '../src/timeline.js';
@@ -47,6 +49,32 @@ function boxAround(regions, name) {
   return { kind: 'box', west, east, south: Math.max(-90, box.south - 0.5), north: Math.min(90, box.north + 0.5), name };
 }
 
+/** Former states by name. `list` is what scripts/mcp-data.mjs writes. */
+export function formerIndex(list) {
+  const keyOf = formerStates(list.map(({ key, names }) => [key, ...names])), byKey = new Map(list.map((state) => [state.key, state]));
+  return { keyOf, byKey, find: (name) => byKey.get(keyOf(name)) || null };
+}
+/** The years a former state is drawn. The source leaves some out, such as Czechoslovakia from 1969 to 1990. */
+export const drawnIn = ({ years }) => years.map(([from, to]) => (from === to ? from : `${from} to ${to}`)).join(', ');
+const lifetime = (state) => `${state.names[0]} (drawn ${drawnIn(state)})`;
+
+/**
+ * Draws each year of a timeline with the borders of that year, or stops. The app
+ * offers this for country timelines of one's own, so a World Bank map leaves Explore
+ * for it, exactly as "Save as a map" does.
+ */
+function setBorders(state, wanted) {
+  state.timeline = { ...state.timeline, borders: !!wanted };
+  if (!wanted) return;
+  if (state.detail !== 'countries') throw new MapError('historical_borders works with countries, not with subdivisions.');
+  if (!hasTimeline(state.timeline)) throw new MapError('historical_borders needs years. Use a yearly csv, such as "Population,1980,2000" then "USSR,265,", or a World Bank or UN measure.');
+  if (!bordersAvailable(state.timeline, state.detail)) throw new MapError(`historical_borders covers ${BORDERS_FROM} to ${BORDERS_TO}, and this map has no year in that range. For earlier years, make a map with create_history_map.`);
+  if (state.destination === 'explore') {
+    if (['chart', 'maps'].includes(state.atlas?.mode)) throw new MapError('historical_borders works on one map. Use comparison "calculate", or leave out compare_with.');
+    state.destination = 'create'; state.atlas = null;
+  }
+}
+
 /** Countries unless the names fit subdivisions better. */
 async function chooseDetail(ids, wanted, loadRegions) {
   const score = async (detail) => {
@@ -76,22 +104,22 @@ function readPoints(csv, name) {
 }
 
 /** Further yearly measures for the same places, which the viewer can switch between. */
-function addTimelines(found, csvs) {
+function addTimelines(found, csvs, former) {
   if (!found.series) throw new MapError('more_csv adds yearly measures to a yearly csv. Put years in the header of csv too, or put plain columns in csv itself.');
   const taken = new Set([found.series.label]);
   return csvs.map((csv, i) => {
     const name = `more_csv number ${i + 1}`;
     readRows(csv, name);
     if (!isTimelineCSV(csv)) throw new MapError(`${name} needs at least two years in its header.`);
-    const { label, years, values, matched, missed } = csvToTimeline(csv, found.regions);
-    if (!matched) throw new MapError(`No place name was recognized in ${name}.`);
+    const { label, years, values, matched, missed, former: gone } = csvToTimeline(csv, found.regions, found.detail === 'countries' ? former.keyOf : undefined);
+    if (!matched && !gone.length) throw new MapError(`No place name was recognized in ${name}.`);
     if (label === 'Value' || taken.has(label)) throw new MapError(`Name the measure of ${name} in its first header cell, different from the others.`);
     taken.add(label);
-    return { label, years, values, matched, missed };
+    return { label, years, values, matched, missed, former: gone };
   });
 }
 
-async function fromCSV(spec, loadRegions) {
+async function fromCSV(spec, loadRegions, former) {
   const rows = readRows(spec.csv);
   const header = rows[0].map((cell) => cell.trim().toLowerCase());
   const points = header.some((h) => /^lat(itude)?$/.test(h)) && header.some((h) => /^(lng|lon|longitude)$/.test(h));
@@ -104,14 +132,20 @@ async function fromCSV(spec, loadRegions) {
     const { points: placed, missed } = readPoints(spec.csv, 'The CSV');
     return { detail: spec.detail || 'countries', regions: await loadRegions(spec.detail || 'countries'), points: placed, missed, count: placed.length, noun: 'points' };
   }
-  const { detail, regions } = await chooseDetail(ids, spec.detail, loadRegions);
+  // Former states are on no present-day map, so they must not make a list look like subdivisions.
+  const today = ids.filter((id) => !former.keyOf(id));
+  const { detail, regions } = await chooseDetail(today.length ? today : ids, spec.detail || (today.length ? undefined : 'countries'), loadRegions);
   const timed = isTimelineCSV(spec.csv);
-  const parsed = timed ? csvToTimeline(spec.csv, regions) : csvToData(spec.csv, regions);
-  if (!parsed.matched) throw new MapError(`No place name was recognized (${list(ids, 10)}). Check them with find_regions.`);
+  const parsed = timed ? csvToTimeline(spec.csv, regions, detail === 'countries' ? former.keyOf : undefined) : csvToData(spec.csv, regions);
+  const gone = parsed.former || [], place = (name) => former.keyOf(name);
+  if (!parsed.matched && !(gone.length && spec.historical_borders)) {
+    if (ids.some(place)) throw new MapError(`These are former states, which only a timeline can show: ${list(ids.filter(place), 10)}. Use one column per year and set historical_borders to true.`);
+    throw new MapError(`No place name was recognized (${list(ids, 10)}). Check them with find_regions.`);
+  }
   const keys = Object.keys(timed ? parsed.values : parsed.patch);
   // Two spellings of one place would silently overwrite each other.
-  if (keys.length < parsed.matched) throw new MapError('Two rows name the same place in different ways. Keep one row per place.');
-  const found = { detail, regions, missed: parsed.missed, count: parsed.matched, noun: detail === 'provinces' ? 'subdivisions' : 'countries', keys };
+  if (keys.length < parsed.matched + gone.length) throw new MapError('Two rows name the same place in different ways. Keep one row per place.');
+  const found = { detail, regions, missed: parsed.missed, count: parsed.matched, former: gone, noun: detail === 'provinces' ? 'subdivisions' : 'countries', keys };
   if (!timed) return { ...found, data: parsed.patch };
   const { label, years, values } = parsed;
   return { ...found, series: { label, years, values } };
@@ -182,13 +216,15 @@ function drawnArea({ west, east, south, north, name }) {
   return focusForBox({ west: whole ? -179.999 : west, east: whole ? 179.999 : east, south, north }, name?.trim());
 }
 
-function chooseFocus(spec, { detail, regions, keys = [] }, countries) {
+function chooseFocus(spec, { detail, regions, keys = [], former }, countries) {
   if (spec.focus && spec.focus_area) throw new MapError('Give either focus or focus_area, and not both.');
   if (spec.focus_area) return drawnArea(spec.focus_area);
   if (spec.focus === 'none') return null;
   if (spec.focus) {
     const key = buildMatcher(regions)(spec.focus);
     if (key) return { kind: 'region', key, detail, name: regions.find((region) => region.key === key).name };
+    const gone = former?.find(spec.focus);
+    if (gone) return { kind: 'region', key: gone.key, detail, name: gone.names[0] };
     const country = detail === 'provinces' && buildMatcher(countries)(spec.focus);
     const box = country && boxAround(regions.filter((region) => region.country === country), countries.find((region) => region.key === country).name);
     if (box) return box;
@@ -252,11 +288,11 @@ function calculate(definitions, { data, timeline }) {
 }
 
 /** Manual colors, which win over the data's. Answers the names that matched nothing. */
-function paintPlaces(state, colors, regions) {
+function paintPlaces(state, colors, regions, former) {
   const names = Object.keys(colors), match = buildMatcher(regions, names), missed = [];
   state.data = { ...state.data };
   for (const name of names) {
-    const key = match(name);
+    const key = match(name) || (state.timeline.borders && former.keyOf(name));
     if (key) state.data[key] = { fields: [], ...state.data[key], color: colors[name] };
     else missed.push(name);
   }
@@ -295,19 +331,20 @@ async function finish(state, spec, source) {
 }
 
 const reportOn = (state, more) => ({
-  choropleth: state.choropleth, legend: legendFor(state), years: state.timeline.years, year: state.timeline.years[state.frameIndex],
+  borders: !!state.timeline.borders, choropleth: state.choropleth, legend: legendFor(state), years: state.timeline.years, year: state.timeline.years[state.frameIndex],
   measures: Object.keys(state.timeline.series), focus: state.focus, detail: state.detail, points: state.points?.length || 0, atlas: state.atlas, ...more
 });
 
 /** What a request describes, as the same document a share link carries. */
-export async function buildMap(spec, { loadRegions, loadMeasure }) {
+export async function buildMap(spec, { loadRegions, loadMeasure, loadFormer }) {
+  const former = formerIndex(await loadFormer());
   const bare = !spec.csv && !spec.measure && (Object.keys(spec.place_colors || {}).length || spec.points_csv);
   if (!spec.csv === !spec.measure && !bare) throw new MapError('Give either csv or measure, and not both.');
   if ([spec.csv, spec.points_csv, ...(spec.more_csv || [])].reduce((sum, csv) => sum + (csv?.length || 0), 0) > MAX_CSV) throw new MapError('All the CSV data together may be at most 1 MB.');
   if (!spec.measure && spec.compare_with) throw new MapError('compare_with works with measure. To compare your own data, put both columns in csv and use calculated_fields.');
-  const found = spec.measure ? await fromMeasure(spec, loadRegions, loadMeasure) : bare ? await fromPlaces(spec, loadRegions) : await fromCSV(spec, loadRegions);
+  const found = spec.measure ? await fromMeasure(spec, loadRegions, loadMeasure) : bare ? await fromPlaces(spec, loadRegions) : await fromCSV(spec, loadRegions, former);
   if (spec.more_csv?.length && spec.measure) throw new MapError('more_csv works with csv, not with measure.');
-  const more = spec.more_csv?.length ? addTimelines(found, spec.more_csv) : [];
+  const more = spec.more_csv?.length ? addTimelines(found, spec.more_csv, former) : [];
   const { series } = found, source = found.source || spec.source?.trim() || '';
   const calculated = (spec.calculated_fields || []).map((field) => field.name);
   // A name that is not one of the measures is the name for an unnamed one.
@@ -326,6 +363,7 @@ export async function buildMap(spec, { loadRegions, loadMeasure }) {
       series: found.seriesSources || (series ? Object.fromEntries([{ ...series, matched: found.count, missed: found.missed }, ...more].map((one) => [one.label, from(one.matched, one.missed, one.years.length)])) : {})
     }
   };
+  setBorders(state, spec.historical_borders);
   if (spec.calculated_fields?.length) state.derived = [...state.derived, ...calculate(spec.calculated_fields, state)];
   if (series) {
     state.frameIndex = spec.year == null ? series.years.length - 1 : series.years.indexOf(String(spec.year));
@@ -334,14 +372,15 @@ export async function buildMap(spec, { loadRegions, loadMeasure }) {
     if (spec.year != null) state.frameIndex = years.indexOf(String(spec.year));
     if (state.frameIndex < 0) throw new MapError(`The map covers ${years[0]} to ${years.at(-1)}, not ${spec.year}.`);
   } else state.frameIndex = 0;
-  const unpainted = paintPlaces(state, spec.place_colors || {}, found.regions);
+  const unpainted = paintPlaces(state, spec.place_colors || {}, found.regions, former);
   if (bare && !state.points.length && unpainted.length === Object.keys(spec.place_colors).length) throw new MapError(`No place name was recognized (${list(unpainted, 10)}). Check them with find_regions.`);
   state.choropleth = found.points || bare ? {} : chooseColors(spec, state);
-  state.focus = chooseFocus(spec, { ...found, keys: found.keys || Object.keys(state.data) }, await loadRegions('countries'));
+  state.focus = chooseFocus(spec, { ...found, former: spec.historical_borders && former, keys: found.keys || Object.keys(state.data) }, await loadRegions('countries'));
   applyLook(state, spec);
   return {
     state: await finish(state, spec, source),
-    report: reportOn(state, { count: bare ? Object.keys(state.data).length || state.points.length : found.count, noun: bare && !Object.keys(state.data).length ? 'points' : found.noun, missed: [...missed, ...unpainted], source })
+    report: reportOn(state, { count: bare ? Object.keys(state.data).length || state.points.length : found.count, noun: bare && !Object.keys(state.data).length ? 'points' : found.noun, missed: [...missed, ...unpainted], source,
+      former: [...new Set([found, ...more].flatMap((one) => one.former || []))], lives: former })
   };
 }
 
@@ -358,7 +397,7 @@ function specOf(map) {
     reverse_colors: c.reverse || null, scale: c.scale, min: c.min, max: c.max, midpoint: c.midpoint, unit_prefix: c.prefixes?.[c.field],
     projection: map.projection, view: map.view || 'globe', theme: map.themePreference || map.theme, map_colors: Object.keys(colors).length ? colors : null,
     rotation: map.rotationsPerMinute, layers: { rivers: layers.rivers !== false, lakes: layers.lakes !== false, grid: !!layers.graticule },
-    seconds_per_frame: timeline.secondsPerFrame, lock_scale: timeline.lockScale === false ? false : null, show_numbers: timeline.showValues || null, short_numbers: timeline.compactValues === false ? false : null,
+    seconds_per_frame: timeline.secondsPerFrame, lock_scale: timeline.lockScale === false ? false : null, historical_borders: timeline.borders || null, show_numbers: timeline.showValues || null, short_numbers: timeline.compactValues === false ? false : null,
     hide_timeline: map.staticTimeline || null, editable: !map.viewOnly || null
   });
 }
@@ -368,7 +407,7 @@ export const DATA_KEYS = ['csv', 'more_csv', 'measure', 'compare_with', 'compari
 const COLOR_KEYS = ['color_by', 'colors', 'custom_colors', 'category_colors', 'reverse_colors', 'scale', 'min', 'max', 'midpoint', 'unit_prefix'];
 
 /** A changed copy of a map shared from the app: its data stays and its settings change. */
-export async function restyleMap(encoded, changes, remove, { loadRegions }) {
+export async function restyleMap(encoded, changes, remove, { loadRegions, loadFormer }) {
   const given = DATA_KEYS.filter((key) => changes[key] !== undefined || remove.includes(key));
   if (given.length) throw new MapError(`That map was shared from the app, so its data cannot be replaced here (${given.join(', ')}). Its other settings can be changed. For other data, make a new map with create_map.`);
   const map = await decodeState(encoded), spec = specOf(map);
@@ -389,25 +428,27 @@ export async function restyleMap(encoded, changes, remove, { loadRegions }) {
     destination: map.destination, atlas: map.atlas, detail, data: map.data || {}, points: map.points || [], derived: map.derived || [], timeline,
     sources: map.sources, choropleth: map.choropleth || {}, frameIndex: map.frameIndex || 0, focus: map.focus || null
   };
-  const missed = [];
+  const former = formerIndex(await loadFormer()), missed = [];
+  setBorders(state, spec.historical_borders);
   if (touched(['points_csv'])) {
     const extra = changes.points_csv ? readPoints(changes.points_csv, 'points_csv') : { points: [], missed: [] };
     state.points = extra.points; missed.push(...extra.missed);
   }
   if (touched(['calculated_fields'])) state.derived = calculate(changes.calculated_fields || [], state);
-  if (touched(['place_colors'])) missed.push(...paintPlaces(state, changes.place_colors || {}, regions));
+  if (touched(['place_colors'])) missed.push(...paintPlaces(state, changes.place_colors || {}, regions, former));
   if (changes.color_by && state.timeline.series[changes.color_by]) showMeasure(state, changes.color_by);
   if (changes.year != null) {
     state.frameIndex = state.timeline.years.indexOf(String(changes.year));
     if (state.frameIndex < 0) throw new MapError(state.timeline.years.length ? `The map covers ${state.timeline.years[0]} to ${state.timeline.years.at(-1)}, not ${changes.year}.` : 'The map has no years.');
   }
-  if (touched([...COLOR_KEYS, 'calculated_fields'])) state.choropleth = chooseColors(spec, state);
-  if (touched(['focus', 'focus_area'])) state.focus = changes.focus || changes.focus_area ? chooseFocus(changes, { detail, regions }, await loadRegions('countries')) : null;
+  if (touched([...COLOR_KEYS, 'calculated_fields', 'historical_borders'])) state.choropleth = chooseColors(spec, state);
+  if (touched(['focus', 'focus_area'])) state.focus = changes.focus || changes.focus_area ? chooseFocus(changes, { detail, regions, former: spec.historical_borders && former }, await loadRegions('countries')) : null;
   applyLook(state, spec);
-  const places = new Set([...Object.keys(state.data), ...Object.keys(state.timeline.values)]).size;
+  const keys = [...new Set([...Object.keys(state.data), ...Object.keys(state.timeline.values)])], places = keys.filter((key) => !isPast(key)).length;
   return {
     state: await finish(state, spec, spec.source),
-    report: reportOn(state, { count: places || state.points.length, noun: places ? detail === 'provinces' ? 'subdivisions' : 'countries' : 'points', missed, source: spec.source })
+    report: reportOn(state, { count: places || state.points.length, noun: places ? detail === 'provinces' ? 'subdivisions' : 'countries' : 'points', missed, source: spec.source,
+      former: keys.filter(isPast).map((key) => former.byKey.get(key)?.names[0]).filter(Boolean), lives: former })
   };
 }
 
@@ -416,10 +457,15 @@ function legendFor({ data, choropleth }) {
   return buildColorModel(data, choropleth, { noData: '#ccc', land: '#ccc' }).legend.items.map((item) => `${item.label} ${item.color}`);
 }
 
-export function describe({ count, noun, missed, choropleth, legend, years, year, measures = [], focus, source, points, atlas }) {
+export function describe({ count, noun, missed, choropleth, legend, years, year, measures = [], focus, source, points, atlas, borders, former = [], lives }) {
   const one = { points: 'point', countries: 'country', subdivisions: 'subdivision' };
   const lines = [`${count} ${count === 1 ? one[noun] : noun} on the map.`];
   if (missed.length) lines.push(`Not recognized, so missing from the map: ${list(missed)}. Fix these names (find_regions suggests matches) and call update_map, or tell the user they are missing.`);
+  if (borders) {
+    lines.push(`The borders of each year are drawn (${BORDERS_FROM} to ${BORDERS_TO}; other years use today's). They are from Cliopatria, CC BY 4.0, which the map credits.`);
+    const states = [...new Map(former.map((name) => [lives.find(name)?.key, lives.find(name)])).values()].filter(Boolean);
+    if (states.length) lines.push(`${states.length} former ${states.length === 1 ? 'state' : 'states'} with data: ${list(states.map(lifetime))}. Values for other years are not shown, because the source draws no such state then.`);
+  } else if (former.length) lines.push(`Former states, hidden because the map has today's borders: ${list(former)}. To show them, and the borders of each year, call update_map with historical_borders: true. If a country of today was meant, use its present name.`);
   if (points && noun !== 'points') lines.push(`${points} ${points === 1 ? 'point' : 'points'} on top.`);
   if (legend) lines.push(`Colored by "${choropleth.field}": ${list(legend, 20)}.`);
   else if (choropleth.field) lines.push(`Colored by "${choropleth.field}" on a ${choropleth.scale} scale, ${choropleth.ramp} colors.`);

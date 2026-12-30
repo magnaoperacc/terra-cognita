@@ -2,11 +2,12 @@ import { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { RAMPS, formatNumber } from '../src/choropleth.js';
 import { DATASETS } from '../src/datasets.js';
-import { buildMatcher } from '../src/parsers.js';
+import { buildMatcher, isTimelineCSV } from '../src/parsers.js';
 import { foldName } from '../src/regionNames.js';
-import { MAX_CSV, MapError, OPERATIONS, buildMap, describe, restyleMap } from './buildMap.js';
+import { MAX_CSV, MapError, OPERATIONS, buildMap, describe, drawnIn, formerIndex, restyleMap } from './buildMap.js';
 import { ICON } from './icon.js';
-import { MAP_VIEW, MAP_VIEW_TYPE, mapView } from './mapView.js';
+import { HISTORICA, historyClient, isHistoryLink, registerHistoryTools } from './historyTools.js';
+import { HISTORY_VIEW, MAP_VIEW, MAP_VIEW_TYPE, mapView } from './mapView.js';
 import { mapIdFrom, openMap } from './maps.js';
 import { listMeasures } from './measures.js';
 
@@ -58,6 +59,8 @@ const mapFields = {
   short_numbers: z.boolean().optional().describe('Default true: 1.2M. false: 1,200,000.'),
   seconds_per_frame: z.number().min(0.05).max(60).optional().describe('Timeline speed. Default 1.'),
   lock_scale: z.boolean().optional().describe('Default true: one color scale for all years. false: a new scale for each year.'),
+  historical_borders: z.boolean().optional().describe('Changing borders: true draws each year of a timeline with the borders of that year, from 1900 to 2026. For country timelines, from a yearly csv or a World Bank or UN measure. '
+    + 'The csv may then name states that no longer exist, such as USSR, Yugoslavia, East Germany or Austria-Hungary (find_regions lists them). Default false: today\'s borders in every year.'),
   hide_timeline: z.boolean().optional().describe('Show one year without the playback controls.'),
   theme: z.enum(['system', 'light', 'dark']).optional().describe('Default system: whatever the viewer uses.'),
   map_colors: z.object({ water: hex.optional(), land: hex.optional(), border: hex.optional() }).optional().describe('Colors of the map itself.'),
@@ -90,7 +93,7 @@ const guardedBy = (admit) => (run) => async (args) => {
   catch (error) {
     if (error instanceof MapError) return text(error.message, true);
     console.error(error);
-    return text('Terra Cognita could not finish that. Try again in a moment.', true);
+    return text('Terra Suite could not finish that. Try again in a moment.', true);
   }
 };
 
@@ -111,21 +114,25 @@ function suggest(name, folded) {
 const label = (region) => `${region.name}${region.countryName ? `, ${region.countryName}` : ''} (${region.uniqueCode})`;
 
 /**
- * One server per request; nothing is kept between them.
+ * The Terra Suite MCP server: Terra Cognita's maps of data and Terra Historica's
+ * atlas of history. One server per request; nothing is kept between them.
  *
  * `store` holds saved maps, `loadRegions` and `loadMeasure` read the build's data
  * slices, `loadCatalog` and `readData` the list of every measure and its files, `allowSave` says whether this caller may save another map now, and
  * `saveMap` answers the new map's id, or null when no more may be saved today.
- * `exportFile` makes a file from a saved map (worker/exports.js).
+ * `exportFile` makes a file from the map at an address (worker/exports.js).
+ * `historica` answers for Terra Historica (worker/historyTools.js), whose site is `historyOrigin`.
  */
-export function createServer({ store, origin, waitUntil, loadRegions, loadMeasure, loadMeasures, loadCatalog, readData, loadGuides, allowSave, saveMap, exportFile }) {
+export function createServer({ store, origin, waitUntil, loadRegions, loadFormer, loadMeasure, loadMeasures, loadCatalog, readData, loadGuides, allowSave, saveMap, exportFile, historica, historyOrigin = HISTORICA }) {
   let calls = 0;
   const guarded = guardedBy(() => { if (++calls > MAX_CALLS) throw new MapError(`Send at most ${MAX_CALLS} calls in one request.`); });
-  const server = new McpServer({ name: 'terra-cognita', title: 'Terra Cognita', version: '1.1.0', websiteUrl: origin,
+  const server = new McpServer({ name: 'terra-suite', title: 'Terra Suite', version: '2.0.0', websiteUrl: origin,
     // Claude reads only the inline one. Others may fetch a file.
     icons: [{ src: ICON, mimeType: 'image/png', sizes: ['128x128'] }, { src: `${origin}/logo-256.png`, mimeType: 'image/png', sizes: ['256x256'] }] }, {
-    instructions: 'Terra Cognita makes interactive world maps from data. Use create_map with the user\'s own data as csv, or with one of thousands of World Bank and UN measures, which list_indicators finds. '
-      + 'After create_map and update_map, the map opens beside the chat where the assistant supports it. If it does not, and you have a tool that opens pages in the app\'s own browser, open the link there without being asked. '
+    instructions: 'Terra Suite makes interactive world maps with two apps. Terra Cognita maps data: use create_map with the user\'s own data as csv, or with one of thousands of World Bank and UN measures, which list_indicators finds. '
+      + 'Terra Historica is an atlas of the world\'s states and borders in every year from 0 AD to 2026: use create_history_map, and find_historical_states for names and dates. '
+      + 'For the user\'s own numbers over changing borders, from 1900 to 2026, use create_map with a yearly csv and historical_borders: true. '
+      + 'After making or changing a map, it opens beside the chat where the assistant supports it. If it does not, and you have a tool that opens pages in the app\'s own browser, open the link there without being asked. '
       + 'Always give the user the link exactly as returned too. To get an image, animation or data file, use export_map. Report any places that were not recognized. Never invent data: say where numbers come from in source.'
   });
 
@@ -139,18 +146,26 @@ export function createServer({ store, origin, waitUntil, loadRegions, loadMeasur
     // Some assistants show the model only the structured part, so it says everything too.
     return { data: { id, url, summary }, text: `${url}\n\n${summary}\n\nThe map and its data are saved on Terra Cognita's server. Anyone with the link can open the map and make an editable copy. It is deleted after at least a year without being opened.` };
   };
-  const create = (spec) => save(async () => ({ ...await buildMap(spec, { loadRegions, loadMeasure }), spec }));
+  const create = (spec) => save(async () => ({ ...await buildMap(spec, { loadRegions, loadMeasure, loadFormer }), spec }));
+  const history = historyClient(historica);
+  /** A saved map of either app. `site` is the app that keeps it. */
   const find = async (map) => {
-    const id = mapIdFrom(map), saved = id && store && await openMap(store, id, waitUntil);
+    const id = mapIdFrom(map), there = isHistoryLink(map, historyOrigin);
+    let saved = id && !there && store && await openMap(store, id, waitUntil), site = origin;
+    // An id alone does not say which app it is from.
+    if (id && !saved && (there || (historica && !/^https?:/.test(map.trim())))) {
+      saved = await history.open(id); site = historyOrigin;
+    }
     if (!saved) throw new MapError('That map was not found. It may have expired, or the link is incomplete. Make a new one with create_map.');
-    return { id, ...saved };
+    return { id, site, isHistory: !!saved.history, ...saved };
   };
 
   // Where the assistant can show a page, it shows the map itself.
   const shown = { ui: { resourceUri: MAP_VIEW } };
-  const { _meta: viewMeta } = mapView(origin);
-  server.registerResource('map', MAP_VIEW, { title: 'Terra Cognita map', description: 'The interactive map.', mimeType: MAP_VIEW_TYPE, _meta: viewMeta },
-    async () => ({ contents: [mapView(origin)] }));
+  for (const [name, title, uri, site] of [['map', 'Terra Cognita map', MAP_VIEW, origin], ['history-map', 'Terra Historica map', HISTORY_VIEW, historyOrigin]]) {
+    const view = mapView(uri, site);
+    server.registerResource(name, uri, { title, description: 'The interactive map.', mimeType: MAP_VIEW_TYPE, _meta: view._meta }, async () => ({ contents: [view] }));
+  }
 
   server.registerTool('find_regions', {
     title: 'Check place names',
@@ -158,10 +173,13 @@ export function createServer({ store, origin, waitUntil, loadRegions, loadMeasur
     inputSchema: z.object({
       names: z.array(z.string().max(200)).max(5000).optional().describe('Names or codes to check.'),
       detail: detail.default('countries'),
-      country: z.string().max(200).optional().describe('List or search only this country\'s subdivisions.')
+      country: z.string().max(200).optional().describe('List or search only this country\'s subdivisions.'),
+      former_states: z.boolean().optional().describe('List the states since 1900 that no longer exist and the years each is drawn, for a map with historical_borders.')
     }),
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
-  }, guarded(async ({ names, detail: level, country }) => {
+  }, guarded(async ({ names, detail: level, country, former_states: listFormer }) => {
+    const former = level === 'countries' && !country ? await loadFormer() : [], gone = formerIndex(former);
+    if (listFormer && !names?.length) return `${former.length} former states, for create_map with historical_borders:\n${former.map((state) => `${state.names[0]}, ${drawnIn(state)}`).join('\n')}`;
     let regions = await loadRegions(country ? 'provinces' : level);
     if (country) {
       const key = buildMatcher(await loadRegions('countries'))(country);
@@ -182,8 +200,10 @@ export function createServer({ store, origin, waitUntil, loadRegions, loadMeasur
     const lines = [`Recognized ${found.length} of ${names.length}.`];
     if (missing.length) {
       const folded = foldedNames(regions);
-      lines.push('', 'Not recognized:', ...missing.slice(0, 50).map((name) => {
+      lines.push('', 'Not on today\'s map:', ...missing.slice(0, 50).map((name) => {
         const options = suggest(name, folded);
+        const old = gone.find(name);
+        if (old) return `${name} = ${old.names[0]}, a former state drawn ${drawnIn(old)} on a timeline with historical_borders${options.length ? `. Or did you mean ${options.map(label).join('; ')}?` : ''}`;
         return `${name}${options.length ? `: did you mean ${options.map(label).join('; ')}?` : ''}`;
       }));
       if (missing.length > 50) lines.push(`and ${missing.length - 50} more`);
@@ -205,7 +225,8 @@ export function createServer({ store, origin, waitUntil, loadRegions, loadMeasur
 
   server.registerTool('create_map', {
     title: 'Create a map',
-    description: 'Make an interactive map of countries, subdivisions or points and get a link to it. Supply data as csv, or name a World Bank or UN measure. Good for "map this", "show this by country" and "how did this change over time".',
+    description: 'Make a Terra Cognita map: an interactive map of data by country, subdivision or point, with a link to it. Supply data as csv, or name a World Bank or UN measure. Good for "map this", "show this by country" and "how did this change over time". '
+      + 'A timeline can draw each year with the borders of that year (historical_borders). For history without data, such as who ruled what in 1500, use create_history_map.',
     inputSchema: z.object(mapFields),
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     _meta: shown
@@ -213,7 +234,7 @@ export function createServer({ store, origin, waitUntil, loadRegions, loadMeasur
 
   server.registerTool('update_map', {
     title: 'Change a map',
-    description: 'Make a changed copy of a map and get a new link. Works on maps from create_map, and on maps shared from the app, whose data stays as it is. Send only what changes; the rest is kept. The old link keeps showing the old map.',
+    description: 'Make a changed copy of a Terra Cognita map and get a new link. Works on maps from create_map, and on maps shared from the app, whose data stays as it is. Send only what changes; the rest is kept. The old link keeps showing the old map.',
     inputSchema: z.object({
       map: z.string().max(500).describe('The link of the map to change.'),
       ...mapFields, title: mapFields.title.optional(),
@@ -223,7 +244,8 @@ export function createServer({ store, origin, waitUntil, loadRegions, loadMeasur
     _meta: shown
   }, guarded(async ({ map, remove = [], ...changes }) => {
     const saved = await find(map);
-    if (!saved.spec) return save(() => restyleMap(saved.state, changes, remove, { loadRegions }));
+    if (saved.isHistory) throw new MapError('That map shows the historical atlas. Change it with update_history_map.');
+    if (!saved.spec) return save(() => restyleMap(saved.state, changes, remove, { loadRegions, loadFormer }));
     const spec = { ...saved.spec };
     // New data makes settings tied to the old columns or years meaningless.
     if (changes.csv || changes.measure) {
@@ -232,6 +254,8 @@ export function createServer({ store, origin, waitUntil, loadRegions, loadMeasur
         if (key !== 'source' || changes.measure || saved.spec.measure) delete spec[key];
       }
     }
+    // The borders carry over to newer numbers, when those have years to draw them for.
+    if ((changes.csv && !isTimelineCSV(changes.csv)) || (changes.compare_with && changes.comparison !== 'calculate')) delete spec.historical_borders;
     for (const key of remove) delete spec[key];
     if (changes.colors) delete spec.custom_colors;
     if (changes.editable) delete spec.hide_timeline;
@@ -241,12 +265,14 @@ export function createServer({ store, origin, waitUntil, loadRegions, loadMeasur
     return create({ ...spec, ...changes });
   }));
 
+  registerHistoryTools(server, { guarded, history, origin: historyOrigin, shared: mapFields, shown: { ui: { resourceUri: HISTORY_VIEW } }, allowSave, idOf: mapIdFrom });
+
   server.registerTool('export_map', {
     title: 'Export a map',
-    description: 'Make a file from a map and get a link to download it: an image, an animation of its timeline, a web page that works offline, or its data. Images also come back as a small preview to look at. Animations can take a minute.',
+    description: 'Make a file from a Terra Cognita or Terra Historica map and get a link to download it: an image, an animation of its timeline, a web page that works offline, or its data. Images also come back as a small preview to look at. Animations can take a minute.',
     inputSchema: z.object({
       map: z.string().max(500).describe('The link of the map.'),
-      format: z.enum(['png', 'jpeg', 'gif', 'webm', 'pixel', 'html', 'csv', 'json']).describe('png or jpeg image; gif or webm animation of a timeline; pixel, a flat-colored world without data; html, the interactive map in one file; csv, the data; json, a project the app can import.'),
+      format: z.enum(['png', 'jpeg', 'gif', 'webm', 'pixel', 'html', 'csv', 'json']).describe('png or jpeg image; gif or webm animation of a timeline; pixel, a flat-colored world without data; html, the interactive map in one file; csv, the data, or the states of the year a history map opens on; json, a project the app can import.'),
       size: z.number().int().min(1).max(3).optional().describe('For png and jpeg: 1 screen, 2 print (default), 3 poster.'),
       legend: z.boolean().optional().describe('Default true.'),
       year_label: z.boolean().optional().describe('Write the year on it. Default true.'),
@@ -254,6 +280,9 @@ export function createServer({ store, origin, waitUntil, loadRegions, loadMeasur
       highlight_focus: z.boolean().optional().describe('Dim what is outside the area of focus. Default true.'),
       seconds_per_frame: z.number().min(0.05).max(60).optional().describe('For gif and webm. Default: the map\'s own speed.'),
       spin: z.number().min(0).max(12).optional().describe('For gif and webm of a globe: degrees to turn each frame.'),
+      from_year: year.optional().describe('For gif and webm of a history map: first year. Default: 50 years before the one it opens on.'),
+      to_year: year.optional().describe('For gif and webm of a history map: last year. Default: 100 years after from_year.'),
+      year_step: z.number().int().min(1).max(500).optional().describe('For gif and webm of a history map: years between frames. Default 1, or more for long spans.'),
       pixel: z.object({
         land: hex.optional(), water: hex.optional(), borders: hex.optional(), borderWidth: z.number().int().min(1).max(20).optional(),
         rivers: z.boolean().optional(), lakes: z.boolean().optional(), km2PerPixel: z.number().int().min(20).max(1000).optional().describe('Detail. 20 (default) is finest.'),
@@ -262,10 +291,12 @@ export function createServer({ store, origin, waitUntil, loadRegions, loadMeasur
     }),
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false }
   }, guarded(async ({ map, format, ...options }) => {
-    const { id } = await find(map);
-    if (format === 'csv' || format === 'json') return `${origin}/api/maps/${id}.${format}\n\nThe link downloads the map's ${format === 'csv' ? 'data as a CSV' : 'project file, which Terra Cognita can import'}.`;
+    const { id, site, isHistory } = await find(map), app = site === origin ? 'Terra Cognita' : 'Terra Historica';
+    if (!isHistory && ['from_year', 'to_year', 'year_step'].some((key) => options[key] != null)) throw new MapError('from_year, to_year and year_step are for history maps. An animation of this map has every year it holds; make one with fewer years with update_map.');
+    if (format === 'csv' && site !== origin && !isHistory) throw new MapError('The CSV of this map can be exported in Terra Historica itself. Here, use json.');
+    if (format === 'csv' || format === 'json') return `${site}/api/maps/${id}.${format}\n\nThe link downloads the map's ${format === 'csv' ? isHistory ? 'states, for the year it opens on, as a CSV' : 'data as a CSV' : `project file, which ${app} can import`}.`;
     if (!await allowSave()) throw new MapError('Too many files were made in the last minute. Wait a minute, then try again.');
-    const file = await exportFile(id, { format, ...options });
+    const file = await exportFile(`${site}/app?export=1#m=${id}`, { format, ...options });
     return {
       data: { url: file.url, name: file.name, type: file.type }, images: file.preview ? [file.preview] : [],
       text: `${file.url}\n\n${file.name}, ${(file.size / 1048576).toFixed(1)} MB. Anyone with the link can download it. It is deleted after ${file.days} days.`

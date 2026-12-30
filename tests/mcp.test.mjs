@@ -53,12 +53,12 @@ const refuse = async (args, pattern, tool = 'create_map') => { const { text, fai
 
 {
   const { tools } = await client.listTools();
-  assert.deepEqual(tools.map((tool) => tool.name).sort(), ['country_guide', 'create_map', 'export_map', 'find_regions', 'list_indicators', 'update_map']);
+  assert.deepEqual(tools.map((tool) => tool.name).sort(), ['country_guide', 'create_history_map', 'create_map', 'export_map', 'find_historical_states', 'find_regions', 'list_indicators', 'update_history_map', 'update_map']);
   for (const tool of tools) {
     assert(tool.title && tool.description, tool.name);
     assert.equal(typeof tool.annotations.readOnlyHint, 'boolean'); assert.equal(tool.annotations.destructiveHint, false);
   }
-  console.log('PASS a real MCP client connects and lists six titled, annotated tools');
+  console.log('PASS a real MCP client connects and lists nine titled, annotated tools');
 }
 {
   const { text, map } = await make({ title: 'Coffee', csv: 'country,Coffee (kg),Tea (kg)\nFinland,12,1\nUnited States,4.2,0.2\nUK,2.8,1.9\nAtlantis,9,9', source: 'Survey' });
@@ -130,6 +130,8 @@ const refuse = async (args, pattern, tool = 'create_map') => { const { text, fai
   assert.match(hdi.map.meta.source, /United Nations Development Programme.*hdr:hdi.*CC BY 3\.0 IGO/); assert.equal(typeof hdi.map.timeline.values.FRA[2020], 'number');
   const ages = await make({ measure: 'una:7000~1', from_year: 1990 });
   assert.match(ages.map.timeline.label, /Net Production/); assert(ages.map.timeline.years.length > 30);
+  const old = await make({ measure: 'wpp:TPopulation1July', from_year: 1950, to_year: 1960, historical_borders: true });
+  assert.equal(old.map.timeline.borders, true); assert.equal(old.map.timeline.years.length, 11);
   await refuse({ measure: 'una:7000~9999' }, /no measure "una:7000~9999"/);
   await refuse({ measure: 'nope' }, /no measure "nope"/);
   // The World Bank's own service stands in here; a real answer is this shape.
@@ -179,7 +181,7 @@ const refuse = async (args, pattern, tool = 'create_map') => { const { text, fai
 }
 {
   const check = (await call('find_regions', { names: ['US', 'Korea', 'Zzz'] })).text;
-  assert.match(check, /Recognized 1 of 3/); assert.match(check, /Korea: did you mean [^\n]*South Korea/); assert.match(check, /US = United States of America \(USA\)/);
+  assert.match(check, /Recognized 1 of 3/); assert.match(check, /Korea = Korea, a former state[^\n]*did you mean [^\n]*South Korea/); assert.match(check, /US = United States of America \(USA\)/);
   const india = (await call('find_regions', { country: 'India' })).text;
   assert.match(india, /36 subdivisions/); assert.match(india, /Kerala, India \(IN-KL\)/);
   console.log('PASS names are checked, suggested and listed');

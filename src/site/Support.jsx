@@ -271,7 +271,7 @@ CHN,14687744000000,17820460000000,17881782000000`}</pre>
               <li><strong>Lock color scale</strong> (on by default) fits the ramp to every year at once, so the colours show the data moving. The quantile scale is the exception: it regroups regions each year.</li>
               <li><strong>Show numbers</strong> prints each region’s value for the year on the map.</li>
               <li>The tooltip shows the value for the year you are looking at. If a region has a more recent one, or none for that year, the latest available is listed separately.</li>
-              <li><strong>Historical borders</strong> draws each year from 1900 with the borders of that year. Rows can then name former states such as USSR. A country that did not exist yet is coloured on its present-day land. Off by default, and for country timelines only, your own or from Explore.</li>
+              <li><strong>Historical borders</strong> draws each year from 1900 with the borders of that year. Rows can then name former states such as USSR. A country that did not exist yet is coloured on its present-day land. Off by default, and for country timelines only, your own or from Explore. An <a href="#ai">AI assistant</a> can turn it on too.</li>
             </ul>
           </Section>
 
@@ -361,8 +361,10 @@ CHN,14687744000000,17820460000000,17881782000000`}</pre>
 
           <Section id="ai" title="Making maps with an AI assistant">
             <p>
-              Claude, ChatGPT, and other AI assistants that support MCP connectors can make Terra
-              Cognita maps for you. Add a custom connector with this address, then ask for a map:
+              The Terra Suite MCP lets Claude, ChatGPT, and other AI assistants that support MCP
+              connectors make maps for you, in Terra Cognita and
+              in <a href="https://terrahistorica.magnaopera.cc/">Terra Historica</a>. Add a custom
+              connector with this address, then ask for a map:
             </p>
             <p><code>https://terracognita.magnaopera.cc/mcp</code></p>
             <p>
@@ -373,10 +375,14 @@ CHN,14687744000000,17820460000000,17881782000000`}</pre>
             <p>
               The assistant can map data you give it, or any World Bank
               or UN measure in <strong>Explore</strong>, and can set colors, labels, timelines, calculated
-              fields, comparisons, layers, the globe and an area of focus. Historical borders stay
-              an app setting. It can also look up a country&rsquo;s guide and check which place names
-              Terra Cognita recognizes.
+              fields, comparisons, layers, the globe and an area of focus. It can also look up a
+              country&rsquo;s guide and check which place names Terra Cognita recognizes.
             </p>
+            <h3>Changing borders and history</h3>
+            <ul>
+              <li>Ask for a timeline &ldquo;with the borders of each year&rdquo; and it is drawn with <strong>Historical borders</strong> on, from 1900 to 2026. Your data can name former states such as USSR.</li>
+              <li>Ask for a year or an empire, such as &ldquo;the world in 1500&rdquo; or &ldquo;the Ottoman Empire at its height&rdquo;, and you get a Terra Historica map. It covers 0 AD to 2026 and needs no data.</li>
+            </ul>
             <h3>Seeing the map</h3>
             <p>
               In Claude the map opens beside the chat, and in ChatGPT on the full screen, where your plan
@@ -395,10 +401,15 @@ CHN,14687744000000,17820460000000,17881782000000`}</pre>
               and only so many can be made each day. When that runs out, open the map and use
               its <strong>Export</strong> panel, which has no limit.
             </p>
+            <h3>If you connected before</h3>
+            <p>
+              This was called the Terra Cognita MCP until December 30, 2026. The address is the same, so
+              your connection still works. To get the new name, changing borders and history maps, remove
+              the connector and add it again.
+            </p>
             <h3>The logo</h3>
             <p>
-              Terra Cognita sends its logo when you connect. Each assistant decides whether to show it. If
-              you connected before December 30, 2026, remove the connector and add it again. If a form asks
+              Terra Suite sends its logo when you connect. Each assistant decides whether to show it. If a form asks
               for an icon, use <a href="/logo-256.png" download>this file</a>.
             </p>
             <h3>Connecting ChatGPT</h3>
@@ -409,9 +420,9 @@ CHN,14687744000000,17820460000000,17881782000000`}</pre>
             <ol>
               <li>On a computer, open <a href="https://chatgpt.com/plugins" target="_blank" rel="noopener noreferrer">chatgpt.com/plugins</a> and sign in.</li>
               <li>Select the plus button, then <strong>Add custom MCP server</strong>.</li>
-              <li>Name it Terra Cognita, add <a href="/logo-256.png" download>the logo</a> if there is a place for an icon, and enter the address above under <strong>Connection</strong>.</li>
+              <li>Name it Terra Suite, add <a href="/logo-256.png" download>the logo</a> if there is a place for an icon, and enter the address above under <strong>Connection</strong>.</li>
               <li>Choose no authentication, accept the warning, then select <strong>Create as a plugin</strong>.</li>
-              <li>Start a new chat with Terra Cognita turned on and ask for a map.</li>
+              <li>Start a new chat with Terra Suite turned on and ask for a map.</li>
             </ol>
             <p>
               If you cannot see that option, your ChatGPT plan or workspace may not allow custom MCP
@@ -422,7 +433,7 @@ CHN,14687744000000,17820460000000,17881782000000`}</pre>
             <h3>Before you use the map</h3>
             <p>
               Check the numbers. The source beside the map is what the assistant reported, and
-              Terra Cognita does not verify it.
+              the apps do not verify it. Borders before modern times are scholarly estimates.
             </p>
             <p className="callout">
               These maps are saved on the server like any <a href="#sharing">share link</a>, with the
