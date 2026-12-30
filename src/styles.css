@@ -1077,3 +1077,16 @@ textarea { padding-block: var(--cu-space-2); }
 .new-map-drop.over { border-color: var(--cu-accent); background: var(--cu-accent-soft); }
 .new-map-others { display: flex; flex-wrap: wrap; gap: var(--cu-space-2); justify-content: center; }
 .new-map .btn { min-height: 2.75rem; padding-inline: var(--cu-space-4); font-size: var(--cu-text-sm); }
+
+/* The search over every World Bank and UN measure. */
+.measure-provider { margin:14px 0 0; font-size:12px; color:var(--cu-text-muted); }
+.measure-provider + .indicator-catalog { margin:8px 0 14px; }
+.measure-search { display:flex; flex-direction:column; gap:8px; margin:12px 0; }
+.measure-filters { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+.measure-filters > * { min-width:0; }
+.measure-results { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:6px; }
+.measure-result { width:100%; display:flex; flex-direction:column; gap:3px; text-align:left; padding:9px 11px; border:1px solid var(--cu-border); background:var(--cu-surface-subtle); color:var(--cu-text); border-radius:8px; cursor:pointer; overflow-wrap:anywhere; }
+.measure-result[aria-pressed="true"] { border-color:var(--cu-accent); box-shadow:inset 0 0 0 1px var(--cu-accent); }
+.measure-result strong { font-weight:500; }
+.measure-result span { font-size:11px; color:var(--cu-text-muted); }
+.measure-provider ~ .btn.wide, .indicator-catalog + .btn.wide { margin-top:8px; }

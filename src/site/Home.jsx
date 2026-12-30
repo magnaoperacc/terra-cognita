@@ -29,8 +29,8 @@ const STEPS = [
 // Only what the steps above do not already say.
 const FEATURES = [
   {
-    title: 'World Bank data built in',
-    body: 'Map GDP, population, GDP per capita, and life expectancy by year, and open a guide to any country.'
+    title: 'World Bank and UN data built in',
+    body: 'Search thousands of measures, map them by year, and open a guide to any country.'
   },
   {
     title: 'National and subnational',

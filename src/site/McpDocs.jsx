@@ -99,7 +99,7 @@ export default function McpDocs({ path }) {
           <Section id="overview" title="What the MCP does">
             <p>
               The Terra Cognita MCP is a remote Model Context Protocol server. An assistant that
-              supports MCP can call its tools to check place names, list the built-in World Bank
+              supports MCP can call its tools to check place names, find World Bank and UN
               measures, look up a country guide, make a map, change a map, and export a file.
             </p>
             <ul>
@@ -345,11 +345,16 @@ npx wrangler dev`}</pre>
 
           <Section id="list-indicators" title="list_indicators">
             <p>
-              Lists the World Bank measures built into Terra Cognita. <code>create_map</code> can
-              use these without any CSV. Read-only. The tool takes no parameters.
+              Finds World Bank and UN measures that <code>create_map</code> can use without any CSV.
+              Read-only. All parameters are optional.
             </p>
-            <pre>{`{}`}</pre>
-            <p>Each measure is returned as a code, title, unit, year range, definition, source, and retrieval date. The codes are:</p>
+            <ul>
+              <li><code>search</code>: words the name must contain, such as <code>co2 per capita</code>. The first 30 matches are returned.</li>
+              <li><code>provider</code>: <code>world_bank</code> or <code>united_nations</code>.</li>
+              <li><code>splits_of</code>: the code of a UN measure, to list its splits, such as by sex or age. Each has its own code, like <code>sdg:SG_GEN_PARL~1</code>.</li>
+            </ul>
+            <pre>{`{ "search": "co2 per capita" }`}</pre>
+            <p>Without parameters it lists the most used. These four World Bank codes are stored with the app, and others from the World Bank are read live:</p>
             <ul>
               <li><code>NY.GDP.MKTP.CD</code>: GDP, current US$</li>
               <li><code>SP.POP.TOTL</code>: Population, people</li>
@@ -369,15 +374,15 @@ npx wrangler dev`}</pre>
               ['title', 'string', 'required', 'Shown above the map. 1 to 200 characters.'],
               ['description', 'string', 'none', 'One or two sentences. At most 1,000 characters.'],
               ['csv', 'string', 'none', 'Place data. First column: names or codes. Other columns: numbers or categories. For a timeline, put the measure name in the first header cell and years in the rest. For points, use name, latitude, and longitude. size and color are optional.'],
-              ['measure', 'string', 'none', 'A World Bank code from list_indicators. Give csv or measure.'],
+              ['measure', 'string', 'none', 'A World Bank or UN code from list_indicators. Give csv or measure.'],
               ['more_csv', 'array of strings', 'none', 'Up to 5 extra yearly CSVs for the same places. Needs a yearly csv. Each needs its own name in the first header cell.'],
               ['points_csv', 'string', 'none', 'Points to put on top of a place map. name, latitude, longitude. size and color optional.'],
               ['place_colors', 'object of hex colors', 'none', 'A color for single places by name. Wins over the data. Works without csv or measure.'],
               ['calculated_fields', 'array of objects', 'none', 'Up to 10 new columns. Each has name, a, optional b, and operation: ratio, difference, percent, or year_over_year.'],
-              ['compare_with', 'string', 'none', 'With measure: a second World Bank code.'],
+              ['compare_with', 'string', 'none', 'With measure: a second World Bank or UN code.'],
               ['comparison', 'chart, maps, or calculate', 'chart', 'How to compare two measures.'],
               ['operation', 'ratio, difference, or percent', 'ratio', 'Used when comparison is calculate. difference and percent need the same unit.'],
-              ['source', 'string', 'none', 'Where the csv numbers come from. Always give it. At most 500 characters. World Bank maps set this themselves.'],
+              ['source', 'string', 'none', 'Where the csv numbers come from. Always give it. At most 500 characters. World Bank and UN maps set this themselves.'],
               ['year', 'integer', 'latest', 'Year to show first. For a measure, the only year shown unless from_year or to_year is set.'],
               ['from_year', 'integer', 'none', 'For a measure: start of an animated timeline.'],
               ['to_year', 'integer', 'none', 'For a measure: end of an animated timeline.'],
@@ -519,13 +524,14 @@ npx wrangler dev`}</pre>
           <Section id="data" title="Data sources and licenses">
             <ul>
               <li>Geography: Natural Earth, public domain. Present-day countries and first-level subdivisions.</li>
-              <li>World Bank measures: World Development Indicators, retrieved 25 September 2026. CC BY 4.0. World Bank additional terms apply. The figures are a dated snapshot stored with the app.</li>
+              <li>World Bank measures: GDP, population, GDP per capita and life expectancy are a snapshot retrieved 25 September 2026. The rest are read from the World Bank when a map is made. CC BY 4.0 unless the map says otherwise. World Bank additional terms apply.</li>
+              <li>UN measures: World Population Prospects 2024 and the Human Development Report (CC BY 3.0 IGO), and the SDG Global Database and Energy Statistics Database (free to reuse with credit, on UNdata’s terms). Dated copies stored with the app.</li>
               <li>Country profiles: CIA World Factbook via the CC0 factbook.json archive, retrieved 28 September 2026. These are archived profiles.</li>
               <li>Wikipedia: the country guide returns a link to the article.</li>
               <li>CSV numbers from an assistant: whatever source the assistant sends. Terra Cognita maps those numbers as given. If no source is given, the map says “not given”.</li>
             </ul>
             <p>
-              World Bank maps print their source and license. Keep that credit if you reuse the
+              World Bank and UN maps print their source and license. Keep that credit if you reuse the
               figures.
             </p>
           </Section>
@@ -623,7 +629,7 @@ npx wrangler dev`}</pre>
               <dd>Rendered files are deleted after 7 days. Export the file again, or export it from the map.</dd>
 
               <dt>The numbers look wrong.</dt>
-              <dd>Check the source beside the map. For a CSV, that source is what the assistant reported. World Bank maps use the dated snapshot named in the reply.</dd>
+              <dd>Check the source beside the map. For a CSV, that source is what the assistant reported. World Bank and UN maps name their source and retrieval date in the reply.</dd>
             </dl>
           </Section>
         </div>

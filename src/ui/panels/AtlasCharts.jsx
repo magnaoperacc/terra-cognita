@@ -2,7 +2,7 @@ import { formatNumber } from '../../choropleth.js';
 
 export function TrendChart({ years, values, label, compact = false }) {
   const valid = years.map(year => values?.[year]).filter(value => value != null && Number.isFinite(Number(value))).map(Number);
-  if (!valid.length) return <p className="no-observation">— No observations for this country in the bundled years.</p>;
+  if (!valid.length) return <p className="no-observation">— No observations for this country in these years.</p>;
   const min = Math.min(...valid), max = Math.max(...valid), span = max - min || 1;
   const x = i => 12 + i / Math.max(1, years.length - 1) * 256;
   const y = value => 76 - (Number(value) - min) / span * 60;

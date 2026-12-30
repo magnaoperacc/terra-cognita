@@ -8,6 +8,7 @@ import { MAX_CSV, MapError, OPERATIONS, buildMap, describe, restyleMap } from '.
 import { ICON } from './icon.js';
 import { MAP_VIEW, MAP_VIEW_TYPE, mapView } from './mapView.js';
 import { mapIdFrom, openMap } from './maps.js';
+import { listMeasures } from './measures.js';
 
 const PROJECTIONS = ['naturalEarth', 'robinson', 'winkel3', 'mercator', 'equirectangular', 'vanDerGrinten'];
 const COLORS = Object.keys(RAMPS).filter((id) => !['categories', 'custom'].includes(id));
@@ -27,7 +28,7 @@ const mapFields = {
     'Your data. First column: country or subdivision names or codes. Other columns: numbers or categories, for example "country,Coffee (kg)\\nFinland,12\\nBrazil,5.8". '
     + 'To animate over time, name the measure in the first header cell and use years for the rest: "Population,2020,2021\\nUSA,331,332". '
     + 'To plot points, use name,latitude,longitude columns (size and color optional). Leave unknown values blank; never invent them.'),
-  measure: z.string().optional().describe('Instead of csv: the code of a World Bank measure from list_indicators.'),
+  measure: z.string().optional().describe('Instead of csv: the code of a World Bank or UN measure from list_indicators.'),
   more_csv: z.array(z.string().max(MAX_CSV)).max(5).optional().describe('More yearly measures for the same places, each a csv like the yearly one, with its own name in the first header cell. The viewer can switch between them. color_by picks the first one shown.'),
   points_csv: z.string().max(MAX_CSV).optional().describe('Points to put on top of a map of places: name,latitude,longitude columns (size and color optional).'),
   place_colors: z.record(z.string(), hex).optional().describe('A color for single places by name, which wins over the data\'s, for example {"France": "#1f77b4"}. Works without csv or measure, to simply color places.'),
@@ -35,11 +36,11 @@ const mapFields = {
     name: z.string().min(1).max(200), a: z.string().max(200).describe('Column or measure.'), b: z.string().max(200).optional().describe('Second one. Not used by year_over_year.'),
     operation: operation.describe('ratio a / b, difference a - b, percent a as % of b, or year_over_year change of the yearly measure a.')
   })).max(10).optional().describe('New columns worked out from others. Name one in color_by to show it.'),
-  compare_with: z.string().optional().describe('With measure: a second World Bank measure to compare it with.'),
+  compare_with: z.string().optional().describe('With measure: a second World Bank or UN measure to compare it with.'),
   comparison: z.enum(['chart', 'maps', 'calculate']).optional().describe('How to compare: a map with a country chart (default), two maps side by side, or one map of both combined by operation.'),
   operation: z.enum(['ratio', 'difference', 'percent']).optional().describe('For comparison calculate. Default ratio. difference and percent need measures in the same unit.'),
   source: z.string().max(500).optional().describe('Where the csv numbers come from, shown with the map. Always give it. If the numbers are from memory or estimated, say so here.'),
-  year: year.optional().describe('Year to show first. For a measure, the only year shown unless from_year or to_year is set. Default: the latest.'),
+  year: year.optional().describe('Year to show first. For a measure, the only year shown unless from_year or to_year is set. Default: the latest, or for a measure the latest most countries report.'),
   from_year: year.optional().describe('For a measure: start of an animated timeline.'),
   to_year: year.optional().describe('For a measure: end of an animated timeline.'),
   detail: detail.optional().describe('Usually worked out from the names. Set it to force countries or provinces.'),
@@ -113,17 +114,17 @@ const label = (region) => `${region.name}${region.countryName ? `, ${region.coun
  * One server per request; nothing is kept between them.
  *
  * `store` holds saved maps, `loadRegions` and `loadMeasure` read the build's data
- * slices, `allowSave` says whether this caller may save another map now, and
+ * slices, `loadCatalog` and `readData` the list of every measure and its files, `allowSave` says whether this caller may save another map now, and
  * `saveMap` answers the new map's id, or null when no more may be saved today.
  * `exportFile` makes a file from a saved map (worker/exports.js).
  */
-export function createServer({ store, origin, waitUntil, loadRegions, loadMeasure, loadMeasures, loadGuides, allowSave, saveMap, exportFile }) {
+export function createServer({ store, origin, waitUntil, loadRegions, loadMeasure, loadMeasures, loadCatalog, readData, loadGuides, allowSave, saveMap, exportFile }) {
   let calls = 0;
   const guarded = guardedBy(() => { if (++calls > MAX_CALLS) throw new MapError(`Send at most ${MAX_CALLS} calls in one request.`); });
   const server = new McpServer({ name: 'terra-cognita', title: 'Terra Cognita', version: '1.1.0', websiteUrl: origin,
     // Claude reads only the inline one. Others may fetch a file.
     icons: [{ src: ICON, mimeType: 'image/png', sizes: ['128x128'] }, { src: `${origin}/logo-256.png`, mimeType: 'image/png', sizes: ['256x256'] }] }, {
-    instructions: 'Terra Cognita makes interactive world maps from data. Use create_map with the user\'s own data as csv, or with a World Bank measure. '
+    instructions: 'Terra Cognita makes interactive world maps from data. Use create_map with the user\'s own data as csv, or with one of thousands of World Bank and UN measures, which list_indicators finds. '
       + 'After create_map and update_map, the map opens beside the chat where the assistant supports it. If it does not, and you have a tool that opens pages in the app\'s own browser, open the link there without being asked. '
       + 'Always give the user the link exactly as returned too. To get an image, animation or data file, use export_map. Report any places that were not recognized. Never invent data: say where numbers come from in source.'
   });
@@ -192,16 +193,19 @@ export function createServer({ store, origin, waitUntil, loadRegions, loadMeasur
   }));
 
   server.registerTool('list_indicators', {
-    title: 'List World Bank measures',
-    description: 'List the World Bank measures built into Terra Cognita, which create_map can use without you supplying any data.',
-    inputSchema: z.object({}),
+    title: 'Find World Bank and UN measures',
+    description: 'Find a World Bank or UN measure that create_map can use without you supplying any data. There are thousands, on economy, health, education, population, energy, environment and more. Without search, lists the most used.',
+    inputSchema: z.object({
+      search: z.string().max(200).optional().describe('Words the name must contain, such as "co2 per capita". Fewer words find more.'),
+      provider: z.enum(['world_bank', 'united_nations']).optional().describe('Only this source.'),
+      splits_of: z.string().max(200).optional().describe('The code of a UN measure, to list how it is split, such as by sex or age. Each split has its own code.')
+    }),
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
-  }, guarded(async () => (await loadMeasures()).map((m) =>
-    `${m.code}: ${m.title}, ${m.unit}, ${m.firstYear} to ${m.latestYear}. ${m.definition} (${m.source}, retrieved ${m.retrievedAt.slice(0, 10)})`).join('\n\n')));
+  }, guarded((args) => listMeasures(args, { loadCatalog, loadMeasures, readData })));
 
   server.registerTool('create_map', {
     title: 'Create a map',
-    description: 'Make an interactive map of countries, subdivisions or points and get a link to it. Supply data as csv, or name a World Bank measure. Good for "map this", "show this by country" and "how did this change over time".',
+    description: 'Make an interactive map of countries, subdivisions or points and get a link to it. Supply data as csv, or name a World Bank or UN measure. Good for "map this", "show this by country" and "how did this change over time".',
     inputSchema: z.object(mapFields),
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     _meta: shown

@@ -1,25 +1,34 @@
 // The hosted Worker. Cloudflare serves the app's files itself; this code runs
 // only for the paths in wrangler.jsonc's `run_worker_first`.
 import { createMcpHandler } from '@modelcontextprotocol/server';
-import { MapError } from './buildMap.js';
 import { createServer } from './server.js';
 import { callerKey, isClaude, within } from './caller.js';
 import { exportFile } from './exports.js';
 import { mapsApi, saveMap } from './maps.js';
+import { measureLibrary } from './measures.js';
 
 export { SaveBudget } from './budget.js';
 
 // The build's data never changes while a Worker instance lives, so each file is
 // read once per instance and the parsed regions keep their match index.
 const cache = new Map();
-function dataFile(env, name) {
+function dataFile(env, name, folder = 'mcp-data') {
+  name = `${folder}/${name}`;
   if (!cache.has(name)) {
-    cache.set(name, env.ASSETS.fetch(new Request(`https://assets.local/mcp-data/${name}`)).then((response) => {
+    cache.set(name, env.ASSETS.fetch(new Request(`https://assets.local/${name}`)).then((response) => {
       if (!response.ok || !/json/.test(response.headers.get('content-type') || '')) throw new Error(`Missing data file ${name}`);
       return response.json();
     }).catch((error) => { cache.delete(name); throw error; }));
   }
   return cache.get(name);
+}
+
+let library;
+/** Every measure, searched and loaded. The list is kept for as long as the instance lives. */
+function measures(env) {
+  const readData = (name) => dataFile(env, name, 'data/measures');
+  library ||= measureLibrary({ readData, readBundled: (code) => dataFile(env, `${code}.json`) });
+  return { ...library, readData };
 }
 
 export default {
@@ -47,11 +56,7 @@ export default {
         loadRegions,
         loadGuides: () => dataFile(env, 'guides.json'),
         loadMeasures: () => dataFile(env, 'measures.json'),
-        loadMeasure: async (code) => {
-          const known = (await dataFile(env, 'measures.json')).map((measure) => measure.code);
-          if (!known.includes(code)) { throw new MapError(`There is no measure "${code}". Available: ${known.join(', ')}.`); }
-          return dataFile(env, `${code}.json`);
-        },
+        ...measures(env),
         allowSave: () => within(claude ? env.SAVE_LIMIT : env.SHARE_LIMIT, address),
         saveMap: (map) => saveMap(env, map, caller),
         exportFile: (id, options) => exportFile(env, { origin: url.origin, id, options, caller })

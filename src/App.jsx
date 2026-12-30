@@ -35,7 +35,7 @@ import { BordersCredit } from './ui/timeline/TimelinePanel.jsx';
 import { HelpLink } from './ui/common/HelpLink.jsx';
 import { CountryExplorer, ExplorerCountryDetail } from './ui/panels/CountryExplorer.jsx';
 import { creditLines } from './provenance.js';
-import { sourceCredits, observationCSV } from './worldBank.js';
+import { observationCSV, sourceCredits, sourceLine } from './worldBank.js';
 import { useFeatureFlags, refreshFeatureFlags } from './features.js';
 import { APP } from './worlds/app.js';
 import { fileSlug, isWholeProject } from './worlds/files.js';
@@ -74,9 +74,14 @@ export default function App({ file = null, message = '', problem = '', fellBack 
   // sees the year's states instead of present-day countries.
   const historical = showsBorders(s);
   const [borders, setBorders] = useState(null);
+  // Two maps side by side share one set of regions, so either one's figure counts.
+  const hasFigure = useMemo(() => {
+    const shown = hasData(frameData), year = yearAt(s.timeline, s.frameIndex), sideBySide = s.atlas?.mode === 'maps' ? Object.values(s.timeline.series || {}) : [];
+    return (key) => shown(key) || sideBySide.some((series) => series.values?.[key]?.[year] != null);
+  }, [frameData, s.timeline, s.frameIndex, s.atlas]);
   const bordersFrame = useMemo(
-    () => (historical && borders && landRegions.length ? borders.frame(yearAt(s.timeline, s.frameIndex), landRegions, hasData(frameData)) : null),
-    [historical, borders, landRegions, s.timeline, s.frameIndex, frameData]
+    () => (historical && borders && landRegions.length ? borders.frame(yearAt(s.timeline, s.frameIndex), landRegions, hasFigure) : null),
+    [historical, borders, landRegions, s.timeline, s.frameIndex, hasFigure]
   );
   const land = borders?.land || null;
   const regions = bordersFrame?.regions || landRegions;
@@ -991,7 +996,7 @@ export default function App({ file = null, message = '', problem = '', fellBack 
   });
 
   const navItems = [
-    ...(onEarth ? [{ id: 'explore', label: 'Countries', icon: '◎', hint: 'Country guides and World Bank maps' }]
+    ...(onEarth ? [{ id: 'explore', label: 'Countries', icon: '◎', hint: 'Country guides, World Bank and UN maps' }]
       : s.viewOnly ? [] : [
         { id: 'data', label: 'Data', icon: '▤', hint: 'Add values from a file or by hand' },
         { id: 'style', label: 'Style', icon: '◐', hint: 'Colors, scale and calculations' }
@@ -1044,7 +1049,7 @@ export default function App({ file = null, message = '', problem = '', fellBack 
 
       <div className="stage-toolbar" data-panel-keep>
         <div className="scene-heading"><strong>{s.choropleth.field || (s.destination === 'explore' ? 'Present-day Earth' : 'Your map')}</strong>
-          <span className="dim small">{s.destination === 'explore' && s.atlas ? `World Bank WDI · retrieved ${Object.values(s.sources.series).find(source => source?.kind === 'world-bank')?.retrievedAt?.slice(0, 10) || '—'}` : s.destination === 'explore' ? 'Country guides and World Bank maps' : 'Your data'}</span></div>
+          <span className="dim small">{s.destination === 'explore' && s.atlas ? sourceLine(s.sources) : s.destination === 'explore' ? 'Country guides, World Bank and UN maps' : 'Your data'}</span></div>
         <SearchBox regions={regions} onPick={onSearchPick} />
         <div className="btn-group" aria-label="Map view">
           <button className={`btn ${s.view === 'map' ? 'active' : ''}`} aria-pressed={s.view === 'map'} onClick={() => set({ view: 'map' })}>2D map</button>

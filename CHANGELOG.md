@@ -6,6 +6,10 @@ What changed in Terra Cognita and the Terra Cognita MCP, newest first. Dates are
 
 ### Added
 
+- **World Bank and UN data.** Explore can search and map thousands of measures by year, from the World Bank, the UN's population, development and energy statistics, and the Sustainable Development Goals. Any two can be compared, and UN measures split by sex, age and more have a menu for it.
+- **Historical borders on every timeline.** The option now also appears on the maps in Explore.
+- Assistants can search and map the same measures.
+
 - Full MCP documentation at `/docs/mcp`, with setup for the clients the server supports and a reference for every tool. The Support page and the README link to it.
 
 - **Maps open beside the chat.** With the Terra Cognita MCP, a new or changed map opens in Claude's side panel, and in ChatGPT on the full screen, where the plan and app support it. Every map still comes with its link.

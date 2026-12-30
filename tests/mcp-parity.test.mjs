@@ -13,7 +13,10 @@ console.warn = () => {};
 
 const ORIGIN = 'https://maps.example', files = await mcpData(), stored = new Map(), rendered = [];
 const env = {
-  ASSETS: { fetch: async (request) => Response.json(files[new URL(request.url).pathname.replace('/mcp-data/', '')]) },
+  ASSETS: { fetch: async (request) => {
+    const path = new URL(request.url).pathname;
+    return path.startsWith('/data/measures/') ? new Response(await readFile(new URL(`../public${path}`, import.meta.url)), { headers: { 'content-type': 'application/json' } }) : Response.json(files[path.replace('/mcp-data/', '')]);
+  } },
   MAPS: {
     async put(id, value, options) { stored.set(id, { value, metadata: options.metadata, ttl: options.expirationTtl }); },
     async getWithMetadata(id) { return stored.get(id) || { value: null, metadata: null }; }

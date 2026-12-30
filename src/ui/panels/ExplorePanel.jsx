@@ -23,7 +23,7 @@ export function ExplorePanel({ projections, hasFocus, onDraw, drawing, children 
         </div>
         <div className="dim small">
           {detail === 'countries' ? '251 countries.' : '4,596 states, provinces, and other first-level subdivisions.'}
-          {nationalOnly && ' World Bank indicators are national. Clear the indicator map to show subdivisions.'}
+          {nationalOnly && ' These indicators are national. Clear the indicator map to show subdivisions.'}
         </div>
       </div>}
 
