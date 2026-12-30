@@ -1,0 +1,633 @@
+import { useEffect } from 'react';
+import { SitePage, SiteLink } from './SiteChrome.jsx';
+
+const ENDPOINT = 'https://terracognita.magnaopera.cc/mcp';
+
+const SECTIONS = [
+  ['overview', 'What the MCP does'],
+  ['connect', 'Connect a client'],
+  ['chatgpt', 'ChatGPT'],
+  ['claude', 'Claude, Claude Desktop, and Claude.ai'],
+  ['claude-code', 'Claude Code'],
+  ['cursor', 'Cursor'],
+  ['vscode', 'VS Code'],
+  ['gemini', 'Gemini'],
+  ['other', 'Other clients'],
+  ['using', 'Using the tools'],
+  ['find-regions', 'find_regions'],
+  ['list-indicators', 'list_indicators'],
+  ['create-map', 'create_map'],
+  ['update-map', 'update_map'],
+  ['export-map', 'export_map'],
+  ['country-guide', 'country_guide'],
+  ['data', 'Data sources and licenses'],
+  ['limits', 'Limits'],
+  ['privacy', 'Privacy'],
+  ['versioning', 'Versioning'],
+  ['troubleshooting', 'Troubleshooting']
+];
+
+function Section({ id, title, children }) {
+  return (
+    <section id={id} className="support-section">
+      <h2>
+        <a className="anchor" href={`#${id}`} aria-label={`Link to ${title}`}>#</a>
+        {title}
+      </h2>
+      {children}
+    </section>
+  );
+}
+
+function ParamTable({ rows }) {
+  return (
+    <div className="docs-table-wrap">
+      <table className="docs-table">
+        <thead>
+          <tr>
+            <th>Parameter</th>
+            <th>Type</th>
+            <th>Default</th>
+            <th>Notes</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(([name, type, fallback, notes]) => (
+            <tr key={name}>
+              <td><code>{name}</code></td>
+              <td>{type}</td>
+              <td>{fallback}</td>
+              <td>{notes}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+export default function McpDocs({ path }) {
+  useEffect(() => {
+    const id = location.hash.slice(1);
+    if (id) document.getElementById(id)?.scrollIntoView();
+    else window.scrollTo(0, 0);
+  }, []);
+
+  return (
+    <SitePage
+      path={path}
+      title="Terra Cognita MCP"
+      lead="Connect an AI assistant to Terra Cognita, then ask it to make, change, or export a map."
+    >
+      <div className="site-shell support-layout">
+        <nav className="support-toc" aria-label="On this page">
+          <span className="cu-label">On this page</span>
+          <ul>
+            {SECTIONS.map(([id, title]) => (
+              <li key={id}><a href={`#${id}`}>{title}</a></li>
+            ))}
+          </ul>
+        </nav>
+
+        <div className="prose support-body">
+          <p>
+            This page is the full reference. A shorter guide, including ChatGPT setup, is on
+            the <SiteLink to="/support">Support</SiteLink> page under{' '}
+            <a href="/support#ai">Making maps with an AI assistant</a>.
+          </p>
+
+          <Section id="overview" title="What the MCP does">
+            <p>
+              The Terra Cognita MCP is a remote Model Context Protocol server. An assistant that
+              supports MCP can call its tools to check place names, list the built-in World Bank
+              measures, look up a country guide, make a map, change a map, and export a file.
+            </p>
+            <ul>
+              <li>Endpoint: <code>{ENDPOINT}</code></li>
+              <li>Transport: Streamable HTTP. Clients send JSON-RPC with <code>POST</code>. A successful reply is an event stream.</li>
+              <li>Authentication: none. Leave the key and token fields empty.</li>
+              <li>Account: none.</li>
+              <li>Server name: <code>terra-cognita</code>. Current server version: <code>1.1.0</code>.</li>
+            </ul>
+            <p>
+              Opening the endpoint in a browser redirects to the Support page. A plain{' '}
+              <code>GET</code> from an MCP client is refused with status 405. That is expected.
+              Use a client that can <code>POST</code> to a Streamable HTTP URL.
+            </p>
+            <p>
+              The server keeps no session between requests. Each request is handled on its own.
+              It exposes six tools and one resource, the map view that some assistants show beside
+              the chat.
+            </p>
+            <p>
+              Historical borders for a country timeline are a setting in the app. The MCP
+              has no parameter for that option, and maps it makes use present-day geography.
+            </p>
+            <p>
+              After <code>create_map</code> or <code>update_map</code>, Claude can open the map in
+              its side panel, and ChatGPT can open it full screen, where the plan and app support
+              MCP Apps. Every map also comes with a link. In assistants that cannot show the map
+              view, open that link.
+            </p>
+            <p>
+              Maps are saved on the Terra Cognita server. Anyone with the link can open the map
+              and read its data. Use it for information you are willing to share.
+            </p>
+          </Section>
+
+          <Section id="connect" title="Connect a client">
+            <p>
+              Use this address in every client:
+            </p>
+            <p><code>{ENDPOINT}</code></p>
+            <p>
+              Choose no authentication, or the equivalent “no sign-in” option. If a form asks for
+              an icon, use <a href="/logo-256.png" download>this logo file</a>. Client menus change.
+              The steps below match each vendor’s documentation as of December 2026. If a label
+              differs, follow the linked official guide.
+            </p>
+          </Section>
+
+          <Section id="chatgpt" title="ChatGPT">
+            <p>
+              Pasting the address into a chat opens that address as a web page. Add it as a custom
+              MCP server first. Custom MCP servers are available on ChatGPT Business and
+              Enterprise/Edu, on the web.
+            </p>
+            <ol>
+              <li>On a computer, open <a href="https://chatgpt.com/plugins" target="_blank" rel="noopener noreferrer">chatgpt.com/plugins</a> and sign in.</li>
+              <li>Select the plus button, then <strong>Add custom MCP server</strong>.</li>
+              <li>Name it Terra Cognita. Add the logo if there is a place for an icon. Under <strong>Connection</strong>, enter the address above.</li>
+              <li>Choose no authentication, accept the warning, then select <strong>Create as a plugin</strong>.</li>
+              <li>Install the plugin if ChatGPT asks, start a new chat, turn Terra Cognita on, and ask for a map.</li>
+            </ol>
+            <p>
+              If you cannot see that option, your plan or workspace may not allow custom MCP
+              servers. OpenAI decides this and changes the steps from time to time. See{' '}
+              <a href="https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt" target="_blank" rel="noopener noreferrer">OpenAI’s guide</a>.
+            </p>
+          </Section>
+
+          <Section id="claude" title="Claude, Claude Desktop, and Claude.ai">
+            <p>
+              Claude.ai, Claude Desktop, and the Claude mobile apps use the same custom connectors.
+              Claude connects from Anthropic’s servers, so the public HTTPS address is enough.
+              Free plans can add one custom connector.
+            </p>
+            <ol>
+              <li>Open Claude’s connectors. On a Free, Pro, Max, or Ultra plan, open the Connectors directory, select <strong>Add</strong>, then <strong>Add custom connector</strong>.</li>
+              <li>On a Team or Enterprise plan, an Owner adds it under <strong>Organization settings → Connectors</strong>. Choose the custom or Web option if Claude asks.</li>
+              <li>Enter the address above. Choose no sign-in. Add the connector, then connect it if Claude shows <strong>Connect</strong>.</li>
+              <li>In a chat, turn the connector on from the <strong>+</strong> menu if it is off, then ask for a map.</li>
+            </ol>
+            <p>
+              See{' '}
+              <a href="https://claude.com/docs/connectors/custom/add-unlisted" target="_blank" rel="noopener noreferrer">Claude’s guide to custom connectors</a>.
+              Connect this hosted server by URL. A local desktop extension is a separate Claude
+              Desktop feature.
+            </p>
+          </Section>
+
+          <Section id="claude-code" title="Claude Code">
+            <p>In a terminal, add the remote server with Streamable HTTP:</p>
+            <pre>{`claude mcp add --transport http terra-cognita ${ENDPOINT}`}</pre>
+            <p>
+              Check it with <code>claude mcp list</code>. Then start <code>claude</code> and ask
+              for a map. To share the server with a project, put this in <code>.mcp.json</code>:
+            </p>
+            <pre>{`{
+  "mcpServers": {
+    "terra-cognita": {
+      "type": "http",
+      "url": "${ENDPOINT}"
+    }
+  }
+}`}</pre>
+            <p>
+              See <a href="https://code.claude.com/docs/en/mcp" target="_blank" rel="noopener noreferrer">Claude Code’s MCP documentation</a>.
+            </p>
+          </Section>
+
+          <Section id="cursor" title="Cursor">
+            <p>
+              Add a remote server in <code>.cursor/mcp.json</code> for one project, or in{' '}
+              <code>~/.cursor/mcp.json</code> for every project:
+            </p>
+            <pre>{`{
+  "mcpServers": {
+    "terra-cognita": {
+      "url": "${ENDPOINT}"
+    }
+  }
+}`}</pre>
+            <p>
+              Save the file. If the server does not appear, reload Cursor. Then ask the agent for
+              a map. See <a href="https://cursor.com/docs/mcp" target="_blank" rel="noopener noreferrer">Cursor’s MCP documentation</a>.
+            </p>
+          </Section>
+
+          <Section id="vscode" title="VS Code">
+            <p>
+              In current VS Code with Copilot, add an HTTP server from Chat customizations, or
+              put this in <code>~/.copilot/mcp-config.json</code> for a personal setup, or in a
+              workspace-root <code>.mcp.json</code> when that option is available:
+            </p>
+            <pre>{`{
+  "mcpServers": {
+    "terra-cognita": {
+      "type": "http",
+      "url": "${ENDPOINT}"
+    }
+  }
+}`}</pre>
+            <p>
+              Older Local harness setups used <code>.vscode/mcp.json</code> with a top-level{' '}
+              <code>servers</code> object. That format is deprecated. See{' '}
+              <a href="https://code.visualstudio.com/docs/agent-customization/mcp-servers/" target="_blank" rel="noopener noreferrer">VS Code’s MCP documentation</a>.
+            </p>
+          </Section>
+
+          <Section id="gemini" title="Gemini">
+            <p>
+              In the Gemini web app, custom connected apps are added from Connected Apps. Google
+              currently limits this to adults in the US, signed in with a personal Google Account,
+              with History on. Connect the app on the web first. After that it can be used in the
+              Gemini mobile app as well.
+            </p>
+            <ol>
+              <li>On a computer, open <a href="https://gemini.google.com" target="_blank" rel="noopener noreferrer">gemini.google.com</a>.</li>
+              <li>Open <strong>Settings → Connected Apps</strong>. If that item is missing, look under Personal Intelligence.</li>
+              <li>Add a custom app and enter the address above. This server needs no credentials.</li>
+              <li>In a chat, type <code>@</code> and select the app, then ask for a map.</li>
+            </ol>
+            <p>
+              See{' '}
+              <a href="https://support.google.com/gemini/answer/17209137?hl=en" target="_blank" rel="noopener noreferrer">Google’s guide to custom apps in Gemini</a>.
+              The Gemini CLI uses a different setup. Add the Streamable HTTP address with{' '}
+              <code>httpUrl</code> in <code>settings.json</code>, as described in{' '}
+              <a href="https://google-gemini.github.io/gemini-cli/docs/tools/mcp-server.html" target="_blank" rel="noopener noreferrer">the Gemini CLI MCP documentation</a>:
+            </p>
+            <pre>{`{
+  "mcpServers": {
+    "terra-cognita": {
+      "httpUrl": "${ENDPOINT}"
+    }
+  }
+}`}</pre>
+            <p>
+              Gemini’s public docs for custom apps describe tool use. Use the link the assistant
+              returns to open the map.
+            </p>
+          </Section>
+
+          <Section id="other" title="Other clients">
+            <p>
+              Any client that can call a remote Streamable HTTP MCP server with no authentication
+              can use this endpoint. Give it the address above. If the client asks for a transport,
+              choose Streamable HTTP or HTTP. If the map view is missing, open the returned link.
+            </p>
+            <p>
+              Developers can run the same server locally. Build the app, then start Wrangler:
+            </p>
+            <pre>{`npm run build
+npx wrangler dev`}</pre>
+            <p>
+              The local address is the Wrangler URL with <code>/mcp</code> added. Saving maps
+              needs the Worker bindings. Preview deployments omit those bindings, so saving is off
+              there.
+            </p>
+          </Section>
+
+          <Section id="using" title="Using the tools">
+            <p>
+              Ask in ordinary language. The assistant chooses the tools. Useful prompts:
+            </p>
+            <ul>
+              <li>“Map life expectancy around the world from 1960 to the latest year.”</li>
+              <li>“Here is a CSV of coffee consumption by country. Put it on a map and name the source.”</li>
+              <li>“Color California, Oregon, and Washington, and frame the map on the United States.”</li>
+              <li>“Look up Japan’s country guide, including every year of GDP.”</li>
+              <li>“Change that map to a globe, then export a PNG.”</li>
+            </ul>
+            <p>
+              Tool results are text. <code>create_map</code> and <code>update_map</code> also
+              return structured content with <code>id</code>, <code>url</code>, and{' '}
+              <code>summary</code>. <code>export_map</code> returns a download URL, and for images
+              a small JPEG preview. A failed call sets <code>isError</code> and returns a short
+              message the assistant can act on.
+            </p>
+            <p>
+              One HTTP request may contain at most 5 tool calls. CSV text across one request may
+              be at most 1 MB, and a CSV may have at most 300 columns.
+            </p>
+          </Section>
+
+          <Section id="find-regions" title="find_regions">
+            <p>
+              Checks which country or subdivision names Terra Cognita recognizes, and suggests
+              matches for the rest. With only a country, it lists that country’s states or
+              provinces and their codes. <code>create_map</code> checks names too, so this tool is
+              for long or unusual lists. Read-only.
+            </p>
+            <ParamTable rows={[
+              ['names', 'array of strings', 'none', 'Names or codes to check. At most 5,000 items. Each name at most 200 characters.'],
+              ['detail', 'countries or provinces', 'countries', 'Ignored when country is set. Then the tool always searches subdivisions.'],
+              ['country', 'string', 'none', 'List or search only this country’s subdivisions. At most 200 characters.']
+            ]} />
+            <p>Give <code>names</code>, or give <code>country</code> with no names. Otherwise the call fails.</p>
+            <pre>{`{ "names": ["USA", "Korea", "Czech Republic"] }`}</pre>
+            <pre>{`{ "country": "Canada" }`}</pre>
+            <p>
+              The reply starts with how many names were recognized. Unrecognized names are listed
+              with up to five suggestions each, and at most 50 unrecognized names are shown.
+            </p>
+          </Section>
+
+          <Section id="list-indicators" title="list_indicators">
+            <p>
+              Lists the World Bank measures built into Terra Cognita. <code>create_map</code> can
+              use these without any CSV. Read-only. The tool takes no parameters.
+            </p>
+            <pre>{`{}`}</pre>
+            <p>Each measure is returned as a code, title, unit, year range, definition, source, and retrieval date. The codes are:</p>
+            <ul>
+              <li><code>NY.GDP.MKTP.CD</code>: GDP, current US$</li>
+              <li><code>SP.POP.TOTL</code>: Population, people</li>
+              <li><code>NY.GDP.PCAP.CD</code>: GDP per capita, current US$ per person</li>
+              <li><code>SP.DYN.LE00.IN</code>: Life expectancy, years</li>
+            </ul>
+          </Section>
+
+          <Section id="create-map" title="create_map">
+            <p>
+              Makes a map and returns a link of the form{' '}
+              <code>https://terracognita.magnaopera.cc/app#m=…</code>. Give either{' '}
+              <code>csv</code> or <code>measure</code>. A map of colored places or points alone
+              can omit both if <code>place_colors</code> or <code>points_csv</code> is set.
+            </p>
+            <ParamTable rows={[
+              ['title', 'string', 'required', 'Shown above the map. 1 to 200 characters.'],
+              ['description', 'string', 'none', 'One or two sentences. At most 1,000 characters.'],
+              ['csv', 'string', 'none', 'Place data. First column: names or codes. Other columns: numbers or categories. For a timeline, put the measure name in the first header cell and years in the rest. For points, use name, latitude, and longitude. size and color are optional.'],
+              ['measure', 'string', 'none', 'A World Bank code from list_indicators. Give csv or measure.'],
+              ['more_csv', 'array of strings', 'none', 'Up to 5 extra yearly CSVs for the same places. Needs a yearly csv. Each needs its own name in the first header cell.'],
+              ['points_csv', 'string', 'none', 'Points to put on top of a place map. name, latitude, longitude. size and color optional.'],
+              ['place_colors', 'object of hex colors', 'none', 'A color for single places by name. Wins over the data. Works without csv or measure.'],
+              ['calculated_fields', 'array of objects', 'none', 'Up to 10 new columns. Each has name, a, optional b, and operation: ratio, difference, percent, or year_over_year.'],
+              ['compare_with', 'string', 'none', 'With measure: a second World Bank code.'],
+              ['comparison', 'chart, maps, or calculate', 'chart', 'How to compare two measures.'],
+              ['operation', 'ratio, difference, or percent', 'ratio', 'Used when comparison is calculate. difference and percent need the same unit.'],
+              ['source', 'string', 'none', 'Where the csv numbers come from. Always give it. At most 500 characters. World Bank maps set this themselves.'],
+              ['year', 'integer', 'latest', 'Year to show first. For a measure, the only year shown unless from_year or to_year is set.'],
+              ['from_year', 'integer', 'none', 'For a measure: start of an animated timeline.'],
+              ['to_year', 'integer', 'none', 'For a measure: end of an animated timeline.'],
+              ['detail', 'countries or provinces', 'from the names', 'Force countries or first-level subdivisions.'],
+              ['color_by', 'string', 'first numeric column', 'Column to color by. For a yearly csv, the measure name. At most 200 characters.'],
+              ['colors', 'blues, viridis, warm, redBlue, pinkGreen, spectral', 'viridis', 'Color ramp for numbers.'],
+              ['custom_colors', 'object', 'none', 'Own ramp: low and high hex colors, optional mid. Replaces colors.'],
+              ['category_colors', 'object of hex colors', 'none', 'Color for each category value.'],
+              ['reverse_colors', 'boolean', 'false', 'Flip the ramp.'],
+              ['scale', 'linear, log, or quantile', 'log or linear', 'Default is log when a few values dwarf the rest, otherwise linear. A log scale needs every value above zero.'],
+              ['min', 'number', 'data minimum', 'Low end of the color scale.'],
+              ['max', 'number', 'data maximum', 'High end of the color scale.'],
+              ['midpoint', 'number', 'none', 'Middle of a diverging ramp, such as 0.'],
+              ['unit_prefix', 'string', 'none', 'Put before numbers, such as $. At most 5 characters.'],
+              ['show_numbers', 'boolean', 'false', 'Write each place’s value on the map.'],
+              ['short_numbers', 'boolean', 'true', 'true: 1.2M. false: 1,200,000.'],
+              ['seconds_per_frame', 'number', '1', 'Timeline speed. From 0.05 to 60.'],
+              ['lock_scale', 'boolean', 'true', 'One color scale for all years. false: a new scale each year.'],
+              ['hide_timeline', 'boolean', 'false', 'Show one year without playback controls. View-only maps only.'],
+              ['theme', 'system, light, or dark', 'system', 'Map theme.'],
+              ['map_colors', 'object', 'app defaults', 'Optional water, land, and border hex colors.'],
+              ['layers', 'object', 'lakes on', 'rivers, lakes, and grid. grid is the longitude and latitude lines. Lakes stay on unless set to false.'],
+              ['rotation', 'number', '0', 'Globe turns per minute. From 0 to 60. 0.6 is gentle.'],
+              ['author', 'string', 'Made with an AI assistant', 'Shown above the map. At most 200 characters.'],
+              ['date', 'string', 'none', 'Shown above the map, such as 2026-12-30. At most 50 characters.'],
+              ['editable', 'boolean', 'false', 'true: the link opens as a map anyone can edit. Default is view-only, with a button to make an editable copy.'],
+              ['projection', 'naturalEarth, robinson, winkel3, mercator, equirectangular, vanDerGrinten', 'naturalEarth', '2D projection.'],
+              ['view', 'map or globe', 'map', 'Flat map or 3D globe. Two maps side by side need the flat map.'],
+              ['focus', 'string', 'none', 'One place to frame and highlight. Maps of one country’s subdivisions are framed already. "none" turns that off.'],
+              ['focus_area', 'object', 'none', 'Instead of focus: west, south, east, north in degrees, optional name. To cross the date line, make west greater than east.']
+            ]} />
+            <pre>{`{
+  "title": "Coffee consumption",
+  "csv": "country,Coffee (kg)\\nFinland,12\\nBrazil,5.8\\nUnited States,4.2",
+  "source": "Example figures for illustration",
+  "colors": "blues",
+  "unit_prefix": ""
+}`}</pre>
+            <pre>{`{
+  "title": "Life expectancy",
+  "measure": "SP.DYN.LE00.IN",
+  "from_year": 1960,
+  "to_year": 2024
+}`}</pre>
+            <p>
+              The text reply starts with the link, then a summary: how many places matched, any
+              names that were not recognized, the field and scale, the timeline, the focus, and
+              the source. Unrecognized names are left off the map. The structured reply is{' '}
+              <code>{'{ id, url, summary }'}</code>.
+            </p>
+            <p>
+              Names and codes both work. Ambiguous names such as <code>Korea</code> are skipped.
+              Leave unknown values blank. Hex colors must look like{' '}
+              <code>#1f77b4</code>.
+            </p>
+          </Section>
+
+          <Section id="update-map" title="update_map">
+            <p>
+              Makes a changed copy of a map and returns a new link. The old link keeps showing
+              the old map. Works on maps from <code>create_map</code>, and on maps shared from
+              the app. On a map shared from the app, the data stays as it is. Settings can change.
+            </p>
+            <ParamTable rows={[
+              ['map', 'string', 'required', 'The link of the map to change, or its id. At most 500 characters.'],
+              ['title', 'string', 'kept', 'Optional on update. Same limits as create_map.'],
+              ['remove', 'array of setting names', 'none', 'Settings to put back to their defaults. title, csv, and measure stay unless you send a new value.']
+            ]} />
+            <p>
+              Every other <code>create_map</code> parameter can be sent. Send only what changes.
+              New <code>csv</code> or <code>measure</code> clears settings tied to the old columns
+              or years. Setting <code>colors</code> clears <code>custom_colors</code>. Setting{' '}
+              <code>focus</code> clears <code>focus_area</code>, and the reverse. Setting{' '}
+              <code>editable</code> clears <code>hide_timeline</code>, and the reverse.
+            </p>
+            <pre>{`{
+  "map": "https://terracognita.magnaopera.cc/app#m=abcdefghijklmnopqrst",
+  "view": "globe",
+  "colors": "warm"
+}`}</pre>
+            <p>
+              If the map is missing or expired, the call fails and asks for a new map. A map
+              shared from the app keeps its data. To map other data, make a new map with{' '}
+              <code>create_map</code>.
+            </p>
+          </Section>
+
+          <Section id="export-map" title="export_map">
+            <p>
+              Makes a file from a saved map and returns a download link. CSV and JSON are made
+              at once. Images, animations, pixel maps, and HTML files are rendered in a browser
+              on the server and can take up to 100 seconds. Images also come back as a small
+              JPEG preview.
+            </p>
+            <ParamTable rows={[
+              ['map', 'string', 'required', 'The link of the map, or its id.'],
+              ['format', 'png, jpeg, gif, webm, pixel, html, csv, json', 'required', 'png or jpeg image; gif or webm animation of a timeline; pixel, a flat-colored world without data; html, the interactive map in one file; csv, the data; json, a project file the app can open.'],
+              ['size', 'integer 1 to 3', '2', 'For png and jpeg. 1 screen, 2 print, 3 poster.'],
+              ['legend', 'boolean', 'true', 'Draw the legend.'],
+              ['year_label', 'boolean', 'true', 'Write the year on the file.'],
+              ['title_and_source', 'boolean', 'true', 'Write the title and source on the file.'],
+              ['highlight_focus', 'boolean', 'true', 'Dim what is outside the area of focus.'],
+              ['seconds_per_frame', 'number', 'the map’s speed', 'For gif and webm. From 0.05 to 60.'],
+              ['spin', 'number', 'none', 'For gif and webm of a globe: degrees to turn each frame. From 0 to 12.'],
+              ['pixel', 'object', 'pixel defaults', 'For pixel: land, water, borders, borderWidth 1 to 20, rivers, lakes, km2PerPixel 20 to 1000, centralMeridian, output composite or one layer.']
+            ]} />
+            <pre>{`{
+  "map": "https://terracognita.magnaopera.cc/app#m=abcdefghijklmnopqrst",
+  "format": "png",
+  "size": 2
+}`}</pre>
+            <p>
+              CSV and JSON links look like <code>/api/maps/&lt;id&gt;.csv</code> and{' '}
+              <code>/api/maps/&lt;id&gt;.json</code>. Other files look like{' '}
+              <code>/api/exports/&lt;id&gt;.&lt;type&gt;</code> and are deleted after 7 days.
+              Anyone with the file link can download it. If the globe cannot be drawn, the file
+              shows the flat map and the reply says so.
+            </p>
+          </Section>
+
+          <Section id="country-guide" title="country_guide">
+            <p>
+              Returns Terra Cognita’s guide to a country: a short description, capital, top
+              exports, a Wikipedia link, and the latest GDP, population, GDP per capita, and life
+              expectancy with world ranks. Also accepts a subdivision, which returns the country’s
+              guide, and World Bank groups such as World or Sub-Saharan Africa. Read-only.
+            </p>
+            <ParamTable rows={[
+              ['place', 'string', 'required', 'A country, subdivision, or World Bank group. 1 to 200 characters.'],
+              ['history', 'boolean', 'false', 'Include every year of each figure.']
+            ]} />
+            <pre>{`{ "place": "Japan", "history": true }`}</pre>
+            <p>
+              If the place is not recognized, the call fails and suggests using{' '}
+              <code>find_regions</code>.
+            </p>
+          </Section>
+
+          <Section id="data" title="Data sources and licenses">
+            <ul>
+              <li>Geography: Natural Earth, public domain. Present-day countries and first-level subdivisions.</li>
+              <li>World Bank measures: World Development Indicators, retrieved 25 September 2026. CC BY 4.0. World Bank additional terms apply. The figures are a dated snapshot stored with the app.</li>
+              <li>Country profiles: CIA World Factbook via the CC0 factbook.json archive, retrieved 28 September 2026. These are archived profiles.</li>
+              <li>Wikipedia: the country guide returns a link to the article.</li>
+              <li>CSV numbers from an assistant: whatever source the assistant sends. Terra Cognita maps those numbers as given. If no source is given, the map says “not given”.</li>
+            </ul>
+            <p>
+              World Bank maps print their source and license. Keep that credit if you reuse the
+              figures.
+            </p>
+          </Section>
+
+          <Section id="limits" title="Limits">
+            <div className="docs-table-wrap">
+              <table className="docs-table">
+                <thead>
+                  <tr><th>Limit</th><th>Value</th></tr>
+                </thead>
+                <tbody>
+                  <tr><td>Requests to <code>/mcp</code></td><td>120 per address per minute. 600 for each address Claude uses.</td></tr>
+                  <tr><td>Requests to <code>/api/</code> and <code>/mcp</code> together</td><td>100 per address per 10 seconds, at the Cloudflare edge.</td></tr>
+                  <tr><td>Tool calls in one request</td><td>5</td></tr>
+                  <tr><td>CSV in one request</td><td>1 MB across every CSV field, 300 columns in one CSV</td></tr>
+                  <tr><td>Maps saved</td><td>20 per address per minute. 300 for each address Claude uses.</td></tr>
+                  <tr><td>Maps saved each day</td><td>100 maps or 40 MB per address. 3,000 maps or 250 MB for everyone, with a separate allowance of that size for Claude.</td></tr>
+                  <tr><td>Rendered files each day</td><td>20 per address. 100 files or 400 MB for everyone, with a separate allowance of that size for Claude.</td></tr>
+                  <tr><td>One rendered file</td><td>100 seconds, 24 MB</td></tr>
+                  <tr><td>Map kept</td><td>At least a year after it was last opened</td></tr>
+                  <tr><td>Rendered file kept</td><td>7 days</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <p>
+              Per-minute limits are approximate and count separately in each Cloudflare location.
+              When a daily limit is reached, new maps or files wait until the next day. Maps
+              already saved still open. When a rendered export is refused, open the map and use
+              its Export panel.
+            </p>
+          </Section>
+
+          <Section id="privacy" title="Privacy">
+            <p>
+              The server needs no account. The assistant sends the tool arguments you asked for,
+              including any CSV, title, and source. Terra Cognita stores the saved map, its data,
+              and the request used to make it, so <code>update_map</code> can change it later.
+              Opening the map returns the map itself.
+            </p>
+            <p>
+              Anyone with a map link can open the map and download its data. A view-only link
+              hides editing controls. Saved maps stay until they expire.
+            </p>
+            <p>
+              To count daily limits, the server keeps the caller’s address until the next day.
+              An IPv6 address counts as its whole /64. Claude’s users share a few addresses, so
+              those addresses have a larger allowance and are counted as one pool.
+            </p>
+            <p className="callout">
+              Send only information you are willing to store on the server and share by link.
+            </p>
+          </Section>
+
+          <Section id="versioning" title="Versioning">
+            <p>
+              The server reports version <code>1.1.0</code> in its MCP <code>serverInfo</code>.
+              Saved maps stay at share format <code>v: 1</code>. New optional fields are omitted
+              when empty, so an older map still opens.
+            </p>
+            <p>
+              Tool names have stayed the same as tools were added. A client that cached an older
+              tool list should refresh it. In ChatGPT, a workspace admin may need to refresh the
+              plugin’s tools after a server change. If you connected before 30 December 2026,
+              remove the connector and add it again to pick up the logo and the newer tools.
+            </p>
+            <p>
+              Changes are listed in the project <a href="https://github.com/magnaoperacc/terra-cognita/blob/main/CHANGELOG.md" target="_blank" rel="noopener noreferrer">change log</a>.
+            </p>
+          </Section>
+
+          <Section id="troubleshooting" title="Troubleshooting">
+            <dl className="faq">
+              <dt>The client cannot connect.</dt>
+              <dd>Use <code>{ENDPOINT}</code> with Streamable HTTP or HTTP, and no authentication. A browser visit to that address opens the Support page. Confirm the client can reach a public HTTPS URL on port 443.</dd>
+
+              <dt>ChatGPT opens this site instead of connecting.</dt>
+              <dd>The address was pasted into a chat. Add it as a custom MCP server from Plugins, then turn the plugin on in a new chat.</dd>
+
+              <dt>The assistant cannot see the new tools or the logo.</dt>
+              <dd>Remove the connector and add it again. In ChatGPT, refresh the plugin’s tool list if your workspace uses a frozen snapshot.</dd>
+
+              <dt>The map does not appear beside the chat.</dt>
+              <dd>Open the link in the reply. MCP Apps support depends on the assistant, the plan, and the app.</dd>
+
+              <dt>Some places are missing from the map.</dt>
+              <dd>The names were not recognized, or a name could mean more than one place. Call <code>find_regions</code>, fix the names, then call <code>update_map</code> with the corrected CSV.</dd>
+
+              <dt>The assistant says it cannot save a map or make a file.</dt>
+              <dd>A per-minute or daily limit was reached. Wait a minute, or try again tomorrow. For a file, open the map and use Export.</dd>
+
+              <dt>A map link no longer opens.</dt>
+              <dd>A saved map is deleted after at least a year without being opened. Ask for a new map.</dd>
+
+              <dt>A download link no longer works.</dt>
+              <dd>Rendered files are deleted after 7 days. Export the file again, or export it from the map.</dd>
+
+              <dt>The numbers look wrong.</dt>
+              <dd>Check the source beside the map. For a CSV, that source is what the assistant reported. World Bank maps use the dated snapshot named in the reply.</dd>
+            </dl>
+          </Section>
+        </div>
+      </div>
+    </SitePage>
+  );
+}

@@ -6,6 +6,8 @@ What changed in Terra Cognita and the Terra Cognita MCP, newest first. Dates are
 
 ### Added
 
+- Full MCP documentation at `/docs/mcp`, with setup for the clients the server supports and a reference for every tool. The Support page and the README link to it.
+
 - **Maps open beside the chat.** With the Terra Cognita MCP, a new or changed map opens in Claude's side panel, and in ChatGPT on the full screen, where the plan and app support it. Every map still comes with its link.
 - **The MCP can do what the app can.** Assistants can now set map colors, theme, layers, globe rotation, numbers on the map and timeline speed; put several yearly measures in one map; add calculated fields, points and colors for single places; compare two World Bank measures; and make editable links.
 - **Files from an assistant.** Ask for a PNG, JPEG, GIF, WebM, pixel map, offline web page, CSV or project file. Files other than data are deleted after a week, and there is a daily limit.

@@ -190,6 +190,7 @@
   border-radius: var(--cu-radius-sm);
   font-family: var(--cd-font-data);
   font-size: 0.9em;
+  overflow-wrap: anywhere;
 }
 .prose pre {
   padding: var(--cu-space-4);
@@ -207,6 +208,20 @@
   background: var(--cd-surface);
   border-radius: 0 var(--cu-radius-md) var(--cu-radius-md) 0;
 }
+.docs-table-wrap { overflow-x: auto; margin: var(--cu-space-4) 0; }
+.docs-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--cu-text-sm);
+}
+.docs-table th, .docs-table td {
+  padding: var(--cu-space-2) var(--cu-space-3);
+  border-bottom: var(--cu-border-width) solid var(--cd-border);
+  text-align: left;
+  vertical-align: top;
+}
+.docs-table th { font-weight: var(--cu-font-weight-semibold); }
+.docs-table td:first-child code { overflow-wrap: normal; white-space: nowrap; }
 
 /* --- home ------------------------------------------------------------------- */
 /* Two columns, so the headline and the globe can never share a pixel at any

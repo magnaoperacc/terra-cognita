@@ -58,7 +58,7 @@
         var override = null;
         if (!window.__TC_EXPORT__) try { override = new URLSearchParams(location.search).get('p'); } catch (_) {}
         if (override) path = override.replace(/\/+$/, '') || '/';
-        root.dataset.page = (path === '/' || path === '/about' || path === '/support') ? 'site' : 'app';
+        root.dataset.page = (path === '/' || path === '/about' || path === '/support' || path === '/docs/mcp') ? 'site' : 'app';
       })();
     </script>
   </head>

@@ -43,8 +43,8 @@ npm run verify:offline
 - Share links are short: the map is saved on the server and the link carries its id. It includes the area of focus and the year on screen. They do not carry the camera: zoom, pan, and globe position start fresh for the recipient unless a focus frames them. View-only links hide editing controls but are an interface restriction, not encryption.
 - A shared timeline is interactive by default — the dock opens on arrival and the recipient can play, scrub, set the frame rate, and toggle the value labels — or the sharer can withhold the controls and hand over one year. A view-only link always locks the data, the measure shown, its color scale, the projection, the map colors, and the layers.
 - Interactive map export: one view-only HTML file holding the current map, its data, and the geography it needs, which opens anywhere without a connection on the view it was left on. Its viewer can also change the projection, layers, and measure, which a view-only link locks.
-- An MCP server at `/mcp`, so Claude and other AI assistants can make maps from the user's data or a World Bank measure, with every setting the app has, change them, export files and look up country guides. The map opens beside the chat where the assistant supports MCP Apps, and a short link always comes with it. No account is needed.
-- Hosted pages: `/`, `/app`, `/about`, and `/support`, plus the password-protected `/admin`. The workspace links to `/support`. The hash is reserved for share links.
+- An MCP server at `/mcp`, so Claude and other AI assistants can make maps from the user's data or a World Bank measure, change them, export files and look up country guides. Historical borders stay an app setting. The map opens beside the chat where the assistant supports MCP Apps, and a short link always comes with it. No account is needed. Setup and the tool reference are at [`/docs/mcp`](https://terracognita.magnaopera.cc/docs/mcp).
+- Hosted pages: `/`, `/app`, `/about`, `/support`, and `/docs/mcp`, plus the password-protected `/admin`. The workspace links to `/support`. The hash is reserved for share links.
 - Present-day geography, except that a country timeline of your own can opt in to the borders of each year from 1900. Older projects and links that used a removed workspace still open.
 
 ## Code map
@@ -65,6 +65,7 @@ npm run verify:offline
 | MCP server and saved maps | `worker/`, `scripts/mcp-data.mjs`, `wrangler.jsonc`, `src/savedMap.js` |
 | Country names and codes | `src/regionNames.js`, `buildMatcher` in `src/parsers.js` |
 | Site and routing | `src/Root.jsx`, `src/router.js`, `src/site/` |
+| MCP documentation | `src/site/McpDocs.jsx`, served at `/docs/mcp` |
 | Brand and theme | `src/brand/`, `src/site/Brand.jsx`, `src/palette.js`, `src/favicon.js` |
 | Offline build and exported-map viewer | `scripts/build-offline.mjs`, `scripts/verify-offline.mjs`, `scripts/viewer-shell.mjs` |
 
@@ -210,6 +211,12 @@ The intentional exception is `src/palette.js`. WebGL materials, SVG attributes, 
 `npm test` runs every `tests/*.test.mjs` suite: searchable dropdowns, World Bank data, projects from the removed History workspace, country insights, region names, the MCP server through a real client, its settings, exports and embedded map, the admin server, feature flags, pixel maps, choropleths, timelines, historical borders, labels, focus, the landing globe, geography, globe geometry, CSV parsing, undo and redo, saved maps and the move from older projects, share validation, view-only locks, interactive HTML export, and region picking. The geometry suite checks area, world coverage, shared-edge subdivision, layer placement, border alignment, lakes, and open-water spill. Run the complete command set above after changes affecting data, rendering, export, branding, or offline packaging.
 
 `npm run test:browser` checks saving, moving, sharing and exporting maps in Chromium. It needs Playwright, which is not a dependency, so CI does not run it.
+
+## MCP server
+
+The hosted MCP endpoint is `https://terracognita.magnaopera.cc/mcp`. It uses Streamable HTTP, needs no authentication, and exposes `find_regions`, `list_indicators`, `create_map`, `update_map`, `export_map`, and `country_guide`. Full setup steps, tool parameters, limits, and licenses are on the [MCP documentation page](https://terracognita.magnaopera.cc/docs/mcp). The Support page keeps a short ChatGPT quick start that links there.
+
+To run the server locally, `npm run build`, then `npx wrangler dev`, and connect a client to the Wrangler URL with `/mcp` added.
 
 ## Password-protected admin portal
 
