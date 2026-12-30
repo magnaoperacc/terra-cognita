@@ -45,6 +45,7 @@
     "@vitejs/plugin-react": "^4.3.4",
     "eslint": "^9.39.5",
     "eslint-plugin-react-hooks": "^5.2.0",
+    "fake-indexeddb": "^6.2.9",
     "polygon-clipping": "^0.15.7",
     "topojson-server": "^3.0.1",
     "topojson-simplify": "^3.0.3",
