@@ -38,7 +38,7 @@ const FEATURES = [
   },
   {
     title: 'Ask an AI assistant',
-    body: 'Connect Claude, or another assistant that supports MCP, and ask for a map. It replies with a link you can open and edit.'
+    body: 'Connect Claude, or another assistant that supports MCP, and ask for a map. It opens beside the chat where the assistant allows it, with a link you can open and share.'
   },
   {
     title: 'You choose what is shared',

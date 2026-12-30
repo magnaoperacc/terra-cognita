@@ -4,6 +4,7 @@ import { createMcpHandler } from '@modelcontextprotocol/server';
 import { MapError } from './buildMap.js';
 import { createServer } from './server.js';
 import { callerKey, isClaude, within } from './caller.js';
+import { exportFile } from './exports.js';
 import { mapsApi, saveMap } from './maps.js';
 
 export { SaveBudget } from './budget.js';
@@ -26,7 +27,9 @@ export default {
     const url = new URL(request.url);
     const waitUntil = (promise) => ctx.waitUntil(promise);
 
-    if (/^\/api\/maps(\/|$)/.test(url.pathname)) return mapsApi(request, env, waitUntil);
+    const loadRegions = (detail) => dataFile(env, `${detail}.json`);
+
+    if (/^\/api\/(maps|exports)(\/|$)/.test(url.pathname)) return mapsApi(request, env, waitUntil, loadRegions);
 
     if (url.pathname === '/mcp') {
       // A person who opens the connector address in a browser gets the instructions.
@@ -37,10 +40,12 @@ export default {
       if (!await within(env.MCP_LIMIT, address, claude ? 1 : 5)) {
         return Response.json({ jsonrpc: '2.0', id: null, error: { code: -32000, message: 'Too many requests. Wait a minute, then try again.' } }, { status: 429, headers: { 'Retry-After': '60' } });
       }
+      const caller = claude ? { pool: 'claude' } : { pool: 'web', address };
       const { fetch } = createMcpHandler(() => createServer({
         // Without its budget, saving would have no ceiling, so it is off.
         store: env.BUDGET && env.MAPS, origin: url.origin, waitUntil,
-        loadRegions: (detail) => dataFile(env, `${detail}.json`),
+        loadRegions,
+        loadGuides: () => dataFile(env, 'guides.json'),
         loadMeasures: () => dataFile(env, 'measures.json'),
         loadMeasure: async (code) => {
           const known = (await dataFile(env, 'measures.json')).map((measure) => measure.code);
@@ -48,7 +53,8 @@ export default {
           return dataFile(env, `${code}.json`);
         },
         allowSave: () => within(claude ? env.SAVE_LIMIT : env.SHARE_LIMIT, address),
-        saveMap: (map) => saveMap(env, map, claude ? { pool: 'claude' } : { pool: 'web', address })
+        saveMap: (map) => saveMap(env, map, caller),
+        exportFile: (id, options) => exportFile(env, { origin: url.origin, id, options, caller })
       }), { onerror: (error) => console.error(error) });
       return fetch(request);
     }
