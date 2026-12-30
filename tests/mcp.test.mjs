@@ -50,12 +50,12 @@ const refuse = async (args, pattern, tool = 'create_map') => { const { text, fai
 
 {
   const { tools } = await client.listTools();
-  assert.deepEqual(tools.map((tool) => tool.name).sort(), ['country_guide', 'create_map', 'export_map', 'find_regions', 'list_indicators', 'update_map']);
+  assert.deepEqual(tools.map((tool) => tool.name).sort(), ['country_guide', 'create_history_map', 'create_map', 'export_map', 'find_historical_states', 'find_regions', 'list_indicators', 'update_history_map', 'update_map']);
   for (const tool of tools) {
     assert(tool.title && tool.description, tool.name);
     assert.equal(typeof tool.annotations.readOnlyHint, 'boolean'); assert.equal(tool.annotations.destructiveHint, false);
   }
-  console.log('PASS a real MCP client connects and lists six titled, annotated tools');
+  console.log('PASS a real MCP client connects and lists nine titled, annotated tools');
 }
 {
   const { text, map } = await make({ title: 'Coffee', csv: 'country,Coffee (kg),Tea (kg)\nFinland,12,1\nUnited States,4.2,0.2\nUK,2.8,1.9\nAtlantis,9,9', source: 'Survey' });
@@ -154,7 +154,7 @@ const refuse = async (args, pattern, tool = 'create_map') => { const { text, fai
 }
 {
   const check = (await call('find_regions', { names: ['US', 'Korea', 'Zzz'] })).text;
-  assert.match(check, /Recognized 1 of 3/); assert.match(check, /Korea: did you mean [^\n]*South Korea/); assert.match(check, /US = United States of America \(USA\)/);
+  assert.match(check, /Recognized 1 of 3/); assert.match(check, /Korea = Korea, a former state[^\n]*did you mean [^\n]*South Korea/); assert.match(check, /US = United States of America \(USA\)/);
   const india = (await call('find_regions', { country: 'India' })).text;
   assert.match(india, /36 subdivisions/); assert.match(india, /Kerala, India \(IN-KL\)/);
   console.log('PASS names are checked, suggested and listed');

@@ -11,6 +11,9 @@
   },
   // Maps behind share links, from the app and the MCP server. The first deployment creates the namespace.
   "kv_namespaces": [{ "binding": "MAPS" }],
+  // Terra Historica's Worker, for the history tools of the Terra Suite MCP server.
+  // Its HistoryMaps entrypoint has to be deployed before this Worker can be.
+  "services": [{ "binding": "HISTORICA", "service": "terra-historica", "entrypoint": "HistoryMaps" }],
   // Makes image, animation and HTML files from maps: worker/exports.js.
   "browser": { "binding": "BROWSER" },
   // Counts what saving and exporting cost, so that nobody can run up a bill: worker/budget.js.

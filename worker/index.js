@@ -45,6 +45,7 @@ export default {
         // Without its budget, saving would have no ceiling, so it is off.
         store: env.BUDGET && env.MAPS, origin: url.origin, waitUntil,
         loadRegions,
+        loadFormer: () => dataFile(env, 'former-states.json'),
         loadGuides: () => dataFile(env, 'guides.json'),
         loadMeasures: () => dataFile(env, 'measures.json'),
         loadMeasure: async (code) => {
@@ -54,7 +55,13 @@ export default {
         },
         allowSave: () => within(claude ? env.SAVE_LIMIT : env.SHARE_LIMIT, address),
         saveMap: (map) => saveMap(env, map, caller),
-        exportFile: (id, options) => exportFile(env, { origin: url.origin, id, options, caller })
+        exportFile: (map, options) => exportFile(env, { origin: url.origin, map, options, caller }),
+        // Terra Historica counts what this caller saves against its own daily budget.
+        historica: env.HISTORICA && {
+          create: (spec) => env.HISTORICA.create(spec, caller), change: (id, changes, remove) => env.HISTORICA.change(id, changes, remove, caller),
+          lookUp: (query) => env.HISTORICA.lookUp(query), open: (id) => env.HISTORICA.open(id)
+        },
+        historyOrigin: env.HISTORICA_ORIGIN
       }), { onerror: (error) => console.error(error) });
       return fetch(request);
     }

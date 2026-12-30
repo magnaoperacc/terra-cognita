@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { mcpData } from '../scripts/mcp-data.mjs';
 import { decodeState, encodeState, sanitizePayload } from '../src/share.js';
+import { showsBorders } from '../src/workspace.js';
 import { budgetBinding } from './cloudflare.mjs';
 
 const { default: worker } = await import('../worker/index.js');
@@ -81,6 +82,45 @@ const csv = 'c,GDP,People\nFrance,10,2\nSpain,20,5\nItaly,30,3', yearly = 'Popul
   await refuse({ csv, more_csv: [yearly] }, /yearly/); await refuse({ csv: yearly, more_csv: [yearly] }, /different from the others/);
   await refuse({ csv: yearly, more_csv: [`X,2020,2021\n${'France,1,2'.padEnd(999_985)}`] }, /at most 1 MB/);
   console.log('PASS several yearly measures in one map');
+}
+{
+  // "Changing borders": each year drawn with the borders of that year.
+  const cold = 'Population,1980,1991,2000\nUSSR,265,290,\nRussia,139,148,147\nFrance,55,58,61\nEast Germany,17,,';
+  const drawn = await make({ csv: cold, historical_borders: true, focus: 'Soviet Union', place_colors: { 'East Germany': '#ff0000' }, year: 1980 });
+  assert.equal(drawn.map.timeline.borders, true); assert.equal(showsBorders(drawn.map), true); assert.equal(drawn.map.detail, 'countries');
+  assert.deepEqual(drawn.map.timeline.values['past:soviet-union'], { 1980: '265', 1991: '290' }); assert.equal(drawn.map.data['past:east-germany'].color, '#ff0000');
+  assert.equal(drawn.map.focus.key, 'past:soviet-union'); assert.equal(drawn.map.focus.name, 'Soviet Union');
+  assert.match(drawn.text, /borders of (that|each) year/); assert.match(drawn.text, /2 former states/); assert.doesNotMatch(drawn.text, /Not recognized/);
+  const alone = (await make({ csv: 'Steel,1950,1960\nUSSR,27,65\nCzechoslovakia,3,7', historical_borders: true })).map;
+  assert.equal(Object.keys(alone.timeline.values).length, 2, 'a timeline of former states alone');
+  // Off by default, as in the app, but never silently.
+  const plain = await make({ csv: cold });
+  assert.notEqual(plain.map.timeline.borders, true); assert.match(plain.text, /USSR, East Germany[^\n]*historical_borders/);
+  const on = await make({ map: plain.url, historical_borders: true }, 'update_map'); assert.equal(on.map.timeline.borders, true); assert.match(on.text, /2 former states/);
+  assert.equal((await make({ map: on.url, csv: yearly }, 'update_map')).map.timeline.borders, true, 'newer numbers keep the borders');
+  assert.notEqual((await make({ map: on.url, csv }, 'update_map')).map.timeline.borders, true, 'data without years drops them');
+  assert.notEqual((await make({ map: on.url, remove: ['historical_borders'] }, 'update_map')).map.timeline.borders, true);
+  const more = (await make({ csv: cold, more_csv: ['Cars,1980,1991\nYugoslavia,1,2'], historical_borders: true })).map;
+  assert(more.timeline.series.Cars.values['past:yugoslavia']);
+
+  const bank = (await make({ measure: 'SP.POP.TOTL', from_year: 1960, to_year: 2000, historical_borders: true })).map;
+  assert.equal(showsBorders(bank), true); assert.equal(bank.sources.series[bank.timeline.label].kind, 'world-bank', 'its credit stays');
+  assert.equal(showsBorders((await make({ measure: 'NY.GDP.MKTP.CD', compare_with: 'SP.POP.TOTL', comparison: 'calculate', from_year: 1990, to_year: 1992, historical_borders: true })).map), true);
+  await refuse({ measure: 'NY.GDP.MKTP.CD', compare_with: 'SP.POP.TOTL', historical_borders: true }, /historical_borders.*comparison/s);
+  await refuse({ csv, historical_borders: true }, /historical_borders needs years/); await refuse({ csv: 'P,1800,1810\nFrance,1,2\nSpain,2,3', historical_borders: true }, /1900 to 2026/);
+  await refuse({ csv: 'P,2000,2001\nTexas,1,2\nOhio,2,3', historical_borders: true }, /countries/); await refuse({ csv: cold, detail: 'provinces', historical_borders: true }, /countries/);
+
+  // Maps shared from the app, including World Bank ones from Explore.
+  for (const [i, from] of [plain.map, (await make({ measure: 'SP.POP.TOTL', from_year: 1960, to_year: 1970 })).map].entries()) {
+    const id = 'cd'[i].repeat(20); stored.set(id, { value: JSON.stringify({ state: await encodeState(from) }), metadata: { renewed: 9e9 } });
+    const changed = (await make({ map: `${ORIGIN}/app#m=${id}`, historical_borders: true }, 'update_map')).map;
+    assert.equal(showsBorders(changed), true);
+    if (i === 0) assert.equal((await make({ map: `${ORIGIN}/app#m=${id}`, historical_borders: true, focus: 'USSR' }, 'update_map')).map.focus.key, 'past:soviet-union');
+  }
+  const { text: checked } = await call('find_regions', { names: ['USSR', 'France', 'Narnia'] }); assert.match(checked, /USSR = Soviet Union[^\n]*1920[^\n]*1990/); assert.match(checked, /Recognized 1 of 3/); assert.match(checked, /historical_borders/);
+  assert.match((await call('find_regions', { former_states: true })).text, /Austria-Hungary, 1900 to 1918\n[^]*Czechoslovakia, 1919 to 1938, 1947 to 1968, 1991 to 1992/);
+  const { tools } = await client.listTools(); for (const name of ['create_map', 'update_map']) assert.match(tools.find((tool) => tool.name === name).inputSchema.properties.historical_borders.description, /changing borders/i);
+  console.log('PASS timelines with changing borders');
 }
 {
   const { map } = await make({ csv, calculated_fields: [{ name: 'Each', a: 'GDP', b: 'People', operation: 'ratio' }], color_by: 'Each' });

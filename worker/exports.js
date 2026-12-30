@@ -14,7 +14,7 @@ export const FILE_TYPES = { png: 'image/png', jpg: 'image/jpeg', gif: 'image/gif
 
 const decode = (base64) => Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
 
-/** Runs the exporter that src/App.jsx offers at /app?export=1. */
+/** Runs the exporter that src/exportService.js offers at /app?export=1, here and in Terra Historica. */
 async function render(env, url, options) {
   const { default: puppeteer } = await import('@cloudflare/puppeteer');
   let browser;
@@ -42,14 +42,14 @@ async function render(env, url, options) {
   } finally { clearTimeout(timer); await browser.close().catch(() => {}); }
 }
 
-/** Makes a file from a saved map, keeps it for a week and answers `{ url, name, type, size, preview, view }`. */
-export async function exportFile(env, { origin, id, options, caller }) {
+/** Makes a file from the map at the address `map`, in either app, keeps it for a week and answers `{ url, name, type, size, preview, view }`. */
+export async function exportFile(env, { origin, map, options, caller }) {
   const budget = env.BUDGET && env.BUDGET.getByName('maps');
   // `RENDER` stands in for the browser in tests.
-  if (!budget || !env.MAPS || !(env.BROWSER || env.RENDER)) throw new MapError('This copy of Terra Cognita cannot make files. Open the map and use its Export panel.');
+  if (!budget || !env.MAPS || !(env.BROWSER || env.RENDER)) throw new MapError('This copy of Terra Suite cannot make files. Open the map and use its Export panel.');
   const full = 'No more files can be made today. Open the map and use its Export panel instead.';
   if (!await budget.reserveExport({ ...caller, runs: 1, bytes: 0 })) throw new MapError(full);
-  const file = await (env.RENDER || render)(env, `${origin}/app?export=1#m=${id}`, options);
+  const file = await (env.RENDER || render)(env, map, options);
   if (!await budget.reserveExport({ ...caller, runs: 0, bytes: file.bytes.byteLength })) throw new MapError(full);
   const key = newId(), extension = file.name.split('.').at(-1);
   await env.MAPS.put(`file:${key}`, file.bytes, { expirationTtl: KEEP_DAYS * 86400, metadata: { name: file.name } });
