@@ -120,6 +120,10 @@ export default function McpDocs({ path }) {
               the chat.
             </p>
             <p>
+              Historical borders for a country timeline are an app setting in Create. The MCP
+              has no parameter for that option, and maps it makes use present-day geography.
+            </p>
+            <p>
               After <code>create_map</code> or <code>update_map</code>, Claude can open the map in
               its side panel, and ChatGPT can open it full screen, where the plan and app support
               MCP Apps. Every map also comes with a link. In assistants that cannot show the map

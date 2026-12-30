@@ -10,6 +10,8 @@ import { useStore, set } from './store.js';
 import { ALT, DETAIL, RENDER_ORDER, buildLines, buildPoints, buildSurface, graticuleGeometries, paintRange } from './globeLayers.js';
 import { buildRegionIndex } from './pick.js';
 import { outlineGeometry } from './mapProjections.js';
+import { borderOutline } from './borders/coast.js';
+import { createLandPaint, frameBorders } from './borders/globe.js';
 import { boxBounds, boxOutline, dimBorderColor, focusCamera, globeBox, shouldAnimate } from './focus.js';
 
 // Layers are ordered by ALT, one 10 m rung apart, which is small enough that a
@@ -52,7 +54,12 @@ function disposeObject(object) {
   object.material?.dispose();
 }
 
-function GlobeView({ regions, rivers, lakes, onSelect, onHover, colorForRegion, focusKey, focusBox, drawing, onDrawn, apiRef }) {
+function lazy(build) {
+  let fn = null;
+  return (...args) => (fn ||= build())(...args);
+}
+
+function GlobeView({ regions, frame = null, land = null, landRegions = regions, rivers, lakes, onSelect, onHover, colorForRegion, focusKey, focusBox, drawing, onDrawn, apiRef }) {
   const onRegionKey = useRegionKeyboard(regions, onHover, onSelect);
   const elRef = useRef(null);
   const globeRef = useRef(null);
@@ -67,7 +74,7 @@ function GlobeView({ regions, rivers, lakes, onSelect, onHover, colorForRegion, 
   const locateRef = useRef(null);         // client x, y -> [lng, lat], or null off the globe
   const flightTargetRef = useRef(null);   // camera a focus flight is heading for
 
-  const { theme, mapColors, layers, selection, rotationsPerMinute, view, points } = useStore((s) => s);
+  const { theme, mapColors, layers, selection, rotationsPerMinute, view, points, playing } = useStore((s) => s);
   const pal = getMapPalette(theme, mapColors);
   // Same treatment as the 2D map: borders across the dimmed area recede with it.
   const borderColor = dimBorderColor(pal, !!focusKey || !!focusBox);
@@ -76,12 +83,18 @@ function GlobeView({ regions, rivers, lakes, onSelect, onHover, colorForRegion, 
   const colorsRef = useRef(null);
   colorsRef.current = { ...pal, borderColor };
 
-  const lookupRegion = useMemo(() => buildRegionIndex(regions), [regions]);
+  // Historical territories are painted over present-day land: the mesh stays
+  // the same in every year and only its paint and border lines change.
+  const surfaceRegions = frame ? landRegions : regions;
+  const paintRef = useRef(null);
+  // Built on the first look, because playback replaces it several times a second.
+  const lookupRegion = useMemo(() => lazy(() => buildRegionIndex(regions)), [regions]);
+  const lookupLand = useMemo(() => (frame ? lazy(() => buildRegionIndex(landRegions)) : null), [!frame, landRegions]); // eslint-disable-line react-hooks/exhaustive-deps
   const lookupLake = useMemo(
     () => (lakes ? buildRegionIndex(lakes.features.map((feature) => ({ feature }))) : null),
     [lakes]
   );
-  stateRef.current = { regions, lakes, lookupRegion, lookupLake, showLakes: layers.lakes, onSelect, onHover };
+  stateRef.current = { regions, lakes, lookupRegion, lookupLand, lookupLake, showLakes: layers.lakes, onSelect, onHover };
 
   // globe.gl attaches its ThreeGlobe object to the scene through a deferred
   // Kapsule update, so it can still be missing when the first dataset resolves.
@@ -183,6 +196,7 @@ function GlobeView({ regions, rivers, lakes, onSelect, onHover, colorForRegion, 
         const lakeIndex = S.lookupLake(lng, lat);
         if (lakeIndex >= 0) return { lake: S.lakes.features[lakeIndex].properties || {} };
       }
+      if (S.lookupLand && S.lookupLand(lng, lat) < 0) return null;
       const index = S.lookupRegion(lng, lat);
       return index < 0 ? null : S.regions[index];
     };
@@ -389,32 +403,52 @@ function GlobeView({ regions, rivers, lakes, onSelect, onHover, colorForRegion, 
   useEffect(() => {
     const globe = globeRef.current;
     if (!globe) return;
-    if (!regions.length) {
+    paintRef.current?.dispose();
+    paintRef.current = null;
+    if (!surfaceRegions.length) {
       rangesRef.current = null;
       setLayer('land', null);
       return;
     }
     const radius = globe.getGlobeRadius();
-    const surface = buildSurface(regions.map((r) => r.feature), radius, ALT.land, DETAIL.land);
+    const surface = buildSurface(surfaceRegions.map((r) => r.feature), radius, ALT.land, DETAIL.land);
     rangesRef.current = surface?.ranges || null;
-    setLayer('land', surface && surfaceObject(surface.geometry, new MeshBasicMaterial({ vertexColors: true, depthFunc: LessEqualDepth }), RENDER_ORDER.land));
-  }, [regions, setLayer]);
+    const material = new MeshBasicMaterial({ vertexColors: true, depthFunc: LessEqualDepth });
+    if (frame) paintRef.current = createLandPaint(material);
+    setLayer('land', surface && surfaceObject(surface.geometry, material, RENDER_ORDER.land));
+  }, [surfaceRegions, !frame, setLayer]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => () => paintRef.current?.dispose(), []);
+
+  // The present-day coast, under historical borders.
+  useEffect(() => {
+    const globe = globeRef.current;
+    if (!globe) return;
+    const coast = frame && land ? buildLines([outlineGeometry(land)], globe.getGlobeRadius(), ALT.borders, DETAIL.land.densify) : null;
+    setLayer('coast', coast && lineObject(coast, colorsRef.current.borderColor, RENDER_ORDER.borders));
+  }, [!frame, land, setLayer]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const globe = globeRef.current;
     if (!globe) return;
-    const borders = buildLines(regions.map((r) => outlineGeometry(r.feature.geometry)), globe.getGlobeRadius(), ALT.borders, DETAIL.land.densify);
+    const borders = frame ? frameBorders(frame, globe.getGlobeRadius()) : buildLines(regions.map((r) => outlineGeometry(r.feature.geometry)), globe.getGlobeRadius(), ALT.borders, DETAIL.land.densify);
     setLayer('borders', borders && lineObject(borders, colorsRef.current.borderColor, RENDER_ORDER.borders));
-  }, [regions, setLayer]);
+  }, [regions, frame, setLayer]);
 
   // --- region colors: rewrite the vertex-color attribute in place ------------
   useEffect(() => {
-    const land = objectsRef.current.land;
+    const mesh = objectsRef.current.land;
     const ranges = rangesRef.current;
-    if (!land || !ranges) return;
-    regions.forEach((region, i) => paintRange(land.geometry, ranges[i], colorForRegion(region.key)));
-    land.geometry.getAttribute('color').needsUpdate = true;
-  }, [regions, colorForRegion]);
+    if (!mesh || !ranges) return;
+    if (frame) {
+      // Half the resolution while the years are moving keeps each upload small.
+      const most = globeRef.current.renderer().capabilities.maxTextureSize;
+      paintRef.current?.paint(frame, colorForRegion, Math.min(playing ? 4096 : 8192, most));
+      return;
+    }
+    regions.forEach((region, i) => paintRange(mesh.geometry, ranges[i], colorForRegion(region.key)));
+    mesh.geometry.getAttribute('color').needsUpdate = true;
+  }, [regions, surfaceRegions, frame, playing, colorForRegion]);
 
   // --- lakes -----------------------------------------------------------------
   useEffect(() => {
@@ -457,10 +491,10 @@ function GlobeView({ regions, rivers, lakes, onSelect, onHover, colorForRegion, 
     if (!globe) return;
     const region = selection ? regions.find((r) => r.key === selection) : null;
     const geometry = region
-      ? buildLines([outlineGeometry(region.feature.geometry)], globe.getGlobeRadius(), ALT.selection, DETAIL.land.densify)
+      ? buildLines([frame ? borderOutline(region, land) : outlineGeometry(region.feature.geometry)], globe.getGlobeRadius(), ALT.selection, DETAIL.land.densify)
       : null;
     setLayer('selection', geometry && lineObject(geometry, colorsRef.current.selectedStroke, RENDER_ORDER.selection));
-  }, [regions, selection, setLayer]);
+  }, [regions, frame, land, selection, setLayer]);
 
   // --- area of focus: one outline, rebuilt only when the focus moves ---------
   // The focused region's *fill* is not touched here. It arrives already correct
@@ -476,13 +510,13 @@ function GlobeView({ regions, rivers, lakes, onSelect, onHover, colorForRegion, 
     if (!globe) return;
     const region = focusKey ? regions.find((r) => r.key === focusKey) : null;
     const outline = region
-      ? outlineGeometry(region.feature.geometry)
+      ? (frame ? borderOutline(region, land) : outlineGeometry(region.feature.geometry))
       : focusBox ? boxOutline(focusBox) : null;
     const geometry = outline
       ? buildLines([outline], globe.getGlobeRadius(), ALT.focus, DETAIL.land.densify)
       : null;
     setLayer('focus', geometry && lineObject(geometry, colorsRef.current.focusStroke, RENDER_ORDER.focus));
-  }, [regions, focusKey, focusBox, setLayer]);
+  }, [regions, frame, land, focusKey, focusBox, setLayer]);
 
   // --- drawing an area -------------------------------------------------------
   // The same rubber band as the 2D map. The area it makes follows meridians and
@@ -549,6 +583,7 @@ function GlobeView({ regions, rivers, lakes, onSelect, onHover, colorForRegion, 
     globe.globeMaterial().color.set(pal.water);
     const o = objectsRef.current;
     o.borders?.material.color.set(borderColor);
+    o.coast?.material.color.set(borderColor);
     o.rivers?.material.color.set(pal.water);
     o.graticule?.material.color.set(pal.graticule);
     o.lakes?.material.color.set(pal.water);

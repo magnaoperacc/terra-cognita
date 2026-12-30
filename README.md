@@ -42,9 +42,9 @@ npm run verify:offline
 - Share links are short: the map is saved on the server and the link carries its id. It includes the area of focus and the year on screen. They carry only the destination on screen, and not the camera: zoom, pan, and globe position start fresh for the recipient unless a focus frames them. View-only links hide editing controls but are an interface restriction, not encryption.
 - A shared timeline is interactive by default — the dock opens on arrival and the recipient can play, scrub, set the frame rate, and toggle the value labels — or the sharer can withhold the controls and hand over one year. A view-only link always locks the data, the measure shown, its color scale, the projection, the map colors, and the layers.
 - Interactive map export: one view-only HTML file holding the current map, its data, and the geography it needs, which opens anywhere without a connection on the view it was left on. Its viewer can also change the projection, layers, and measure, which a view-only link locks.
-- An MCP server at `/mcp`, so Claude and other AI assistants can make maps from the user's data or a World Bank measure, with every setting the app has, change them, export files and look up country guides. The map opens beside the chat where the assistant supports MCP Apps, and a short link always comes with it. No account is needed. Setup and the tool reference are at [`/docs/mcp`](https://terracognita.magnaopera.cc/docs/mcp).
+- An MCP server at `/mcp`, so Claude and other AI assistants can make maps from the user's data or a World Bank measure, change them, export files and look up country guides. Historical borders stay an app setting. The map opens beside the chat where the assistant supports MCP Apps, and a short link always comes with it. No account is needed. Setup and the tool reference are at [`/docs/mcp`](https://terracognita.magnaopera.cc/docs/mcp).
 - Hosted pages: `/`, `/app`, `/about`, `/support`, and `/docs/mcp`, plus the password-protected `/admin`. The workspace links to `/support`. The hash is reserved for share links.
-- Present-day geography only. Older projects and links that used a removed workspace open in Explore or Create.
+- Present-day geography, except that a country timeline in Create can opt in to the borders of each year from 1900. Older projects and links that used a removed workspace open in Explore or Create.
 
 ## Code map
 
@@ -59,6 +59,7 @@ npm run verify:offline
 | Brand lockup | `src/site/Brand.jsx`, `src/site/HeroGlobe.jsx`, `src/site/hero.js` |
 | Sharing and export | `src/share.js`, `src/savedMap.js`, `src/exporter.js`, `src/htmlExport.js`, `src/exportedMap.js` |
 | Geography | `src/geo.js`, `public/data/`, `scripts/prepare-geography.mjs` |
+| Historical borders in timelines | `src/borders/`, `scripts/prepare-borders.mjs`, `data/borders/identities.json` |
 | Admin and feature flags | `server/`, `src/features.js`, `src/featureFlagDefinitions.js` |
 | MCP server and saved maps | `worker/`, `scripts/mcp-data.mjs`, `wrangler.jsonc`, `src/savedMap.js` |
 | Country names and codes | `src/regionNames.js`, `buildMatcher` in `src/parsers.js` |
@@ -111,6 +112,7 @@ Preserve these when extending the app:
 - A region's `iso` and `admin` can be the same string (ISO_A3 and ADM0_A3 usually are). Show codes through `regionCodes()`, which deduplicates them.
 - Units are stored per field in `choropleth.prefixes`, never as one value for the whole map: switching the displayed measure from GDP to Population must not carry a dollar sign onto a population count.
 - `timeline.series` holds every imported measure; `label`/`years`/`values` duplicate whichever is active so that every existing reader sees the shape it always saw. `persist` strips that duplicate on the way out and `normalizeTimeline` rebuilds it on the way in — storing it doubled a fifty-year timeline from 200 KB to 400 KB against an uncompressed quota.
+- Historical borders show only where `showsBorders` in `src/workspace.js` allows: the user's own country timeline, with the option on. The border file loads only then. A state that is one present-day country keeps that country's key, and any other gets a `past:` key, whose values are kept but ignored while the option is off. The Cliopatria credit must stay wherever the borders are drawn or exported.
 - Timeline import is explicit about replacing versus adding, because guessing produced the worst case: re-importing a corrected file whose header cell was blank left the original behind under its old name, and the switcher then offered two measures for one dataset.
 - World Bank indicators are keyed by country, so an indicator is never on screen over subdivision geography. `setDetail` refuses the switch, choosing an indicator returns to National, and undo/redo restore National with one, because the detail level itself is not in the history. A subdivision's guide shows its country's facts under the country's name (`parentCountry` in `src/geo.js`).
 - `switchableFields` in `src/timeline.js` is the single rule for whether the on-map switch appears. It is empty for a loaded timeline and for a single field, so the switch cannot invent a choice — which is how a timeline's placeholder `Value` ended up sitting next to a real column.
@@ -176,6 +178,7 @@ Runtime data is in `public/data/`:
 - `ne_10m_admin_1_states_provinces_sharp.topo.json`: worldwide admin-1 geometry plus whole-country fallbacks.
 - `ne_50m_rivers_lake_centerlines.topo.json`: rivers.
 - `ne_10m_lakes_ranked.topo.json`: Natural Earth lake polygons ranked by spherical area.
+- `borders/since-1900.json`: historical borders, written from a checkout of [Terra Historica](https://github.com/magnaoperacc/terra-historica) by `node scripts/prepare-borders.mjs ../terra-historica`. Its terms are in [DATA-LICENSES.md](DATA-LICENSES.md).
 
 Build-only source files live in `data/source/`. The preparation script uses shared TopoJSON arcs and a common one-millionth-degree quantization grid so borders and layers stay aligned. Recheck microstates and arc sharing when changing this grid.
 
@@ -200,7 +203,7 @@ The intentional exception is `src/palette.js`. WebGL materials, SVG attributes, 
 
 ## Tests
 
-`npm test` runs every `tests/*.test.mjs` suite: searchable dropdowns, World Bank data, workspace destinations, country insights, region names, the MCP server through a real client, its settings, exports and embedded map, the admin server, feature flags, pixel maps, choropleths, timelines, labels, focus, the landing globe, geography, globe geometry, CSV parsing, store persistence/history/projects, share validation, view-only locks, interactive HTML export, and region picking. The geometry suite checks area, world coverage, shared-edge subdivision, layer placement, border alignment, lakes, and open-water spill. Run the complete command set above after changes affecting data, rendering, export, branding, or offline packaging.
+`npm test` runs every `tests/*.test.mjs` suite: searchable dropdowns, World Bank data, workspace destinations, country insights, region names, the MCP server through a real client, its settings, exports and embedded map, the admin server, feature flags, pixel maps, choropleths, timelines, historical borders, labels, focus, the landing globe, geography, globe geometry, CSV parsing, store persistence/history/projects, share validation, view-only locks, interactive HTML export, and region picking. The geometry suite checks area, world coverage, shared-edge subdivision, layer placement, border alignment, lakes, and open-water spill. Run the complete command set above after changes affecting data, rendering, export, branding, or offline packaging.
 
 ## MCP server
 

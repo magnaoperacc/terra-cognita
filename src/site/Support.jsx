@@ -251,6 +251,7 @@ CHN,14687744000000,17820460000000,17881782000000`}</pre>
               <li><strong>Lock color scale</strong> (on by default) fits the ramp to every year at once, so the colours show the data moving. The quantile scale is the exception: it regroups regions each year.</li>
               <li><strong>Show numbers</strong> prints each region’s value for the year on the map.</li>
               <li>The tooltip shows the value for the year you are looking at. If a region has a more recent one, or none for that year, the latest available is listed separately.</li>
+              <li><strong>Historical borders</strong> draws each year from 1900 with the borders of that year. Rows can then name former states such as USSR. A country that did not exist yet is coloured on its present-day land. Off by default, and for country timelines only.</li>
             </ul>
           </Section>
 
@@ -351,10 +352,10 @@ CHN,14687744000000,17820460000000,17881782000000`}</pre>
             </p>
             <p>
               The assistant can map data you give it, or the World Bank
-              measures in <strong>Explore</strong>, and can set anything you could set in the app:
-              colors, labels, timelines, calculated fields, comparisons, layers, the globe and an area
-              of focus. It can also look up a country&rsquo;s guide and check which place names Terra
-              Cognita recognizes.
+              measures in <strong>Explore</strong>, and can set colors, labels, timelines, calculated
+              fields, comparisons, layers, the globe and an area of focus. Historical borders stay
+              an app setting. It can also look up a country&rsquo;s guide and check which place names
+              Terra Cognita recognizes.
             </p>
             <h3>Seeing the map</h3>
             <p>
