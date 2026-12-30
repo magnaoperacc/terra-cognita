@@ -15,6 +15,10 @@ What changed in Terra Cognita and the Terra Cognita MCP, newest first. Dates are
 - Assistants can change how a map shared from the app looks.
 - The MCP sends the Terra Cognita logo. Connect it again to see it, in assistants that show one.
 
+### Fixed
+
+- Historical borders: Russia no longer stops at 180°, Cape Dezhnev is no longer drawn as part of Alaska, and land on the shores of large lakes is no longer blank.
+
 ## December 29, 2026
 
 ### Added
