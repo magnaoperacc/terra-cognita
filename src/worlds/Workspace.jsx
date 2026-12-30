@@ -5,13 +5,13 @@ import NewWorld from '../NewWorld.jsx';
 import { loadSavedMap } from '../savedMap.js';
 import { applySavedTheme, set } from '../store.js';
 import { WorkPanel } from '../ui/panels/WorkPanel.jsx';
-import { APP, isLocked, localStore } from './app.js';
+import { APP, isExporting, isLocked, localStore } from './app.js';
 import { addWorlds, openProjectText, worldsIn } from './files.js';
 import { createWorld, listDeleted, listWorlds, onLibraryChange, purgeDeleted, readDraft } from './library.js';
 import { migrateProjects } from './migrate.js';
 import { currentRoute, go, goQuietly, onRoute, replaceRoute } from './route.js';
 import { abandonWorld, closeWorld, conflictName, keepAsWorld, openEarth, openFresh, openWorld, rescueUnsaved } from './session.js';
-import { openShared } from './shared.js';
+import { openShared, RETIRED } from './shared.js';
 import { downloadOpenWorld } from './WorldBar.jsx';
 import { WorldsScreen } from './WorldsScreen.jsx';
 import './worlds.css';
@@ -92,7 +92,8 @@ export default function Workspace() {
       if (route.screen === 'link') {
         const payload = await loadSavedMap(route.id);
         if (!current()) return;
-        if (payload.viewOnly) { openShared(payload); put({ message: payload.retiredHistory ? RETIRED : '' }); return; }
+        // A file is being made of it on the server, where it is only looked at.
+        if (payload.viewOnly || isExporting()) { put(openShared(payload)); return; }
         const [first] = await accept(route.id, payload);
         if (!current()) return;
         // A reload now opens the world that was made, rather than making another.
@@ -114,7 +115,10 @@ export default function Workspace() {
         return;
       }
       await list();
-    } catch (error) { await list(`Could not open that: ${error.message}.`); }
+    } catch (error) {
+      if (isExporting()) { put({ problem: error.message }); return; }
+      await list(`Could not open that: ${error.message}.`);
+    }
   }, []);
 
   useEffect(() => {
@@ -177,7 +181,7 @@ export default function Workspace() {
     {screen === 'damaged' && <main className="error-card" role="alert"><h1>This map could not be opened</h1><p>This map file is damaged. Ask for a new copy.</p></main>}
     {screen === 'list' && <WorldsScreen unreadable={moved.unreadable} moveFailed={!!moved.failed} notice={view.notice} say={say} />}
     {screen === 'new' && <NewWorld key={key} first={view.first} row={view.row} draft={view.draft} picture={view.picture} onBlank={startBlank} onFile={openFile} onFinished={openNow} onUnsaved={(world) => enterFresh({ ...world, unsaved: true })} enterFresh={enterFresh} say={say} />}
-    {['world', 'earth', 'link', 'admin'].includes(screen) && <App key={key} file={view.file} message={view.message} onProject={openProject} onStartCSV={startFromCSV} onPicture={startFromPicture} onKeepCopy={keepCopy} onLoadNewer={loadNewer} />}
+    {['world', 'earth', 'link', 'admin'].includes(screen) && <App key={key} file={view.file} message={view.message} problem={view.problem} fellBack={view.fellBack} onProject={openProject} onStartCSV={startFromCSV} onPicture={startFromPicture} onKeepCopy={keepCopy} onLoadNewer={loadNewer} />}
     {leaving && <WorkPanel title="These changes are not saved" className="share-warning" onClose={() => setLeaving(null)}>
       <p>Your last changes to this {APP.noun} could not be saved in this browser. Leaving now loses them.</p>
       <div className="inline-actions">
@@ -191,5 +195,3 @@ export default function Workspace() {
     </div>}
   </>;
 }
-
-const RETIRED = 'This map used a workspace that is no longer available. Showing present-day geography.';

@@ -1,5 +1,9 @@
 import { fromBase64Url } from '../src/share.js';
+import { decodeState } from '../src/share.js';
+import { dataToCSV } from '../src/parsers.js';
+import { observationCSV } from '../src/worldBank.js';
 import { callerKey, within } from './caller.js';
+import { FILE_TYPES, serveExport } from './exports.js';
 
 // Saved maps. Each is written once and never changed, so a link keeps showing
 // what it showed when it was sent; editing a map saves a new one.
@@ -14,7 +18,7 @@ const ALPHABET = 'abcdefghijkmnpqrstuvwxyz23456789';
 export const MAP_ID = /^[a-km-np-z2-9]{20}$/;
 
 /** 100 random bits, in letters and digits that survive being read aloud or auto-linked. */
-function newId() {
+export function newId() {
   return [...crypto.getRandomValues(new Uint8Array(20))].map((byte) => ALPHABET[byte & 31]).join('');
 }
 
@@ -82,14 +86,34 @@ async function isMap(state) {
   } catch { return false; }
 }
 
-/** `POST /api/maps` saves an encoded map and answers `{ id }`; `GET /api/maps/<id>` answers `{ state }`. */
-export async function mapsApi(request, env, waitUntil) {
-  const url = new URL(request.url), id = url.pathname.match(/^\/api\/maps\/([^/]+)$/)?.[1];
-  if (id) {
+/** A saved map's data as a CSV, or the whole map as a project the app can import. */
+async function dataFile(saved, extension, loadRegions) {
+  const { viewOnly, staticTimeline, ...map } = await decodeState(saved.state);
+  const name = (map.meta?.title || 'terra-cognita').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').slice(0, 80) || 'terra-cognita';
+  const text = extension === 'json' ? JSON.stringify(map, null, 2)
+    : map.timeline?.years?.length ? observationCSV(map) : dataToCSV(map.data || {}, await loadRegions(map.detail === 'provinces' ? 'provinces' : 'countries'));
+  return new Response(text, { headers: {
+    'Content-Type': extension === 'json' ? 'application/json' : 'text/csv; charset=utf-8',
+    'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(`${name}.${extension}`)}`, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff'
+  } });
+}
+
+/** `POST /api/maps` saves an encoded map and answers `{ id }`; `GET /api/maps/<id>` answers `{ state }`, and `.csv` or `.json` after the id a file. `/api/exports/` serves files made by worker/exports.js. */
+export async function mapsApi(request, env, waitUntil, loadRegions) {
+  const url = new URL(request.url), file = url.pathname.match(/^\/api\/exports\/([^/.]+)\.([a-z]+)$/);
+  const [, id, extension] = url.pathname.match(/^\/api\/maps\/([^/.]+)(?:\.(csv|json))?$/) || [];
+  if (id || file) {
     if (request.method !== 'GET') return json({ error: 'Method not allowed' }, 405);
     if (!await within(env.READ_LIMIT, callerKey(request))) return json({ error: 'Too many requests' }, 429);
+    if (file) return MAP_ID.test(file[1]) && Object.hasOwn(FILE_TYPES, file[2]) ? serveExport(env, file[1], file[2]) : json({ error: 'Not found' }, 404);
     const saved = env.MAPS && await openMap(env.MAPS, id, waitUntil);
-    return saved ? json({ state: saved.state }) : json({ error: 'Map not found' }, 404);
+    if (!saved) return json({ error: 'Map not found' }, 404);
+    if (extension) return dataFile(saved, extension, loadRegions);
+    // An assistant shows maps from an address of its own (worker/mapView.js). The
+    // link is all anyone needs to read a map, so any page may.
+    const response = json({ state: saved.state });
+    response.headers.set('Access-Control-Allow-Origin', '*');
+    return response;
   }
   if (url.pathname !== '/api/maps') return json({ error: 'Not found' }, 404);
   if (request.method !== 'POST') return json({ error: 'Method not allowed' }, 405);

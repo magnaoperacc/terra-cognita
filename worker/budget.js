@@ -11,6 +11,9 @@ export const BUDGET = {
   address: { maps: 100, bytes: 40 * MB }, // One address, each day.
   pool: { maps: 3000, bytes: 250 * MB }, // Everyone in a pool together, each day.
   total: 10 * 1024 * MB, // Everything saved in the last KEEP_DAYS.
+  // Files made in a browser (worker/exports.js), each day. Browser time costs about
+  // $0.09 an hour past the first ten a month, and files are kept for a week.
+  exports: { address: 20, pool: 100, bytes: 400 * MB },
   // How long a map lasts. One that is still being opened outlives this and is no longer counted.
   keepDays: 400
 };
@@ -22,6 +25,7 @@ export class SaveBudget extends DurableObject {
     this.sql = ctx.storage.sql;
     this.sql.exec('CREATE TABLE IF NOT EXISTS pools (day INTEGER, pool TEXT, maps INTEGER, bytes INTEGER, PRIMARY KEY (day, pool)) WITHOUT ROWID');
     this.sql.exec('CREATE TABLE IF NOT EXISTS addresses (day INTEGER, address TEXT, maps INTEGER, bytes INTEGER, PRIMARY KEY (day, address)) WITHOUT ROWID');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS exports (day INTEGER, who TEXT, runs INTEGER, bytes INTEGER, PRIMARY KEY (day, who)) WITHOUT ROWID');
   }
 
   /**
@@ -50,10 +54,26 @@ export class SaveBudget extends DurableObject {
     return true;
   }
 
+  /** Counts a file about to be made (`runs: 1`) or its size once it is (`bytes`), with the same answers as `reserve`. */
+  async reserveExport({ pool, address = null, runs, bytes }) {
+    const day = Math.floor(Date.now() / DAY), limit = BUDGET.exports;
+    const callers = [{ who: `pool ${pool}`, most: limit.pool }, ...(address !== null ? [{ who: `address ${address}`, most: limit.address }] : [])];
+    for (const { who, most } of callers) {
+      const used = this.sql.exec('SELECT runs, bytes FROM exports WHERE day = ? AND who = ?', day, who).toArray()[0] || { runs: 0, bytes: 0 };
+      if (used.runs + runs > most || used.bytes + bytes > limit.bytes) { console.warn(`Export refused: ${who.split(' ')[0]} budget is used up`); return false; }
+    }
+    for (const { who } of callers) {
+      this.sql.exec('INSERT INTO exports (day, who, runs, bytes) VALUES (?, ?, ?, ?) ON CONFLICT DO UPDATE SET runs = runs + excluded.runs, bytes = bytes + excluded.bytes', day, who, runs, bytes);
+    }
+    if (await this.ctx.storage.getAlarm() === null) await this.ctx.storage.setAlarm((day + 1) * DAY);
+    return true;
+  }
+
   async alarm() {
     const day = Math.floor(Date.now() / DAY);
+    this.sql.exec('DELETE FROM exports WHERE day < ?', day);
     this.sql.exec('DELETE FROM addresses WHERE day < ?', day);
     this.sql.exec('DELETE FROM pools WHERE day <= ?', day - BUDGET.keepDays);
-    if (this.sql.exec('SELECT 1 FROM addresses LIMIT 1').toArray().length) await this.ctx.storage.setAlarm((day + 1) * DAY);
+    if (this.sql.exec('SELECT 1 FROM addresses UNION SELECT 1 FROM exports LIMIT 1').toArray().length) await this.ctx.storage.setAlarm((day + 1) * DAY);
   }
 }

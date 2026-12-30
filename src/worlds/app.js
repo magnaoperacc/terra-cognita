@@ -1,4 +1,5 @@
 import { exportedMap, storage } from '../exportedMap.js';
+import { exporting } from '../exportService.js';
 
 // The only file in this folder that differs between Terra Altera and Terra Cognita.
 // Code says "world" throughout; people see the nouns below.
@@ -15,4 +16,6 @@ export const APP = {
 
 /** An exported map: read only, with no maps of its own. */
 export const isLocked = () => !!exportedMap;
+/** Is a file being made of this map on the server (worker/exports.js)? */
+export const isExporting = () => exporting;
 export const localStore = storage;

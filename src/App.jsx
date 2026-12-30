@@ -33,6 +33,7 @@ import { useFeatureFlags, refreshFeatureFlags } from './features.js';
 import { APP } from './worlds/app.js';
 import { fileSlug, isWholeProject } from './worlds/files.js';
 import { downloadOpenWorld, SaveNotice, WorldBar } from './worlds/WorldBar.jsx';
+import { useExportService } from './exportService.js';
 
 const AdminPortal = lazy(() => import('./ui/panels/AdminPortal.jsx'));
 const GlobeView = lazy(() => import('./GlobeView.jsx'));
@@ -45,7 +46,7 @@ const UTILITY_PANELS = ['view', 'export'];
  * present-day Earth, or someone else's view-only map. `Workspace` mounts a new
  * one for each.
  */
-export default function App({ file = null, message = '', onProject, onStartCSV, onKeepCopy, onLoadNewer } = {}) {
+export default function App({ file = null, message = '', problem = '', fellBack = false, onProject, onStartCSV, onKeepCopy, onLoadNewer } = {}) {
   const featureFlags = useFeatureFlags();
   const s = useStore((x) => x);
   const [globeMounted, setGlobeMounted] = useState(false);
@@ -506,7 +507,7 @@ export default function App({ file = null, message = '', onProject, onStartCSV, 
         views, flags: featureFlags
       });
       const blob = new Blob([html], { type: 'text/html' });
-      downloadBlob(exportFilename(exportTitle(state)), blob);
+      deliver.current(exportFilename(exportTitle(state)), blob);
       say(`Interactive map saved (${(blob.size / 1e6).toFixed(1)} MB).`);
     } catch (e) {
       say(`Could not save the interactive map — ${e.message}.`);
@@ -514,6 +515,11 @@ export default function App({ file = null, message = '', onProject, onStartCSV, 
   };
 
   // --- import / export ----------------------------------------------------------------
+  // `regions` is empty until the map data arrives, and matching a file against
+  // an empty list reports every row as unknown. So anything that needs the whole
+  // list waits for it here; geo.js shares the one download.
+  const regionsFor = async (detail) => (detail === s.detail && regions.length ? regions : loadRegions(detail));
+
   const missedNote = (missed) =>
     missed.length ? `, ${missed.length} not found (${missed.slice(0, 3).join(', ')}…)` : '';
 
@@ -555,7 +561,6 @@ export default function App({ file = null, message = '', onProject, onStartCSV, 
 
   const onImportFile = async (file, mode = 'auto', confirmed = false) => {
     try {
-      const importRegions = getState().detail === s.detail ? regions : await loadRegions(getState().detail);
       // Read once into a local, and never keep the File itself: holding the
       // handle keeps the whole picked file alive, and the <input> is reset
       // below so the browser can release it as soon as this returns.
@@ -565,6 +570,7 @@ export default function App({ file = null, message = '', onProject, onStartCSV, 
       if (isJSON) { await loadJSONString(text, source); return; }
       // Values belong to a map. Explore is only for looking around, so they start one.
       if (getState().destination === 'explore') { onStartCSV(file); return; }
+      const importRegions = await regionsFor(getState().detail);
       if (!confirmed) {
         const rows = parseCSV(text);
         if (rows.length < 2) throw new Error('CSV needs a header row plus at least one data row.');
@@ -664,7 +670,7 @@ export default function App({ file = null, message = '', onProject, onStartCSV, 
   const downloadExample = async (detail, shape) => {
     setExampleBusy(true);
     try {
-      const rows = detail === s.detail ? regions : await loadRegions(detail);
+      const rows = await regionsFor(detail);
       const scope = detail === 'provinces' ? 'subnational' : 'national';
       if (shape === 'timeline') {
         const thisYear = new Date().getFullYear();
@@ -778,6 +784,9 @@ export default function App({ file = null, message = '', onProject, onStartCSV, 
     setTimeout(finish, 250);
   });
 
+  // Where a finished file goes: a download, unless the export service asked for it.
+  const deliver = useRef(downloadBlob);
+
   // One export at a time: two concurrent runs would both drive frameIndex and
   // interleave their frames into each other's encoders.
   const exportRun = useRef(null);
@@ -804,7 +813,7 @@ export default function App({ file = null, message = '', onProject, onStartCSV, 
       const blob = await exportPixelPNG(scene, options, { cancelled: () => run.cancelled,
         onProgress: ({done,total}) => setExporting(`Rendering pixel map… ${Math.round(done/total*100)}%`) });
       if (run.cancelled) return;
-      downloadBlob(`${fileSlug(worldName())}-pixel-${options.output}.png`, blob);
+      deliver.current(`${fileSlug(worldName())}-pixel-${options.output}.png`, blob);
       say(`Pixel map exported at ${scene.size.w}×${scene.size.h}.`);
     } catch (error) { say(`Pixel export failed: ${error.message}`); }
     finally { exportRun.current = null; setExporting(''); setExportingPixels(false); }
@@ -890,7 +899,7 @@ export default function App({ file = null, message = '', onProject, onStartCSV, 
           setExportProgress({ done: timeline.years.length, total: timeline.years.length });
           const blob = await writer.finish();
           const seconds = (performance.now() - started) / 1000;
-          downloadBlob(`${fileSlug(worldName())}-${stamp}.${video ? 'webm' : 'gif'}`, blob);
+          deliver.current(`${fileSlug(worldName())}-${stamp}.${video ? 'webm' : 'gif'}`, blob);
           say(`${animationFormat} exported — ${writer.frames} frames, ${(blob.size / 1048576).toFixed(1)} MB, ${seconds.toFixed(1)}s.`);
         } finally {
           writer.dispose?.();
@@ -904,7 +913,7 @@ export default function App({ file = null, message = '', onProject, onStartCSV, 
       await settle();
       const canvas = await composeCurrentFrame({ pixelRatio: exportOptions.scale, highlight: exportOptions.highlight !== false });
       if (run.cancelled) { say('Export cancelled.'); return; }
-      download(`${fileSlug(worldName())}-${s.view}-${stamp}.${spec.extension}`, canvasToDataURL(canvas, spec.id));
+      deliver.current(`${fileSlug(worldName())}-${s.view}-${stamp}.${spec.extension}`, await (await fetch(canvasToDataURL(canvas, spec.id))).blob());
       say(`${spec.label} exported at ${canvas.width}×${canvas.height}.`);
     } catch (e) {
       say(`Export failed: ${e.message}`);
@@ -915,6 +924,19 @@ export default function App({ file = null, message = '', onProject, onStartCSV, 
       setExportProgress(null);
     }
   };
+
+  // Files for AI assistants (worker/exports.js) are made here too, by a browser
+  // on the server, so they are the files a person would have exported.
+  useExportService({
+    problem: problem || loadError,
+    message: toast,
+    ready: () => !loading && regions.length > 0 && (!s.layers.lakes || !!lakes) && (!s.layers.rivers || !!rivers)
+      && !!(s.view === 'globe' ? globeApi.current : mapApi.current) && (!comparing || !!comparisonApi.current),
+    fellBack: () => fellBack,
+    timeline: s.timeline, settle, deliver, setOptions: setExportOptions,
+    run: (format, pixel) => (format === 'html' ? saveHTML() : format === 'pixel' ? exportPixelMap(pixel) : exportImage()),
+    view: s.view, setView: (view) => set({ view })
+  });
 
   const navItems = [
     ...(onEarth ? [{ id: 'explore', label: 'Countries', icon: '◎', hint: 'Country guides and World Bank maps' }]
@@ -945,7 +967,9 @@ export default function App({ file = null, message = '', onProject, onStartCSV, 
         <div className="topbar-tail">
           {!s.viewOnly && <HistoryButtons />}
           <button className="btn" onClick={() => pickPanel(panel === 'view' ? null : 'view')} aria-expanded={panel === 'view'}>View</button>
-          {exportedMap && <button className="btn primary" onClick={() => pickPanel(panel === 'export' ? null : 'export')} aria-expanded={panel === 'export'}>Export ↗</button>}
+          {/* Beside an AI assistant's chat, downloads are blocked, so the way on is the map's own page. */}
+          {exportedMap?.host ? <button className="btn primary" onClick={() => exportedMap.host.open()}>Open in Terra Cognita ↗</button>
+            : exportedMap && <button className="btn primary" onClick={() => pickPanel(panel === 'export' ? null : 'export')} aria-expanded={panel === 'export'}>Export ↗</button>}
           {onEarth && !s.viewOnly && <button className="btn primary" onClick={() => onKeepCopy(s.choropleth.field || `Untitled ${APP.noun}`)}>Save as a {APP.noun}</button>}
           <HelpLink className="help-link help-link-top" />
           <ThemeSwitch />

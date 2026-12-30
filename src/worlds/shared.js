@@ -6,6 +6,8 @@ import { getState, normalizeRotation, normalizeTimeline, viewDocument } from '..
 import { clampIndex } from '../timeline.js';
 import { destinationFor } from '../workspace.js';
 
+export const RETIRED = 'This map used a workspace that is no longer available. Showing present-day geography.';
+
 /** Put a view-only map on screen exactly as its sender saw it. */
 export function openShared(payload) {
   const p = sanitizePayload(payload);
@@ -47,5 +49,5 @@ export function openShared(payload) {
       staticTimeline: !!p.staticTimeline
     }
   );
-  return { retiredHistory: !!p.retiredHistory };
+  return { message: p.retiredHistory ? RETIRED : '', fellBack: p.view !== 'map' && !getState().webglOk };
 }

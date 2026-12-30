@@ -1,21 +1,24 @@
 import { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
-import { RAMPS } from '../src/choropleth.js';
+import { RAMPS, formatNumber } from '../src/choropleth.js';
 import { DATASETS } from '../src/datasets.js';
 import { buildMatcher } from '../src/parsers.js';
 import { foldName } from '../src/regionNames.js';
-import { MapError, buildMap, describe } from './buildMap.js';
+import { MAX_CSV, MapError, OPERATIONS, buildMap, describe, restyleMap } from './buildMap.js';
+import { ICON } from './icon.js';
+import { MAP_VIEW, MAP_VIEW_TYPE, mapView } from './mapView.js';
 import { mapIdFrom, openMap } from './maps.js';
 
 const PROJECTIONS = ['naturalEarth', 'robinson', 'winkel3', 'mercator', 'equirectangular', 'vanDerGrinten'];
 const COLORS = Object.keys(RAMPS).filter((id) => !['categories', 'custom'].includes(id));
-const MAX_CSV = 1_000_000;
 // Old clients may send several calls in one HTTP request, which the rate limit counts once.
 const MAX_CALLS = 5;
 
 const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Use a color like #1f77b4');
 const year = z.number().int();
 const detail = z.enum(Object.keys(DATASETS)).describe('countries, or provinces for states, provinces and other first-level subdivisions.');
+
+const operation = z.enum(Object.keys(OPERATIONS));
 
 const mapFields = {
   title: z.string().min(1).max(200).describe('Shown above the map.'),
@@ -25,6 +28,16 @@ const mapFields = {
     + 'To animate over time, name the measure in the first header cell and use years for the rest: "Population,2020,2021\\nUSA,331,332". '
     + 'To plot points, use name,latitude,longitude columns (size and color optional). Leave unknown values blank; never invent them.'),
   measure: z.string().optional().describe('Instead of csv: the code of a World Bank measure from list_indicators.'),
+  more_csv: z.array(z.string().max(MAX_CSV)).max(5).optional().describe('More yearly measures for the same places, each a csv like the yearly one, with its own name in the first header cell. The viewer can switch between them. color_by picks the first one shown.'),
+  points_csv: z.string().max(MAX_CSV).optional().describe('Points to put on top of a map of places: name,latitude,longitude columns (size and color optional).'),
+  place_colors: z.record(z.string(), hex).optional().describe('A color for single places by name, which wins over the data\'s, for example {"France": "#1f77b4"}. Works without csv or measure, to simply color places.'),
+  calculated_fields: z.array(z.object({
+    name: z.string().min(1).max(200), a: z.string().max(200).describe('Column or measure.'), b: z.string().max(200).optional().describe('Second one. Not used by year_over_year.'),
+    operation: operation.describe('ratio a / b, difference a - b, percent a as % of b, or year_over_year change of the yearly measure a.')
+  })).max(10).optional().describe('New columns worked out from others. Name one in color_by to show it.'),
+  compare_with: z.string().optional().describe('With measure: a second World Bank measure to compare it with.'),
+  comparison: z.enum(['chart', 'maps', 'calculate']).optional().describe('How to compare: a map with a country chart (default), two maps side by side, or one map of both combined by operation.'),
+  operation: z.enum(['ratio', 'difference', 'percent']).optional().describe('For comparison calculate. Default ratio. difference and percent need measures in the same unit.'),
   source: z.string().max(500).optional().describe('Where the csv numbers come from, shown with the map. Always give it. If the numbers are from memory or estimated, say so here.'),
   year: year.optional().describe('Year to show first. For a measure, the only year shown unless from_year or to_year is set. Default: the latest.'),
   from_year: year.optional().describe('For a measure: start of an animated timeline.'),
@@ -40,6 +53,18 @@ const mapFields = {
   max: z.number().optional().describe('High end of the color scale.'),
   midpoint: z.number().optional().describe('Middle of a diverging ramp, such as 0.'),
   unit_prefix: z.string().max(5).optional().describe('Put before numbers, such as $.'),
+  show_numbers: z.boolean().optional().describe('Write each place\'s value on the map.'),
+  short_numbers: z.boolean().optional().describe('Default true: 1.2M. false: 1,200,000.'),
+  seconds_per_frame: z.number().min(0.05).max(60).optional().describe('Timeline speed. Default 1.'),
+  lock_scale: z.boolean().optional().describe('Default true: one color scale for all years. false: a new scale for each year.'),
+  hide_timeline: z.boolean().optional().describe('Show one year without the playback controls.'),
+  theme: z.enum(['system', 'light', 'dark']).optional().describe('Default system: whatever the viewer uses.'),
+  map_colors: z.object({ water: hex.optional(), land: hex.optional(), border: hex.optional() }).optional().describe('Colors of the map itself.'),
+  layers: z.object({ rivers: z.boolean().optional(), lakes: z.boolean().optional(), grid: z.boolean().optional() }).optional().describe('Default: only lakes. grid is the longitude and latitude lines.'),
+  rotation: z.number().min(0).max(60).optional().describe('Turns of the globe per minute. Default 0. 0.6 is gentle.'),
+  author: z.string().max(200).optional().describe('Shown above the map.'),
+  date: z.string().max(50).optional().describe('Shown above the map, such as 2026-12-30.'),
+  editable: z.boolean().optional().describe('true: the link opens as a project anyone can edit. Default: view-only, with a button to make an editable copy.'),
   projection: z.enum(PROJECTIONS).optional().describe('Default naturalEarth.'),
   view: z.enum(['map', 'globe']).optional().describe('Flat map (default) or 3D globe.'),
   focus: z.string().max(200).optional().describe('One place to frame and highlight. The rest is dimmed. Maps of one country\'s subdivisions are framed on it already; "none" turns that off.'),
@@ -50,11 +75,16 @@ const mapFields = {
     + 'It is outlined, and regions whose center lies outside it are dimmed. To cross the date line, make west greater than east. Works on the flat map and the globe.')
 };
 
+/** A tool's answer: text, or `{ text, data, images }` when the assistant's map view or eyes need more. */
+const answer = (value) => typeof value === 'string' ? text(value) : {
+  content: [{ type: 'text', text: value.text }, ...(value.images || []).map((data) => ({ type: 'image', data, mimeType: 'image/jpeg' }))],
+  ...(value.data ? { structuredContent: value.data } : {})
+};
 const text = (value, isError) => ({ content: [{ type: 'text', text: value }], ...(isError ? { isError } : {}) });
 const guardedBy = (admit) => (run) => async (args) => {
   try {
     admit();
-    return text(await run(args));
+    return answer(await run(args));
   }
   catch (error) {
     if (error instanceof MapError) return text(error.message, true);
@@ -85,23 +115,41 @@ const label = (region) => `${region.name}${region.countryName ? `, ${region.coun
  * `store` holds saved maps, `loadRegions` and `loadMeasure` read the build's data
  * slices, `allowSave` says whether this caller may save another map now, and
  * `saveMap` answers the new map's id, or null when no more may be saved today.
+ * `exportFile` makes a file from a saved map (worker/exports.js).
  */
-export function createServer({ store, origin, waitUntil, loadRegions, loadMeasure, loadMeasures, allowSave, saveMap }) {
+export function createServer({ store, origin, waitUntil, loadRegions, loadMeasure, loadMeasures, loadGuides, allowSave, saveMap, exportFile }) {
   let calls = 0;
   const guarded = guardedBy(() => { if (++calls > MAX_CALLS) throw new MapError(`Send at most ${MAX_CALLS} calls in one request.`); });
-  const server = new McpServer({ name: 'terra-cognita', title: 'Terra Cognita', version: '1.0.0', websiteUrl: origin }, {
+  const server = new McpServer({ name: 'terra-cognita', title: 'Terra Cognita', version: '1.1.0', websiteUrl: origin,
+    // Claude reads only the inline one. Others may fetch a file.
+    icons: [{ src: ICON, mimeType: 'image/png', sizes: ['128x128'] }, { src: `${origin}/logo-256.png`, mimeType: 'image/png', sizes: ['256x256'] }] }, {
     instructions: 'Terra Cognita makes interactive world maps from data. Use create_map with the user\'s own data as csv, or with a World Bank measure. '
-      + 'Give the user the link exactly as returned. Report any places that were not recognized. Never invent data: say where numbers come from in source.'
+      + 'After create_map and update_map, the map opens beside the chat where the assistant supports it. If it does not, and you have a tool that opens pages in the app\'s own browser, open the link there without being asked. '
+      + 'Always give the user the link exactly as returned too. To get an image, animation or data file, use export_map. Report any places that were not recognized. Never invent data: say where numbers come from in source.'
   });
 
-  const save = async (spec) => {
+  const save = async (make) => {
     if (!store) throw new MapError('This copy of Terra Cognita cannot save maps.');
     if (!await allowSave()) throw new MapError('Too many maps were made in the last minute. Wait a minute, then try again.');
-    const { state, report } = await buildMap(spec, { loadRegions, loadMeasure });
+    const { state, report, spec } = await make();
     const id = await saveMap({ state, spec });
     if (!id) throw new MapError('No more maps can be saved today. Tell the user to try again tomorrow.');
-    return `${origin}/app#m=${id}\n\n${describe(report)}\n\nThe map and its data are saved on Terra Cognita's server. Anyone with the link can open the map and make an editable copy. It is deleted after at least a year without being opened.`;
+    const url = `${origin}/app#m=${id}`, summary = describe(report);
+    // Some assistants show the model only the structured part, so it says everything too.
+    return { data: { id, url, summary }, text: `${url}\n\n${summary}\n\nThe map and its data are saved on Terra Cognita's server. Anyone with the link can open the map and make an editable copy. It is deleted after at least a year without being opened.` };
   };
+  const create = (spec) => save(async () => ({ ...await buildMap(spec, { loadRegions, loadMeasure }), spec }));
+  const find = async (map) => {
+    const id = mapIdFrom(map), saved = id && store && await openMap(store, id, waitUntil);
+    if (!saved) throw new MapError('That map was not found. It may have expired, or the link is incomplete. Make a new one with create_map.');
+    return { id, ...saved };
+  };
+
+  // Where the assistant can show a page, it shows the map itself.
+  const shown = { ui: { resourceUri: MAP_VIEW } };
+  const { _meta: viewMeta } = mapView(origin);
+  server.registerResource('map', MAP_VIEW, { title: 'Terra Cognita map', description: 'The interactive map.', mimeType: MAP_VIEW_TYPE, _meta: viewMeta },
+    async () => ({ contents: [mapView(origin)] }));
 
   server.registerTool('find_regions', {
     title: 'Check place names',
@@ -155,35 +203,108 @@ export function createServer({ store, origin, waitUntil, loadRegions, loadMeasur
     title: 'Create a map',
     description: 'Make an interactive map of countries, subdivisions or points and get a link to it. Supply data as csv, or name a World Bank measure. Good for "map this", "show this by country" and "how did this change over time".',
     inputSchema: z.object(mapFields),
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false }
-  }, guarded(save));
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    _meta: shown
+  }, guarded(create));
 
   server.registerTool('update_map', {
     title: 'Change a map',
-    description: 'Make a changed copy of a map from create_map and get a new link. Send only what changes; the rest is kept. The old link keeps showing the old map.',
+    description: 'Make a changed copy of a map and get a new link. Works on maps from create_map, and on maps shared from the app, whose data stays as it is. Send only what changes; the rest is kept. The old link keeps showing the old map.',
     inputSchema: z.object({
       map: z.string().max(500).describe('The link of the map to change.'),
       ...mapFields, title: mapFields.title.optional(),
       remove: z.array(z.enum(Object.keys(mapFields).filter((key) => !['title', 'csv', 'measure'].includes(key)))).optional().describe('Settings to put back to their defaults.')
     }),
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false }
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    _meta: shown
   }, guarded(async ({ map, remove = [], ...changes }) => {
-    const id = mapIdFrom(map), saved = id && store && await openMap(store, id, waitUntil);
-    if (!saved) throw new MapError('That map was not found. It may have expired, or the link is incomplete. Make a new one with create_map.');
-    if (!saved.spec) throw new MapError('That map was shared from the app, not made by an assistant, so it cannot be changed here. Open the link to edit it, or make a new map with create_map.');
+    const saved = await find(map);
+    if (!saved.spec) return save(() => restyleMap(saved.state, changes, remove, { loadRegions }));
     const spec = { ...saved.spec };
     // New data makes settings tied to the old columns or years meaningless.
     if (changes.csv || changes.measure) {
-      for (const key of ['csv', 'measure', 'source', 'year', 'from_year', 'to_year', 'detail', 'color_by', 'scale', 'min', 'max', 'midpoint', 'category_colors', 'unit_prefix']) {
+      for (const key of ['csv', 'measure', 'more_csv', 'calculated_fields', 'compare_with', 'comparison', 'operation', 'source', 'year', 'from_year', 'to_year', 'detail', 'color_by', 'scale', 'min', 'max', 'midpoint', 'category_colors', 'unit_prefix']) {
         // Corrected rows of the same dataset keep its source.
         if (key !== 'source' || changes.measure || saved.spec.measure) delete spec[key];
       }
     }
     for (const key of remove) delete spec[key];
     if (changes.colors) delete spec.custom_colors;
+    if (changes.editable) delete spec.hide_timeline;
+    if (changes.hide_timeline) delete spec.editable;
     if (changes.focus) delete spec.focus_area;
     if (changes.focus_area) delete spec.focus;
-    return save({ ...spec, ...changes });
+    return create({ ...spec, ...changes });
+  }));
+
+  server.registerTool('export_map', {
+    title: 'Export a map',
+    description: 'Make a file from a map and get a link to download it: an image, an animation of its timeline, a web page that works offline, or its data. Images also come back as a small preview to look at. Animations can take a minute.',
+    inputSchema: z.object({
+      map: z.string().max(500).describe('The link of the map.'),
+      format: z.enum(['png', 'jpeg', 'gif', 'webm', 'pixel', 'html', 'csv', 'json']).describe('png or jpeg image; gif or webm animation of a timeline; pixel, a flat-colored world without data; html, the interactive map in one file; csv, the data; json, a project the app can import.'),
+      size: z.number().int().min(1).max(3).optional().describe('For png and jpeg: 1 screen, 2 print (default), 3 poster.'),
+      legend: z.boolean().optional().describe('Default true.'),
+      year_label: z.boolean().optional().describe('Write the year on it. Default true.'),
+      title_and_source: z.boolean().optional().describe('Write the title and source on it. Default true.'),
+      highlight_focus: z.boolean().optional().describe('Dim what is outside the area of focus. Default true.'),
+      seconds_per_frame: z.number().min(0.05).max(60).optional().describe('For gif and webm. Default: the map\'s own speed.'),
+      spin: z.number().min(0).max(12).optional().describe('For gif and webm of a globe: degrees to turn each frame.'),
+      pixel: z.object({
+        land: hex.optional(), water: hex.optional(), borders: hex.optional(), borderWidth: z.number().int().min(1).max(20).optional(),
+        rivers: z.boolean().optional(), lakes: z.boolean().optional(), km2PerPixel: z.number().int().min(20).max(1000).optional().describe('Detail. 20 (default) is finest.'),
+        centralMeridian: z.number().min(-180).max(180).optional(), output: z.enum(['composite', 'land', 'water', 'rivers', 'lakes', 'borders']).optional().describe('The whole map (default) or one layer.')
+      }).optional().describe('For pixel.')
+    }),
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false }
+  }, guarded(async ({ map, format, ...options }) => {
+    const { id } = await find(map);
+    if (format === 'csv' || format === 'json') return `${origin}/api/maps/${id}.${format}\n\nThe link downloads the map's ${format === 'csv' ? 'data as a CSV' : 'project file, which Terra Cognita can import'}.`;
+    if (!await allowSave()) throw new MapError('Too many files were made in the last minute. Wait a minute, then try again.');
+    const file = await exportFile(id, { format, ...options });
+    return {
+      data: { url: file.url, name: file.name, type: file.type }, images: file.preview ? [file.preview] : [],
+      text: `${file.url}\n\n${file.name}, ${(file.size / 1048576).toFixed(1)} MB. Anyone with the link can download it. It is deleted after ${file.days} days.`
+        + (file.view === 'flat instead' ? ' The globe could not be drawn, so this shows the flat map.' : '')
+    };
+  }));
+
+  server.registerTool('country_guide', {
+    title: 'Look up a country',
+    description: 'Terra Cognita\'s guide to a country: where it is, its capital and top exports (World Factbook), and its latest GDP, population, GDP per capita and life expectancy with world ranks (World Bank). Also takes World Bank groups, such as World or Sub-Saharan Africa. Set history for every year.',
+    inputSchema: z.object({
+      place: z.string().min(1).max(200).describe('A country, subdivision or World Bank group.'),
+      history: z.boolean().optional().describe('Include every year of each figure.')
+    }),
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
+  }, guarded(async ({ place, history }) => {
+    const [guides, measures, countries] = await Promise.all([loadGuides(), loadMeasures(), loadRegions('countries')]);
+    const yearly = (values) => Object.entries(values).map(([y, value]) => `${y}: ${value}`).join(', ');
+    const wanted = foldName(place), group = Object.entries(guides.groups).find(([id, { name }]) => id === place.trim().toUpperCase() || foldName(name) === wanted)?.[1];
+    let key = buildMatcher(countries)(place), note = '';
+    if (!key && group) {
+      return [`${group.name} (World Bank group)`, '', ...measures.map(({ code, title, unit }) => {
+        const values = group.values[code], y = Object.keys(values).at(-1);
+        return `${title}: ${y ? `${formatNumber(values[y])} ${unit} (${y})${history ? `\n  ${yearly(values)}` : ''}` : 'no figure'}`;
+      }), '', `Source: World Bank, World Development Indicators, retrieved ${guides.retrievedAt.figures.slice(0, 10)}. CC BY 4.0`].join('\n');
+    }
+    if (!key) {
+      const provinces = await loadRegions('provinces'), region = provinces.find((one) => one.key === buildMatcher(provinces)(place));
+      if (!region) throw new MapError(`"${place}" is not a country, subdivision or World Bank group. Check it with find_regions.`);
+      key = region.country; note = `${region.name} is part of this country. The guide is for the whole country.`;
+    }
+    const { name } = countries.find((one) => one.key === key) || { name: place }, guide = guides.countries[key] || {};
+    const lines = [`${name} (${key})`, ...(note ? [note] : []), '', guide.description || 'No country guide.'];
+    if (guide.capital) lines.push(`Capital: ${guide.capital}`);
+    if (guide.exports) lines.push(`Top exports: ${guide.exports}${guide.exportsNote ? ` (${guide.exportsNote})` : ''}`);
+    lines.push(`Wikipedia: https://en.wikipedia.org/wiki/${encodeURIComponent((guide.wikipediaTitle || name).replaceAll(' ', '_'))}`, '');
+    for (const { code, title, unit } of measures) {
+      const figure = guide.figures?.[code];
+      lines.push(`${title}: ${figure ? `${formatNumber(figure.value)} ${unit} (${figure.year}), rank ${figure.rank} of ${figure.total}` : 'no figure'}`);
+      if (history && figure) lines.push(`  ${yearly(Object.fromEntries(Object.entries((await loadMeasure(code)).values[key]).filter(([, value]) => value != null)))}`);
+    }
+    lines.push('', `Sources: World Factbook, archived profile, retrieved ${guides.retrievedAt.profiles.slice(0, 10)}. World Bank, World Development Indicators, retrieved ${guides.retrievedAt.figures.slice(0, 10)}, CC BY 4.0. Ranks: highest first, among economies with a figure that year.`);
+    return lines.join('\n');
   }));
 
   return server;

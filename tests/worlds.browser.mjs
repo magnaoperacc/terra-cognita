@@ -25,7 +25,7 @@ const failures = [];
 
 async function visitor({ old = {}, ...options } = {}) {
   const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, acceptDownloads: true, ...options });
-  await context.addInitScript((entries) => { if (!localStorage.getItem('seeded')) { localStorage.setItem('seeded', '1'); for (const [k, v] of Object.entries(entries)) localStorage.setItem(k, v); } }, old);
+  await context.addInitScript((entries) => { if (window.origin === 'null' && location.protocol !== 'file:') return; if (!localStorage.getItem('seeded')) { localStorage.setItem('seeded', '1'); for (const [k, v] of Object.entries(entries)) localStorage.setItem(k, v); } }, old);
   await context.route('**/api/maps/*', (route) => { const map = links[route.request().url().split('/').pop()]; return map ? route.fulfill({ body: JSON.stringify({ state: map }), contentType: 'application/json' }) : route.fulfill({ status: 404, body: '{}' }); });
   await context.route('**/api/config', (route) => route.fulfill({ status: 404, body: '' }));
   const open = async (path = '') => {
@@ -258,6 +258,40 @@ if (APP.pictures) Object.assign(checks, {
     assert.equal(await page.locator('button.world-name').textContent(), 'Old', 'the world keeps its name');
     await page.keyboard.press('Control+z'); await page.waitForTimeout(700); await saved(page);
     const back = await stored(); assert(JSON.stringify(back.data).includes('army')); assert.equal(back.alteraWorld.polities[0].name, 'Newland');
+  }
+});
+
+if (APP.slug === 'terra-cognita') Object.assign(checks, {
+  async 'the server makes files of a link without keeping a map'() {
+    links.file = await encodeState({ data: field(1), destination: 'create', view: 'map', detail: 'countries', sources: {}, choropleth: {}, layers: {}, mapColors: {} }, { meta: { title: 'To file' } });
+    const { open } = await visitor();
+    const make = (page) => page.waitForFunction(() => window.__TC_EXPORTER__).then(() => page.evaluate(() => window.__TC_EXPORTER__({ format: 'png', size: 1 })));
+    const page = await open('?export=1#m=file'), file = await make(page);
+    assert.match(file.name, /^To-file-map-.*\.png$/, JSON.stringify(file).slice(0, 200)); assert(file.length > 1000);
+    assert.match(page.url(), /#m=file$/);
+    assert.match((await make(await open('?export=1#m=gone'))).error, /expired/);
+    const list = await open('#'); await list.getByRole('button', { name: /Start blank/ }).waitFor();
+  },
+  async 'a map shows beside an assistant’s chat, where there is no storage'() {
+    links.abcdefghijkmnpqrstuv = await encodeState({ data: field(1), destination: 'create', view: 'map', detail: 'countries', sources: {}, choropleth: {}, layers: {}, mapColors: {} }, { viewOnly: true, meta: { title: 'Beside the chat' } });
+    const { mapView } = await import('../worker/mapView.js');
+    const { context, open } = await visitor();
+    const { origin } = new URL(base), cors = { 'Access-Control-Allow-Origin': '*' };
+    await context.route('**/viewer-shell', async (route) => route.fulfill({ response: await context.request.get(`${origin}/viewer-shell.html`), headers: { ...cors, 'Content-Type': 'text/html' } }));
+    await context.route('**/api/maps/abc*', (route) => route.fulfill({ headers: cors, json: { state: links.abcdefghijkmnpqrstuv } }));
+    const page = await open('/../about');
+    await page.evaluate((html) => {
+      const frame = document.createElement('iframe');
+      frame.setAttribute('sandbox', 'allow-scripts'); frame.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;z-index:9999';
+      addEventListener('message', ({ data, source }) => {
+        if (data.method === 'ui/initialize') source.postMessage({ jsonrpc: '2.0', id: data.id, result: { hostContext: { theme: 'dark' } } }, '*');
+        if (data.method === 'ui/notifications/initialized') source.postMessage({ jsonrpc: '2.0', method: 'ui/notifications/tool-result', params: { structuredContent: { id: 'abcdefghijkmnpqrstuv' } } }, '*');
+      });
+      frame.srcdoc = html; document.body.append(frame);
+    }, mapView(origin).text);
+    const frame = page.frameLocator('iframe');
+    await frame.getByText('Beside the chat').waitFor(); await frame.getByRole('button', { name: /Open in Terra Cognita/ }).waitFor();
+    assert.equal(await frame.locator('html').getAttribute('data-theme'), 'dark');
   }
 });
 

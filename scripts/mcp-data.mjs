@@ -7,6 +7,7 @@ import { decodeDataset, toRegions } from '../src/geo.js';
 import { DATA_FILES } from '../src/datasets.js';
 import { focusBounds } from '../src/focus.js';
 import { buildMatcher } from '../src/parsers.js';
+import { countryInsightIndex, countryObservation } from '../src/countryInsights.js';
 import { indicatorSeries, validateWBSnapshot } from '../src/worldBank.js';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -32,6 +33,24 @@ async function regionIndex(detail) {
   });
 }
 
+/** The country guides in Explore, with each country's latest figures and the World Bank's groups. */
+function guides(profiles, snapshot, countries) {
+  const indicators = countryInsightIndex(snapshot);
+  const groups = snapshot.countries.filter((country) => country.region.id === 'NA');
+  return {
+    retrievedAt: { profiles: profiles.retrievedAt, figures: snapshot.retrievedAt },
+    countries: Object.fromEntries(countries.map(({ key }) => {
+      const { description, capital, exports, exportsNote, wikipediaTitle } = profiles.profiles[key] || {};
+      return [key, { description, capital, exports, exportsNote, wikipediaTitle, figures: Object.fromEntries(indicators.map((indicator) => {
+        const { value, year, rank, total } = countryObservation(indicator, key);
+        return [indicator.code, value == null ? null : { value, year, rank, total }];
+      })) }];
+    })),
+    groups: Object.fromEntries(groups.map(({ id, name }) => [id, { name, values: Object.fromEntries(Object.values(snapshot.indicators).map((indicator) =>
+      [indicator.code, Object.fromEntries(indicator.observations.filter((row) => row.country === id && row.value != null).map((row) => [row.year, row.value]))])) }]))
+  };
+}
+
 /** file name → contents */
 export async function mcpData() {
   const files = {};
@@ -39,6 +58,7 @@ export async function mcpData() {
   const snapshot = validateWBSnapshot(await load('world-bank-wdi'));
   files['measures.json'] = Object.values(snapshot.indicators).map(({ code, title, unit, definition, years, latestYear, source, retrievedAt }) =>
     ({ code, title, unit, definition, firstYear: years[0], latestYear, source, retrievedAt }));
+  files['guides.json'] = guides(await load('country-profiles'), snapshot, files['countries.json']);
   for (const indicator of Object.values(snapshot.indicators)) files[`${indicator.code}.json`] = indicatorSeries(indicator);
   return files;
 }
