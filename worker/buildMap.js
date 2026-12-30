@@ -54,7 +54,9 @@ export function formerIndex(list) {
   const keyOf = formerStates(list.map(({ key, names }) => [key, ...names])), byKey = new Map(list.map((state) => [state.key, state]));
   return { keyOf, byKey, find: (name) => byKey.get(keyOf(name)) || null };
 }
-const lifetime = ({ names, from, to }) => `${names[0]} (drawn ${from} to ${to})`;
+/** The years a former state is drawn. The source leaves some out, such as Czechoslovakia from 1969 to 1990. */
+export const drawnIn = ({ years }) => years.map(([from, to]) => (from === to ? from : `${from} to ${to}`)).join(', ');
+const lifetime = (state) => `${state.names[0]} (drawn ${drawnIn(state)})`;
 
 /**
  * Draws each year of a timeline with the borders of that year, or stops. The app
@@ -462,7 +464,7 @@ export function describe({ count, noun, missed, choropleth, legend, years, year,
   if (borders) {
     lines.push(`The borders of each year are drawn (${BORDERS_FROM} to ${BORDERS_TO}; other years use today's). They are from Cliopatria, CC BY 4.0, which the map credits.`);
     const states = [...new Map(former.map((name) => [lives.find(name)?.key, lives.find(name)])).values()].filter(Boolean);
-    if (states.length) lines.push(`${states.length} former ${states.length === 1 ? 'state' : 'states'} with data: ${list(states.map(lifetime))}. Values outside those years are not shown.`);
+    if (states.length) lines.push(`${states.length} former ${states.length === 1 ? 'state' : 'states'} with data: ${list(states.map(lifetime))}. Values for other years are not shown, because the source draws no such state then.`);
   } else if (former.length) lines.push(`Former states, hidden because the map has today's borders: ${list(former)}. To show them, and the borders of each year, call update_map with historical_borders: true. If a country of today was meant, use its present name.`);
   if (points && noun !== 'points') lines.push(`${points} ${points === 1 ? 'point' : 'points'} on top.`);
   if (legend) lines.push(`Colored by "${choropleth.field}": ${list(legend, 20)}.`);

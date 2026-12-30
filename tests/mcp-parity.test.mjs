@@ -118,7 +118,7 @@ const csv = 'c,GDP,People\nFrance,10,2\nSpain,20,5\nItaly,30,3', yearly = 'Popul
     if (i === 0) assert.equal((await make({ map: `${ORIGIN}/app#m=${id}`, historical_borders: true, focus: 'USSR' }, 'update_map')).map.focus.key, 'past:soviet-union');
   }
   const { text: checked } = await call('find_regions', { names: ['USSR', 'France', 'Narnia'] }); assert.match(checked, /USSR = Soviet Union[^\n]*1920[^\n]*1990/); assert.match(checked, /Recognized 1 of 3/); assert.match(checked, /historical_borders/);
-  assert.match((await call('find_regions', { former_states: true })).text, /Austria-Hungary, 1900 to 1918/);
+  assert.match((await call('find_regions', { former_states: true })).text, /Austria-Hungary, 1900 to 1918\n[^]*Czechoslovakia, 1919 to 1938, 1947 to 1968, 1991 to 1992/);
   const { tools } = await client.listTools(); for (const name of ['create_map', 'update_map']) assert.match(tools.find((tool) => tool.name === name).inputSchema.properties.historical_borders.description, /changing borders/i);
   console.log('PASS timelines with changing borders');
 }
