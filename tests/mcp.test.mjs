@@ -154,7 +154,7 @@ const refuse = async (args, pattern, tool = 'create_map') => { const { text, fai
 }
 {
   const check = (await call('find_regions', { names: ['US', 'Korea', 'Zzz'] })).text;
-  assert.match(check, /Recognized 1 of 3/); assert.match(check, /Korea: did you mean [^\n]*South Korea/); assert.match(check, /US = United States of America \(USA\)/);
+  assert.match(check, /Recognized 1 of 3/); assert.match(check, /Korea = Korea, a former state[^\n]*did you mean [^\n]*South Korea/); assert.match(check, /US = United States of America \(USA\)/);
   const india = (await call('find_regions', { country: 'India' })).text;
   assert.match(india, /36 subdivisions/); assert.match(india, /Kerala, India \(IN-KL\)/);
   console.log('PASS names are checked, suggested and listed');

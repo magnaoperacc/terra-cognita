@@ -45,6 +45,7 @@ export default {
         // Without its budget, saving would have no ceiling, so it is off.
         store: env.BUDGET && env.MAPS, origin: url.origin, waitUntil,
         loadRegions,
+        loadFormer: () => dataFile(env, 'former-states.json'),
         loadGuides: () => dataFile(env, 'guides.json'),
         loadMeasures: () => dataFile(env, 'measures.json'),
         loadMeasure: async (code) => {

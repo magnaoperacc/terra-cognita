@@ -2,9 +2,9 @@ import { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { RAMPS, formatNumber } from '../src/choropleth.js';
 import { DATASETS } from '../src/datasets.js';
-import { buildMatcher } from '../src/parsers.js';
+import { buildMatcher, isTimelineCSV } from '../src/parsers.js';
 import { foldName } from '../src/regionNames.js';
-import { MAX_CSV, MapError, OPERATIONS, buildMap, describe, restyleMap } from './buildMap.js';
+import { MAX_CSV, MapError, OPERATIONS, buildMap, describe, formerIndex, restyleMap } from './buildMap.js';
 import { ICON } from './icon.js';
 import { MAP_VIEW, MAP_VIEW_TYPE, mapView } from './mapView.js';
 import { mapIdFrom, openMap } from './maps.js';
@@ -57,6 +57,8 @@ const mapFields = {
   short_numbers: z.boolean().optional().describe('Default true: 1.2M. false: 1,200,000.'),
   seconds_per_frame: z.number().min(0.05).max(60).optional().describe('Timeline speed. Default 1.'),
   lock_scale: z.boolean().optional().describe('Default true: one color scale for all years. false: a new scale for each year.'),
+  historical_borders: z.boolean().optional().describe('Changing borders: true draws each year of a timeline with the borders of that year, from 1900 to 2026. For country timelines, from a yearly csv or a World Bank measure. '
+    + 'The csv may then name states that no longer exist, such as USSR, Yugoslavia, East Germany or Austria-Hungary (find_regions lists them). Default false: today\'s borders in every year.'),
   hide_timeline: z.boolean().optional().describe('Show one year without the playback controls.'),
   theme: z.enum(['system', 'light', 'dark']).optional().describe('Default system: whatever the viewer uses.'),
   map_colors: z.object({ water: hex.optional(), land: hex.optional(), border: hex.optional() }).optional().describe('Colors of the map itself.'),
@@ -117,7 +119,7 @@ const label = (region) => `${region.name}${region.countryName ? `, ${region.coun
  * `saveMap` answers the new map's id, or null when no more may be saved today.
  * `exportFile` makes a file from a saved map (worker/exports.js).
  */
-export function createServer({ store, origin, waitUntil, loadRegions, loadMeasure, loadMeasures, loadGuides, allowSave, saveMap, exportFile }) {
+export function createServer({ store, origin, waitUntil, loadRegions, loadFormer, loadMeasure, loadMeasures, loadGuides, allowSave, saveMap, exportFile }) {
   let calls = 0;
   const guarded = guardedBy(() => { if (++calls > MAX_CALLS) throw new MapError(`Send at most ${MAX_CALLS} calls in one request.`); });
   const server = new McpServer({ name: 'terra-cognita', title: 'Terra Cognita', version: '1.1.0', websiteUrl: origin,
@@ -138,7 +140,7 @@ export function createServer({ store, origin, waitUntil, loadRegions, loadMeasur
     // Some assistants show the model only the structured part, so it says everything too.
     return { data: { id, url, summary }, text: `${url}\n\n${summary}\n\nThe map and its data are saved on Terra Cognita's server. Anyone with the link can open the map and make an editable copy. It is deleted after at least a year without being opened.` };
   };
-  const create = (spec) => save(async () => ({ ...await buildMap(spec, { loadRegions, loadMeasure }), spec }));
+  const create = (spec) => save(async () => ({ ...await buildMap(spec, { loadRegions, loadMeasure, loadFormer }), spec }));
   const find = async (map) => {
     const id = mapIdFrom(map), saved = id && store && await openMap(store, id, waitUntil);
     if (!saved) throw new MapError('That map was not found. It may have expired, or the link is incomplete. Make a new one with create_map.');
@@ -157,10 +159,13 @@ export function createServer({ store, origin, waitUntil, loadRegions, loadMeasur
     inputSchema: z.object({
       names: z.array(z.string().max(200)).max(5000).optional().describe('Names or codes to check.'),
       detail: detail.default('countries'),
-      country: z.string().max(200).optional().describe('List or search only this country\'s subdivisions.')
+      country: z.string().max(200).optional().describe('List or search only this country\'s subdivisions.'),
+      former_states: z.boolean().optional().describe('List the states since 1900 that no longer exist and the years each is drawn, for a map with historical_borders.')
     }),
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
-  }, guarded(async ({ names, detail: level, country }) => {
+  }, guarded(async ({ names, detail: level, country, former_states: listFormer }) => {
+    const former = level === 'countries' && !country ? await loadFormer() : [], gone = formerIndex(former);
+    if (listFormer && !names?.length) return `${former.length} former states, for create_map with historical_borders:\n${former.map(({ names: [name], from, to }) => `${name}, ${from} to ${to}`).join('\n')}`;
     let regions = await loadRegions(country ? 'provinces' : level);
     if (country) {
       const key = buildMatcher(await loadRegions('countries'))(country);
@@ -181,8 +186,10 @@ export function createServer({ store, origin, waitUntil, loadRegions, loadMeasur
     const lines = [`Recognized ${found.length} of ${names.length}.`];
     if (missing.length) {
       const folded = foldedNames(regions);
-      lines.push('', 'Not recognized:', ...missing.slice(0, 50).map((name) => {
+      lines.push('', 'Not on today\'s map:', ...missing.slice(0, 50).map((name) => {
         const options = suggest(name, folded);
+        const old = gone.find(name);
+        if (old) return `${name} = ${old.names[0]}, a former state drawn ${old.from} to ${old.to} on a timeline with historical_borders${options.length ? `. Or did you mean ${options.map(label).join('; ')}?` : ''}`;
         return `${name}${options.length ? `: did you mean ${options.map(label).join('; ')}?` : ''}`;
       }));
       if (missing.length > 50) lines.push(`and ${missing.length - 50} more`);
@@ -219,7 +226,7 @@ export function createServer({ store, origin, waitUntil, loadRegions, loadMeasur
     _meta: shown
   }, guarded(async ({ map, remove = [], ...changes }) => {
     const saved = await find(map);
-    if (!saved.spec) return save(() => restyleMap(saved.state, changes, remove, { loadRegions }));
+    if (!saved.spec) return save(() => restyleMap(saved.state, changes, remove, { loadRegions, loadFormer }));
     const spec = { ...saved.spec };
     // New data makes settings tied to the old columns or years meaningless.
     if (changes.csv || changes.measure) {
@@ -228,6 +235,8 @@ export function createServer({ store, origin, waitUntil, loadRegions, loadMeasur
         if (key !== 'source' || changes.measure || saved.spec.measure) delete spec[key];
       }
     }
+    // The borders carry over to newer numbers, when those have years to draw them for.
+    if ((changes.csv && !isTimelineCSV(changes.csv)) || (changes.compare_with && changes.comparison !== 'calculate')) delete spec.historical_borders;
     for (const key of remove) delete spec[key];
     if (changes.colors) delete spec.custom_colors;
     if (changes.editable) delete spec.hide_timeline;
