@@ -11,6 +11,7 @@ What changed in Terra Cognita and the Terra Cognita MCP, newest first. Dates are
 ### Fixed
 
 - The Support page no longer runs off the side of the screen on phones.
+- Importing a CSV before the map has finished loading no longer reports every row as unmatched. The preview now waits for the map data. Code templates downloaded that early are no longer empty.
 
 ## December 28, 2026
 
