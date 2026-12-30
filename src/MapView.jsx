@@ -8,6 +8,7 @@ import { select } from 'd3-selection';
 import { zoom, zoomIdentity } from 'd3-zoom';
 import { interpolateZoom } from 'd3-interpolate';
 import { getMapPalette } from './palette.js';
+import { borderOutline } from './borders/coast.js';
 import { useStore } from './store.js';
 import { boxBounds, boxOutline, dimBorderColor, fitTransform, focusBounds, projectedBounds, screenBox, shouldAnimate } from './focus.js';
 
@@ -42,7 +43,7 @@ const RiverLines = memo(function RiverLines({ d, water }) {
   return <path d={d} fill="none" stroke={water} data-hairline="0.8" strokeWidth="0.8" pointerEvents="none" />;
 });
 
-function MapView({ regions, rivers, lakes, onSelect, onHover, colorForRegion, focusKey, focusBox, drawing, onDrawn, apiRef, active = true }) {
+function MapView({ regions, frame = null, land = null, rivers, lakes, onSelect, onHover, colorForRegion, focusKey, focusBox, drawing, onDrawn, apiRef, active = true }) {
   const onRegionKey = useRegionKeyboard(regions, onHover, onSelect);
   const wrapRef = useRef(null);
   const svgRef = useRef(null);
@@ -98,29 +99,38 @@ function MapView({ regions, rivers, lakes, onSelect, onHover, colorForRegion, fo
 
   const path = useMemo(() => geoPath(proj), [proj]);
 
+  // Consecutive years share most outlines, so each is projected once per
+  // projection and found again by its geometry.
+  const projected = useMemo(() => new WeakMap(), [path]); // eslint-disable-line react-hooks/exhaustive-deps
+  const pathsFor = useCallback((list) => list.map((r) => {
+    for (const shape of [r.feature, r.border]) if (!projected.has(shape)) projected.set(shape, path(shape) || '');
+    return { r, d: projected.get(r.feature), border: projected.get(r.border) };
+  }), [path, projected]);
   const regionPaths = useMemo(
-    () => regions.map((r) => {
+    () => frame ? pathsFor(regions).map(({ r, d }) => ({ r, d, outline: d })) : regions.map((r) => {
       const d = path(r.feature) || '';
       // Stroked separately only where 180° cuts the region; see outlineGeometry.
       const outline = outlineGeometry(r.feature.geometry);
       return { r, d, outline: outline === r.feature.geometry ? d : path(outline) || '' };
     }),
-    [regions, path]
+    [regions, path, frame, pathsFor]
   );
   // One merged outline for every region, drawn last so borders sit above the
   // fills, the lakes, and the rivers. It is the fills' own path data reused
   // verbatim (less the cut at 180°, which is not a border), so the outline
   // cannot drift off the land the way it did in the 3D view when the two lived
   // at different altitudes.
-  const bordersPath = useMemo(() => regionPaths.map(({ outline }) => outline).join(''), [regionPaths]);
-  const selectionPath = useMemo(
-    () => (selection ? regionPaths.find(({ r }) => r.key === selection)?.outline || '' : ''),
-    [regionPaths, selection]
-  );
-  const focusPath = useMemo(
-    () => (focusKey ? regionPaths.find(({ r }) => r.key === focusKey)?.outline || '' : ''),
-    [regionPaths, focusKey]
-  );
+  const bordersPath = useMemo(() => (frame ? pathsFor(regions).map(({ border }) => border) : regionPaths.map(({ outline }) => outline)).join(''),
+    [regionPaths, frame, regions, pathsFor]);
+  // Historical territories reach a little past the shore. The sea is painted
+  // back over them, which gives every year the same coastline.
+  const landPath = useMemo(() => (frame && land ? path(land) || '' : ''), [!frame, land, path]); // eslint-disable-line react-hooks/exhaustive-deps
+  const outlineOf = useCallback((key) => {
+    const hit = key && regionPaths.find(({ r }) => r.key === key);
+    return hit ? (frame ? path(borderOutline(hit.r, land)) : hit.outline) || '' : '';
+  }, [regionPaths, frame, path, land]);
+  const selectionPath = useMemo(() => outlineOf(selection), [outlineOf, selection]);
+  const focusPath = useMemo(() => outlineOf(focusKey), [outlineOf, focusKey]);
   // A drawn area is ordinary GeoJSON by the time it reaches the renderer, so it
   // takes the same outline treatment the region focus does.
   const focusBoxPath = useMemo(
@@ -306,7 +316,7 @@ function MapView({ regions, rivers, lakes, onSelect, onHover, colorForRegion, fo
   // arrives at its declared width and has to be brought to the current scale.
   useEffect(() => {
     applyStrokeScale(transformRef.current.k);
-  }, [applyStrokeScale, regionPaths, spherePath, graticulePath, riversPath, lakePaths, focusOutline, selectionPath]);
+  }, [applyStrokeScale, regionPaths, spherePath, graticulePath, riversPath, lakePaths, focusOutline, selectionPath, landPath]);
 
 
 
@@ -429,13 +439,13 @@ function MapView({ regions, rivers, lakes, onSelect, onHover, colorForRegion, fo
         select(svgRef.current).call(zoomRef.current.transform, zoomIdentity.translate(camera.x * w, camera.y * h).scale(camera.k));
       },
       pixelMapScene(options, hydro) {
-        const frame = exportProjection(projection, options.km2PerPixel, options.centralMeridian);
-        const exportPath = geoPath(frame.projection);
-        const land = regions.map(r => exportPath(r.feature) || '');
-        const borders = exportPath(geographicBorders(regions.map(r => r.feature)));
+        const output = exportProjection(projection, options.km2PerPixel, options.centralMeridian);
+        const exportPath = geoPath(output.projection);
+        const landPaths = frame && land ? [exportPath(land) || ''] : regions.map(r => exportPath(r.feature) || '');
+        const borders = frame ? regions.map(r => exportPath(r.border) || '').join('') : exportPath(geographicBorders(regions.map(r => r.feature)));
         return preparePixelScene({
-          size: { w: frame.width, h: frame.height }, transform: { k: 1, x: 0, y: 0 },
-          spherePath: exportPath(SPHERE), landPaths: land, bordersPath: borders,
+          size: { w: output.width, h: output.height }, transform: { k: 1, x: 0, y: 0 },
+          spherePath: exportPath(SPHERE), landPaths, bordersPath: borders,
           riversPath: hydro.rivers ? exportPath(hydro.rivers) : '',
           lakePaths: hydro.lakes ? hydro.lakes.features.map(f => exportPath(f)) : []
         });
@@ -523,6 +533,13 @@ function MapView({ regions, rivers, lakes, onSelect, onHover, colorForRegion, fo
         const over = surface();
         const overCtx = over.getContext('2d');
         place(overCtx);
+        if (landPath) {
+          overCtx.fillStyle = pal.water;
+          overCtx.fill(new Path2D(spherePath + landPath), 'evenodd');
+          overCtx.strokeStyle = borderColor;
+          overCtx.lineWidth = hairline(0.5);
+          overCtx.stroke(new Path2D(landPath));
+        }
         if (layers.lakes) {
           overCtx.fillStyle = pal.water;
           overCtx.strokeStyle = pal.water;
@@ -548,53 +565,77 @@ function MapView({ regions, rivers, lakes, onSelect, onHover, colorForRegion, fo
         overCtx.stroke(new Path2D(spherePath));
         overCtx.strokeStyle = borderColor;
         overCtx.lineWidth = hairline(0.7);
-        overCtx.stroke(new Path2D(bordersPath));
+        // Historical borders change with the frame, so `draw` strokes them.
+        if (!frame) overCtx.stroke(new Path2D(bordersPath));
         // Same two passes as the live overlay: a casing wide enough to separate
         // the boundary from whatever is under it, then the accent on top.
         // Baked into the cached overlay, so an export that asked for no
         // highlight has to be told before the layer is built, not after.
-        if (focus && focusOutline) {
-          const outline = new Path2D(focusOutline);
-          overCtx.lineJoin = 'round';
-          overCtx.strokeStyle = pal.focusHalo;
-          overCtx.lineWidth = hairline(5);
-          overCtx.stroke(outline);
-          overCtx.strokeStyle = pal.focusStroke;
-          overCtx.lineWidth = hairline(2.25);
-          overCtx.stroke(outline);
-        }
-        if (selectionPath) {
-          overCtx.strokeStyle = pal.selectedStroke;
-          overCtx.lineWidth = hairline(2);
-          overCtx.stroke(new Path2D(selectionPath));
-        }
+        const highlight = (target, focused, selected) => {
+          if (focus && focused) {
+            const outline = new Path2D(focused);
+            target.lineJoin = 'round';
+            target.strokeStyle = pal.focusHalo;
+            target.lineWidth = hairline(5);
+            target.stroke(outline);
+            target.strokeStyle = pal.focusStroke;
+            target.lineWidth = hairline(2.25);
+            target.stroke(outline);
+          }
+          if (selected) {
+            target.strokeStyle = pal.selectedStroke;
+            target.lineWidth = hairline(2);
+            target.stroke(new Path2D(selected));
+          }
+        };
+        // A country's outline changes with historical borders, so `draw` adds it.
+        if (frame) highlight(overCtx, focusBoxPath, '');
+        else highlight(overCtx, focusOutline, selectionPath);
+        const landShape = landPath && new Path2D(landPath);
+        const outlineIn = (year, key) => {
+          const region = key && year.regions.find((r) => r.key === key);
+          return region ? path(borderOutline(region, land)) || '' : '';
+        };
 
         const compiled = regionPaths.map(({ r, d }) => ({ key: r.key, path: new Path2D(d) }));
-        const frame = surface();
-        const ctx = frame.getContext('2d');
+        const canvas = surface();
+        const ctx = canvas.getContext('2d');
 
         return {
           width,
           height,
-          draw(colorForKey) {
+          /** `year` is a frame of historical borders when those are replayed too. */
+          draw(colorForKey, year = frame) {
             ctx.setTransform(1, 0, 0, 1, 0, 0);
             ctx.clearRect(0, 0, width, height);
             ctx.drawImage(base, 0, 0);
             place(ctx);
-            for (const region of compiled) {
+            const shapes = year ? pathsFor(year.regions) : null;
+            if (shapes && landShape) { ctx.fillStyle = colorForKey(''); ctx.fill(landShape); }
+            if (shapes) for (const { r, d } of shapes) {
+              ctx.fillStyle = colorForKey(r.key);
+              ctx.fill(new Path2D(d));
+            }
+            else for (const region of compiled) {
               ctx.fillStyle = colorForKey(region.key);
               ctx.fill(region.path);
             }
             ctx.setTransform(1, 0, 0, 1, 0, 0);
             ctx.drawImage(over, 0, 0);
             place(ctx);
+            if (shapes) {
+              ctx.strokeStyle = borderColor;
+              ctx.lineWidth = hairline(0.7);
+              ctx.stroke(new Path2D(shapes.map(({ border }) => border).join('')));
+              highlight(ctx, outlineIn(year, focusKey), outlineIn(year, selection));
+            }
             for (const point of points) {
               const p = proj([point.lng, point.lat]);
               if (!p?.every(Number.isFinite)) continue;
               ctx.beginPath(); ctx.arc(p[0], p[1], point.size, 0, Math.PI * 2);
               ctx.fillStyle = point.color; ctx.fill();
             }
-            return frame;
+            return canvas;
           },
           dispose() {
             base.width = base.height = 0;
@@ -633,7 +674,7 @@ function MapView({ regions, rivers, lakes, onSelect, onHover, colorForRegion, fo
         return () => watchersRef.current.delete(callback);
       }
     };
-  }, [apiRef, size, pal, proj, projection, regions, path, borderColor, focusOutline, selectionPath, spherePath, bordersPath, graticulePath, riversPath, lakePaths, regionPaths, layers.lakes, points, applyTransform]);
+  }, [apiRef, size, pal, proj, projection, regions, path, borderColor, focusOutline, selectionPath, spherePath, bordersPath, graticulePath, riversPath, lakePaths, regionPaths, layers.lakes, points, applyTransform, frame, land, landPath, pathsFor, focusBoxPath, focusKey, selection]);
 
   /**
    * Anything drawn over the map in HTML is positioned through the projection,
@@ -663,7 +704,12 @@ function MapView({ regions, rivers, lakes, onSelect, onHover, colorForRegion, fo
         <g ref={panRef} className="pan-layer">
         <g ref={gRef} onPointerMove={handleMove} onPointerDown={handleMove}>
           <path d={spherePath} fill={pal.water} stroke="none" />
+          {landPath && <path d={landPath} fill={colorForRegion('')} stroke="none" />}
           <RegionFills regionPaths={active ? regionPaths : []} colorForRegion={colorForRegion} />
+          {landPath && active && <>
+            <path d={spherePath + landPath} fillRule="evenodd" fill={pal.water} />
+            <path d={landPath} fill="none" stroke={borderColor} data-hairline="0.5" strokeWidth="0.5" pointerEvents="none" />
+          </>}
           {layers.lakes && <LakeFills lakePaths={active ? lakePaths : []} water={pal.water} />}
           <RiverLines d={riversPath} water={pal.water} />
           {graticulePath && (

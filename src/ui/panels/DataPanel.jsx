@@ -105,7 +105,7 @@ export function DataPanel({
 
       <LoadedData onDelete={onDeleteLoaded} />
       {!!reports.length && <section className="panel-section"><h3>Matching</h3>
-        {reports.map((source, index) => <details key={index}><summary>{source.name || 'Pasted data'} · {source.matching.matched} matched · {source.matching.missed.length} unmatched</summary><p>{source.matching.years ? `${source.matching.years} observation years.` : 'Region fields matched against the current geography.'}</p><ul>{source.matching.missed.map((key, i) => <li key={i}>{key}</li>)}</ul></details>)}
+        {reports.map((source, index) => <details key={index}><summary>{source.name || 'Pasted data'} · {source.matching.matched} matched · {source.matching.missed.length} unmatched</summary><p>{source.matching.years ? `${source.matching.years} observation years.` : 'Region fields matched against the current geography.'}</p>{!!source.matching.former?.length && <p>Shown only with Historical borders: {source.matching.former.join(', ')}.</p>}<ul>{source.matching.missed.map((key, i) => <li key={i}>{key}</li>)}</ul></details>)}
       </section>}
 
       <div className="panel-section">
