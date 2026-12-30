@@ -650,6 +650,11 @@ export default function App() {
   }
 
   // --- import / export ----------------------------------------------------------------
+  // `regions` is empty until the map data arrives, and matching a file against
+  // an empty list reports every row as unknown. So anything that needs the whole
+  // list waits for it here; geo.js shares the one download.
+  const regionsFor = async (detail) => (detail === s.detail && regions.length ? regions : loadRegions(detail));
+
   const missedNote = (missed) =>
     missed.length ? `, ${missed.length} not found (${missed.slice(0, 3).join(', ')}…)` : '';
 
@@ -692,7 +697,6 @@ export default function App() {
   const onImportFile = async (file, mode = 'auto', confirmed = false) => {
     try {
       if (getState().destination !== 'create') { switchDestination('create'); setPanel('data'); }
-      const importRegions = getState().detail === s.detail ? regions : await loadRegions(getState().detail);
       // Read once into a local, and never keep the File itself: holding the
       // handle keeps the whole picked file alive, and the <input> is reset
       // below so the browser can release it as soon as this returns.
@@ -700,6 +704,7 @@ export default function App() {
       const source = { kind: 'file', name: file.name };
       const isJSON = !file.name.toLowerCase().endsWith('.csv') && text.trimStart().startsWith('{');
       if (isJSON) { loadJSONString(text, source); return; }
+      const importRegions = await regionsFor(getState().detail);
       if (!confirmed) {
         const rows = parseCSV(text);
         if (rows.length < 2) throw new Error('CSV needs a header row plus at least one data row.');
@@ -800,7 +805,7 @@ export default function App() {
   const downloadExample = async (detail, shape) => {
     setExampleBusy(true);
     try {
-      const rows = detail === s.detail ? regions : await loadRegions(detail);
+      const rows = await regionsFor(detail);
       const scope = detail === 'provinces' ? 'subnational' : 'national';
       if (shape === 'timeline') {
         const thisYear = new Date().getFullYear();
