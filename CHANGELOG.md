@@ -8,6 +8,10 @@ What changed in Terra Cognita and the Terra Cognita MCP, newest first. Dates are
 
 - The Support page now explains how to connect ChatGPT to the Terra Cognita MCP, and why pasting the address into a chat does not work.
 
+### Fixed
+
+- The Support page no longer runs off the side of the screen on phones.
+
 ## December 28, 2026
 
 ### Added
