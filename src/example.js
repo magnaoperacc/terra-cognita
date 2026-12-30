@@ -36,13 +36,3 @@ export const EXAMPLE_CHOROPLETH = {
   reverse: false,
   categoryColors: {}
 };
-
-// Set by the landing page's "Try an example dataset" button and consumed once
-// by the workspace after its geography resolves.
-let pending = false;
-export function requestExample() { pending = true; }
-export function consumeExample() {
-  const wanted = pending;
-  pending = false;
-  return wanted;
-}

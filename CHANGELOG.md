@@ -2,6 +2,29 @@
 
 What changed in Terra Cognita and the Terra Cognita MCP, newest first. Dates are Las Vegas time. Entries before December 28, 2026 were written afterwards from the project's commit history.
 
+## December 29, 2026
+
+### Added
+
+- **Your maps.** Every map you make is now separate, and one list shows them all with a picture of each.
+- Deleted maps can be restored for 30 days.
+- The bar beside the name now says whether your work is saved.
+- **New map** starts from your own data, a blank map or an example.
+- **Save as a map** keeps a World Bank map from Explore.
+
+### Changed
+
+- Your projects have been moved to the new list. A project that held separate work in Explore and Create became two maps. The old copies are kept for 30 days.
+- A map has one name. It is also the title on its links, images and files.
+- The tabs in a map are now Data, Style and Export. Explore is opened from the list of maps.
+- Opening a project file or an editable link adds a map. It no longer replaces what you have open.
+- Light or dark is one choice for the whole app. Opening another project or a shared map no longer changes it.
+
+### Fixed
+
+- The same map open in two tabs no longer overwrites itself. You can load the newer version or keep yours as a copy.
+- An error screen no longer offers to clear your saved work.
+
 ## December 28, 2026
 
 ### Added

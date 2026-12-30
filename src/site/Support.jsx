@@ -67,25 +67,36 @@ export default function Support({ path }) {
               server. Maps made by <a href="#ai">an AI assistant</a> are saved there too.
             </p>
             <p>
-              The workspace has two destinations. <strong>Explore</strong> has country guides and
-              World Bank maps. <strong>Create</strong> is for your own map, in two
-              steps: <strong>Data</strong> and <strong>Style</strong>. Each keeps its own map, so
-              switching between them loses nothing. <strong>View</strong> and{' '}
-              <strong>Export</strong> work on whichever one is open.
+              <strong>New map</strong> starts one from a CSV or a project file, from a blank map, or from an
+              example. Inside a map, the bar at the top opens <strong>Data</strong>, <strong>Style</strong>,
+              and <strong>Export</strong>. Choose one again, or press <kbd>Escape</kbd>, to close it.
             </p>
             <p>
-              Press <kbd>Escape</kbd> to close a panel; <strong>Open panel</strong> brings back the Explore
-              or Create one. Undo and redo are <kbd>⌘Z</kbd> and <kbd>⇧⌘Z</kbd>, or{' '}
+              <strong>Explore</strong>, on the list of maps, has country guides and World Bank maps.{' '}
+              <strong>Save as a map</strong> keeps what you see there as a map of your own.
+            </p>
+            <p>
+              Undo and redo are <kbd>⌘Z</kbd> and <kbd>⇧⌘Z</kbd>, or{' '}
               <kbd>Ctrl+Z</kbd> and <kbd>Ctrl+Shift+Z</kbd>. They cover data and styling, not
               View settings.
             </p>
             <p>
               Every dropdown has a search box: open it and type to narrow the list.
             </p>
+          </Section>
+
+          <Section id="maps" title="Your maps">
             <p>
-              Your work is saved in this browser automatically. The project menu beside the search
-              box creates, names, duplicates, deletes, and switches between projects.
+              <strong>Your maps</strong> lists every map you have made or opened. A map has one name, which is
+              also the title on its links, images, and files. Click the name to change it.
             </p>
+            <ul>
+              <li>Everything is saved as you work. The words beside the name say so, and say when it could not be saved.</li>
+              <li>The <strong>⋯</strong> menu renames, duplicates, downloads, or deletes a map. A deleted map stays under <strong>Recently deleted</strong> for 30 days.</li>
+              <li>Opening a project file or an editable link always adds a map. It never replaces the one you have open.</li>
+              <li>If the same map is open in two tabs and both change it, the app asks which to keep.</li>
+              <li>Maps are kept in this browser only. Clearing its site data removes them, so <strong>Download</strong> a project file of anything you could not bear to lose.</li>
+            </ul>
           </Section>
 
           <Section id="exploring" title="Exploring and selecting regions">
@@ -93,8 +104,8 @@ export default function Support({ path }) {
               <li><strong>3D globe</strong>: drag to rotate, scroll to zoom. Set the rotation in turns per minute under <strong>View</strong>; zero holds it still.</li>
               <li><strong>2D map</strong>: drag to pan, scroll to zoom, and choose from six projections under <strong>View</strong>: Natural Earth, Robinson, Winkel Tripel, Mercator, Equirectangular, and Van der Grinten.</li>
               <li><strong>Hover</strong> shows a region’s values. In Explore, before you pick an indicator, it shows key figures, trends, and rankings for the country.</li>
-              <li><strong>Click</strong> in Explore opens a country guide and zooms to the country; closing the guide puts the view back. In Create it opens the region panel, where you can set a manual colour or add your own label and value fields.</li>
-              <li><strong>Search</strong> matches a name, an ISO code, or an administrative code, and opens the result. The view moves to it in Explore and on the globe; in Create, the 2D map highlights it without moving.</li>
+              <li><strong>Click</strong> in Explore opens a country guide and zooms to the country; closing the guide puts the view back. In your own map it opens the region panel, where you can set a manual colour or add your own label and value fields.</li>
+              <li><strong>Search</strong> matches a name, an ISO code, or an administrative code, and opens the result. The view moves to it in Explore and on the globe; in your own map, the 2D view highlights it without moving.</li>
               <li><strong>Detail</strong>, under <strong>View</strong>: <strong>National</strong> shows 251 countries and territories; <strong>Subnational</strong> shows 4,596 first-level subdivisions such as states, provinces, and prefectures. World Bank maps are national only, so clear the indicator first.</li>
               <li><strong>Layers</strong>: rivers, lakes, and a graticule, under <strong>View</strong>.</li>
             </ul>
@@ -125,7 +136,7 @@ export default function Support({ path }) {
           </Section>
 
           <Section id="importing" title="CSV and JSON import">
-            <p>Open <strong>Create → Data</strong> and choose <strong>Import CSV or JSON</strong>, drop a file on the map, or use <strong>Paste data</strong>. A simple file has one row per region:</p>
+            <p>Open <strong>Data</strong> and choose <strong>Import CSV or JSON</strong>, drop a file on the map, or use <strong>Paste data</strong>. A simple file has one row per region:</p>
             <pre>{`code,GDP
 USA,29298013000000
 CAN,2242182000000
@@ -172,8 +183,8 @@ Japan,4204494000000`}</pre>
             </ul>
             <h3>JSON</h3>
             <p>
-              <strong>Download JSON project</strong>, under <strong>Export</strong>, makes a file that loads
-              straight back in with both your Explore and Create maps. You can also write region
+              <strong>Download project file</strong>, under <strong>Export</strong>, makes a file that opens
+              here again as a map of its own. You can also write region
               data by hand, using codes rather than names:
             </p>
             <pre>{`{
@@ -181,9 +192,8 @@ Japan,4204494000000`}</pre>
   "CAN": { "color": "#c0392b" }
 }`}</pre>
             <p>
-              JSON replaces rather than adds: hand-written data replaces your region data, and a
-              project file replaces the whole open project. Choose <strong>New project</strong> in the
-              project menu first to keep both. Undo also brings the previous map back.
+              Hand-written data replaces the region data of the map you have open. Undo brings the
+              previous data back. A project file never replaces anything: it is added to your maps.
             </p>
           </Section>
 
@@ -202,7 +212,7 @@ Lima,-12.05,-77.04,5,#e76f51`}</pre>
 
           <Section id="colouring" title="Colouring and scales">
             <p>
-              Open <strong>Create → Style</strong>. Fields that are mostly numbers, and text fields
+              Open <strong>Style</strong>. Fields that are mostly numbers, and text fields
               whose values repeat, are detected automatically. A field needs values for at least two
               regions. With several fields loaded and no timeline, the <strong>Showing</strong> button over
               the map switches between them.
@@ -226,7 +236,7 @@ Lima,-12.05,-77.04,5,#e76f51`}</pre>
 
           <Section id="calculated" title="Calculated fields">
             <p>
-              <strong>Create → Style → Calculated fields</strong> makes a new field from ones you
+              <strong>Style → Calculated fields</strong> makes a new field from ones you
               have loaded. Choose the fields and a calculation, give the result a name, and select{' '}
               <strong>Add calculated field</strong>. Then pick it under <strong>Field</strong> to map it.
             </p>
@@ -265,7 +275,7 @@ CHN,14687744000000,17820460000000,17881782000000`}</pre>
               <li>The bar over the map lets you refit the view, change the focus, or clear it.</li>
             </ul>
             <p>
-              The focus is saved with the project and included in share links and exports. To leave
+              The focus is saved with the map and included in share links and exports. To leave
               it out of an image, switch off <strong>Highlight the area of focus</strong> under{' '}
               <strong>Export</strong>. Setting a focus stops the globe turning.
             </p>
@@ -298,9 +308,9 @@ CHN,14687744000000,17820460000000,17881782000000`}</pre>
               its colours, border thickness, layers, and resolution.
             </p>
             <p>
-              <strong>Data files</strong> downloads a JSON project, which reopens for editing, or a
+              <strong>Data files</strong> downloads a project file, which reopens for editing, or a
               CSV for analysis. With a timeline loaded, the CSV has one row per region and year, so
-              keep the JSON if you want to load the map again.
+              keep the project file if you want to load the map again.
             </p>
           </Section>
 
@@ -312,9 +322,9 @@ CHN,14687744000000,17820460000000,17881782000000`}</pre>
             </p>
             <ul>
               <li>The link does not save your zoom, pan, or globe position. To make it open on a particular area, set an <a href="#focus">area of focus</a> first.</li>
-              <li>It carries only the map on screen, from Explore or from Create. Use a JSON project to send both.</li>
+              <li>It carries only the map on screen.</li>
               <li>It is a copy. Later changes to your map do not reach people who already have the link, and theirs do not reach you.</li>
-              <li>If the person opening it already has a map in progress, the app offers to save theirs and open yours as a new project. A view-only link opens straight away and leaves their map as it was.</li>
+              <li>Whoever opens it gets a new map of their own, beside any they already have. A view-only link is only looked at, and nothing is saved.</li>
             </ul>
             <p>
               Switch on <strong>View only</strong> before copying to hide the editing controls. You
@@ -333,8 +343,8 @@ CHN,14687744000000,17820460000000,17881782000000`}</pre>
             </p>
             <p>
               Links made before December 2026 carried the whole map in the address. They no longer
-              open, so copy a new link from your project. To send a map without saving it on the
-              server, use a JSON project or an interactive map file instead.
+              open, so copy a new link from your map. To send a map without saving it on the
+              server, use a project file or an interactive map file instead.
             </p>
           </Section>
 
@@ -365,7 +375,7 @@ CHN,14687744000000,17820460000000,17881782000000`}</pre>
 
           <Section id="mobile" title="Mobile use">
             <ul>
-              <li>On a phone, Explore and Create move to the bottom of the screen and panels open as bottom sheets.</li>
+              <li>On a phone, the map’s tabs move to the bottom of the screen and panels open as bottom sheets.</li>
               <li>Rotating the device refits the map without a reload.</li>
               <li>The 3D globe needs WebGL. If it is unavailable the app uses the 2D map automatically.</li>
               <li>Subnational detail is a much larger map and can be slow on older phones. National is lighter.</li>
@@ -376,7 +386,7 @@ CHN,14687744000000,17820460000000,17881782000000`}</pre>
             <p>
               The hosted app needs a connection to load. To look at a map without one, use{' '}
               <strong>Download interactive map</strong> under <a href="#exporting">Export</a>. That
-              file can be explored but not edited, so keep a JSON project too if you want to carry on
+              file can be explored but not edited, so keep a project file too if you want to carry on
               working on the map later.
             </p>
             <p>
@@ -409,16 +419,16 @@ CHN,14687744000000,17820460000000,17881782000000`}</pre>
               <dd>Check that the whole link was copied. A shared map is deleted after at least a year without being opened, and links made before December 2026 no longer work. Ask the sender for a new one.</dd>
 
               <dt>The app will not make a share link.</dt>
-              <dd>Check your connection. If the app says the map is too large, send a JSON project instead. If it says too many links were made, wait a minute and try again. If it says no more links can be saved today, try again tomorrow or send a JSON project.</dd>
+              <dd>Check your connection. If the app says the map is too large, send a project file instead. If it says too many links were made, wait a minute and try again. If it says no more links can be saved today, try again tomorrow or send a project file.</dd>
 
               <dt>My AI assistant says it cannot save a map.</dt>
               <dd>Too many maps were made in the last minute. Wait a minute, then ask again.</dd>
 
-              <dt>The app says my map is too large to save.</dt>
-              <dd>The browser’s storage for this site is full. Export a JSON project to keep your work, then delete projects you no longer need.</dd>
+              <dt>The app says my map could not be saved.</dt>
+              <dd>The browser’s storage for this site may be full or turned off. Download the map to keep your work, then delete maps you no longer need.</dd>
 
               <dt>My work disappeared.</dt>
-              <dd>Projects are kept in this browser’s storage for this site. Check the project menu first. Private windows, cleared site data, and a different browser or device all start empty, so export a JSON project for anything you want to keep.</dd>
+              <dd>Look under <strong>Recently deleted</strong> on the list of maps first. Maps are kept in this browser, so private windows, cleared site data, and a different browser or device all start empty. Open a project file to bring one back.</dd>
             </dl>
           </Section>
 
@@ -431,7 +441,7 @@ CHN,14687744000000,17820460000000,17881782000000`}</pre>
               <li>What you expected and what happened instead.</li>
               <li>2D or 3D, National or Subnational.</li>
               <li>Browser and device.</li>
-              <li>A share link or a JSON project that reproduces it, if the data can be shared.</li>
+              <li>A share link or a project file that reproduces it, if the data can be shared.</li>
             </ul>
           </Section>}
         </div>

@@ -49,7 +49,7 @@ export function LoadedData({ onDelete }) {
     <div className="panel-section">
       <h3>Loaded data</h3>
       <button className="btn" onClick={clearCurrentData}>Clear all current data</button>
-      <p className="dim small">Removes this project’s values, colors, points, and time series. You can Undo.</p>
+      <p className="dim small">Removes this map’s values, colors, points, and time series. You can Undo.</p>
       <ul className="loaded-list">
         {rows.map((row) => (
           <li key={row.id} className="loaded-row">

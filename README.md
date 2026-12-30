@@ -27,10 +27,11 @@ npm run verify:offline
 
 ## Product
 
-- Two destinations, each with its own map in the same project: **Explore** for country guides and a bundled World Bank snapshot (GDP, population, GDP per capita, life expectancy, with two-indicator comparisons), and **Create** for the user's own data.
+- A list of maps, each separate and saved as you work, with rename, duplicate, download, delete, and 30 days to restore.
+- **Explore** has country guides and a bundled World Bank snapshot (GDP, population, GDP per capita, life expectancy, with two-indicator comparisons), and any of it can be saved as a map.
 - Synchronized 3D globe and 2D map, with automatic 2D fallback when WebGL is unavailable.
-- Country and first-order subdivision views in both destinations (**View → Detail**), plus rivers, lakes, borders, search, manual colors, labels, undo/redo, and persistence.
-- An area of focus: one country, subdivision, or region — or a longitude/latitude rectangle drawn on the 2D map or the globe — is marked as the map's subject. Its boundary is outlined, everything around it is dimmed, and both views fly to frame it. The focus travels with saved projects, share links, JSON exports, and images.
+- Country and first-order subdivision views everywhere (**View → Detail**), plus rivers, lakes, borders, search, manual colors, labels, undo/redo, and persistence.
+- An area of focus: one country, subdivision, or region — or a longitude/latitude rectangle drawn on the 2D map or the globe — is marked as the map's subject. Its boundary is outlined, everything around it is dimmed, and both views fly to frame it. The focus travels with saved maps, share links, project files, and images.
 - Six 2D projections: Equirectangular, Mercator, Natural Earth, Robinson, Winkel Tripel, and Van der Grinten.
 - CSV/JSON import and export, numeric and categorical choropleths, custom color ranges, live legends, and downloadable CSV templates. Linear, quantile, and log scales apply to sequential ramps; a diverging ramp (including a custom range with a middle color) is always linear on each side of its midpoint.
 - Wide-CSV timelines: region codes in the first column and years in the header. Playback reuses the normal data-coloring pipeline and locks the scale across all years by default. **Replace series** and **Add series** say which they do, and the dock picks between the measures that have been imported.
@@ -38,13 +39,13 @@ npm run verify:offline
 - A per-field unit shown in front of displayed numbers, in the legend, the value labels, and the tooltip.
 - Numbers on the map are optional, and follow whichever field is coloured — a timeline or an ordinary imported column.
 - PNG, JPEG, animated GIF, and WebM export, with optional title/source, legend, year, and focus highlight. Animations have independent timing and optional globe spin; unsupported WebM falls back to GIF.
-- Named local projects, managed from one menu in the stage toolbar; CSV mapping previews and drag-and-drop imports, latitude/longitude points, and derived ratio, difference, percentage, and year-over-year fields.
-- Share links are short: the map is saved on the server and the link carries its id. It includes the area of focus and the year on screen. They carry only the destination on screen, and not the camera: zoom, pan, and globe position start fresh for the recipient unless a focus frames them. View-only links hide editing controls but are an interface restriction, not encryption.
+- CSV mapping previews and drag-and-drop imports, latitude/longitude points, and derived ratio, difference, percentage, and year-over-year fields.
+- Share links are short: the map is saved on the server and the link carries its id. It includes the area of focus and the year on screen. They do not carry the camera: zoom, pan, and globe position start fresh for the recipient unless a focus frames them. View-only links hide editing controls but are an interface restriction, not encryption.
 - A shared timeline is interactive by default — the dock opens on arrival and the recipient can play, scrub, set the frame rate, and toggle the value labels — or the sharer can withhold the controls and hand over one year. A view-only link always locks the data, the measure shown, its color scale, the projection, the map colors, and the layers.
 - Interactive map export: one view-only HTML file holding the current map, its data, and the geography it needs, which opens anywhere without a connection on the view it was left on. Its viewer can also change the projection, layers, and measure, which a view-only link locks.
 - An MCP server at `/mcp`, so Claude and other AI assistants can make maps from the user's data or a World Bank measure and hand back a short link. No account is needed.
 - Hosted pages: `/`, `/app`, `/about`, and `/support`, plus the password-protected `/admin`. The workspace links to `/support`. The hash is reserved for share links.
-- Present-day geography only. Older projects and links that used a removed workspace open in Explore or Create.
+- Present-day geography only. Older projects and links that used a removed workspace still open.
 
 ## Code map
 
@@ -84,19 +85,23 @@ Preserve these when extending the app:
 - An exported animation frame is a year the view is *not* showing — the 2D fast path deliberately never advances the live map — so its numbers must be built for that frame, never read back off the on-screen overlay. `frameLabels` and `placeLabels` in `src/labels.js` are the one implementation of both steps; the overlay measures its boxes from the DOM and the exporter from a canvas in `labelFont()`, and nothing else forks. See `tests/labels.test.mjs`.
 - Web geography is lazy-loaded; the offline builder gzip/base64-embeds it. Preserve zero external runtime assets, including fonts.
 - Share payloads are backward compatible and stay at `v: 1`. New fields are omitted when empty, so an older saved map decodes to the behavior it always had: missing `viewOnly` means editable, missing `focus` means no focus, missing `frameIndex` means the first year. Hash changes must also be handled after initial load.
-- A view-only map is never written to storage: `persist` skips it, so the visitor's own project survives and the next link opens without a prompt. `keepViewedCopy` turns it into a project, a new one if the current one has work in it.
+- A view-only map is never written to storage: it has no card and no `world`. **Make an editable copy** adds it to the visitor's maps. An editable link adds a map straight away, and the address changes to that map's, so a reload does not add another.
 - A saved map (`/app#m=<id>`) is written once and never changed; copying a changed map, or `update_map`, saves a new one. It is kept for at least a year after it was last opened. `decodeState` validates it on opening, as it does an exported map. For a map made by an assistant, the request is stored beside it for later edits, and never served.
 - Anyone can call `POST /api/maps`, so `worker/maps.js` accepts only same-origin requests, limits size, rate and total (see [Limits on cost and abuse](#limits-on-cost-and-abuse)), and checks that the body unpacks to a map. `maps.js`, `budget.js` and `caller.js` are kept in step with Terra Altera's copies.
 - Links that carried the whole map (`#d=`) were removed. The app only says that they no longer work.
 - The Worker runs only for `/mcp`, `/api/maps` and `/api/maps/*`. Everything else must stay a static asset, which costs nothing and keeps working if the Worker's daily limit is reached.
 - The MCP server builds maps with the app's own importer and coloring code. It reads small prebuilt indexes instead of geography, because parsing the full files takes over half a second of CPU per request.
 - `buildMatcher(regions, ids)` needs the whole region column to place a subdivision name that two countries share. Never pass it a guess: an unmatched name is reported to the user, a wrong match is not.
-- Browser storage is reached only through `storage()` in `src/exportedMap.js`. Every `file://` page shares one localStorage, so an exported map that read or wrote it directly would reach the projects of whoever opened it.
+- Browser storage is reached only through `storage()` in `src/exportedMap.js`. Every `file://` page shares one localStorage, so an exported map that read or wrote it directly would reach the maps of whoever opened it. An exported map never opens IndexedDB either.
 - An exported map is the app's own single-file build with the map injected ahead of it. `npm run build` writes that shell to `dist/viewer-shell.html` and it must be deployed with the rest of `dist/`; the offline build embeds it. The file holds one detail level, so nothing may load geography before the embedded map has been opened.
 - Panels dismiss through `useDismiss` in `src/ui/dismiss.js` and nothing else. It closes on a click that both starts and ends outside the panel — a press alone would dismiss on the first pixel of a map pan — and on Escape, answered by one panel at a time in `DISMISS_LEVEL` order. It never consults focus: color pickers and file choosers steal focus without any document-level pointer event.
 - Every dropdown is `SearchSelect` in `src/ui/common/SearchSelect.jsx`, so every dropdown can be searched. `tests/search-select.test.mjs` fails if a native `<select>` comes back.
-- Projects use `idg-project:<id>`, an `idg-projects` index, and an `idg-active-project` pointer. Legacy `idg-state` is migrated before removal. Writes are debounced; transient playback and selection changes do not schedule writes.
-- An ordinary visit to the workspace, the first included, opens the panel of the destination last used: **Explore the world** in Explore, or **Data** in Create. A view-only link opens with no panel. The welcome card appears in Create until it is dismissed or an indicator, link, or example is opened.
+- `src/worlds/` is the whole maps feature and is the same in Terra Altera, apart from `app.js`, which holds the names and the few differences. The code says "world" throughout. Change both copies together.
+  - `library.js` and `db.js` keep the maps in IndexedDB. A save names the revision it changed, so a second tab never overwrites newer work; it is offered a copy instead.
+  - `session.js` saves the open map as it changes. `Workspace.jsx` decides what is on screen from the address: the list, `#new`, `#w=<id>`, `#earth` or `#m=<id>`.
+  - `migrate.js` moves projects saved by earlier versions (`idg-project:*`, `idg-state`) once. The old copies stay for 30 days, and one that cannot be read is never removed.
+  - `src/store.js` holds only what is open. It does no saving. Transient playback and selection changes do not schedule a save.
+- A map or Explore opens with its first panel showing. A view-only link opens with no panel.
 - Theme selection is applied by the inline `index.html` bootstrap before React to prevent flashing, then kept in step by `useThemeSync` in `src/theme.js`, which `Root` calls for **every** route. Putting it inside `App` left the switch in the public site header writing to the store with nothing listening, so those pages only changed theme after a reload. Reduced-motion disables auto-rotation.
 - The same bootstrap stamps `data-theme` and `data-page` on `<html>`. `data-page="app"` is what pins the workspace to the viewport; without it scoped that way, a global `body { overflow: hidden }` silently clipped every public page long enough to scroll.
 - `ValueLabels` reads `apiRef.current` on every placement and places synchronously inside the view-change callback. Capturing the API object leaves it projecting through a projection fitted to the previous viewport size, and deferring to `requestAnimationFrame` puts the numbers one frame behind the geography — both look like labels drifting off their countries. `MapView` also notifies its watchers when the projection changes, in an effect declared *after* the one that rebuilds the API, or the labels re-place through the projection on its way out.
@@ -188,13 +193,15 @@ The intentional exception is `src/palette.js`. WebGL materials, SVG attributes, 
 
 **Fonts.** Geist (400/500/600/700) for interface and display text, IBM Plex Mono (400) for coordinates, legends, numbers, and codes. Both are self-hosted from the `@fontsource` packages imported in `src/main.jsx`; there is no Google Fonts or other third-party request. `npm run build:offline` inlines the woff2 files as data URIs, and `npm run verify:offline` fails the build if it cannot find them.
 
-**Theme.** `data-theme="light"` / `"dark"` on `<html>`, applied by the inline bootstrap in `index.html` before React runs so there is no flash of the wrong theme. With no explicit choice the attribute is absent and the OS preference decides. The bootstrap reads the active project's `themePreference`, with a legacy `idg-state` fallback.
+**Theme.** `data-theme="light"` / `"dark"` on `<html>`, applied by the inline bootstrap in `index.html` before React runs so there is no flash of the wrong theme. With no explicit choice the attribute is absent and the OS preference decides. The choice is one for the whole app, in `idg-theme`.
 
 **Logo and favicon.** The Coordinate Globe mark lives in `src/assets/` as light and dark pairs. `src/site/Brand.jsx` puts both variants in the DOM and swaps them in CSS, not JavaScript, for the same no-flash reason; `ResponsiveBrand` collapses the horizontal lockup — which carries the MAGNA OPERA endorsement — to the standalone mark before it crowds the map controls. `src/favicon.js` redraws the same artwork with literal colors for the resolved theme and rasterizes it, because SVG favicons do not follow an in-app theme choice and some browsers ignore them. `public/` holds the static `.ico`/`.png` fallbacks, which the offline builder inlines.
 
 ## Tests
 
-`npm test` runs every `tests/*.test.mjs` suite: searchable dropdowns, World Bank data, workspace destinations, country insights, region names, the MCP server through a real client, the admin server, feature flags, pixel maps, choropleths, timelines, labels, focus, the landing globe, geography, globe geometry, CSV parsing, store persistence/history/projects, share validation, view-only locks, interactive HTML export, and region picking. The geometry suite checks area, world coverage, shared-edge subdivision, layer placement, border alignment, lakes, and open-water spill. Run the complete command set above after changes affecting data, rendering, export, branding, or offline packaging.
+`npm test` runs every `tests/*.test.mjs` suite: searchable dropdowns, World Bank data, projects from the removed History workspace, country insights, region names, the MCP server through a real client, the admin server, feature flags, pixel maps, choropleths, timelines, labels, focus, the landing globe, geography, globe geometry, CSV parsing, undo and redo, saved maps and the move from older projects, share validation, view-only locks, interactive HTML export, and region picking. The geometry suite checks area, world coverage, shared-edge subdivision, layer placement, border alignment, lakes, and open-water spill. Run the complete command set above after changes affecting data, rendering, export, branding, or offline packaging.
+
+`npm run test:browser` checks saving, moving, sharing and exporting maps in Chromium. It needs Playwright, which is not a dependency, so CI does not run it.
 
 ## Password-protected admin portal
 

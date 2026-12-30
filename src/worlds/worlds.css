@@ -1,0 +1,56 @@
+/* The worlds screen, and the bar that names the world that is open. */
+.worlds-app { overflow: auto; }
+.worlds-opening { display: grid; place-items: center; color: var(--cu-text-muted); }
+.worlds { width: 100%; max-width: 72rem; margin: 0 auto; padding: var(--cu-space-5) max(var(--cu-space-4), env(safe-area-inset-left)) var(--cu-space-6); overflow-y: auto; flex: 1; min-height: 0; }
+.worlds-app .worlds { overflow: visible; flex: none; min-height: auto; }
+.worlds-app .topbar { position: sticky; top: 0; }
+.worlds-head { display: flex; align-items: center; flex-wrap: wrap; gap: var(--cu-space-3); margin-bottom: var(--cu-space-5); }
+.worlds-head h1 { margin: 0 auto 0 0; font-size: var(--cu-text-xl, 1.5rem); line-height: 1.2; }
+.worlds-head .btn { min-height: 2.5rem; padding-inline: var(--cu-space-4); font-size: var(--cu-text-sm); }
+.worlds-head input { min-height: 2.5rem; width: 14rem; max-width: 100%; }
+.worlds .callout { display: block; }
+.worlds .callout .btn { margin: var(--cu-space-2) var(--cu-space-2) 0 0; }
+.world-grid { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--cu-space-4); grid-template-columns: repeat(auto-fill, minmax(min(15rem, 100%), 1fr)); }
+.world-card { position: relative; min-width: 0; background: var(--cu-surface); border: var(--cu-border-width) solid var(--cu-border); border-radius: var(--cu-radius-md); box-shadow: var(--cu-shadow-sm); }
+.world-card:hover { border-color: var(--cu-border-strong); }
+.world-card-open { display: grid; place-items: center; aspect-ratio: 360 / 184; padding: var(--cu-space-3); background: var(--cu-surface-subtle); border-radius: var(--cu-radius-md) var(--cu-radius-md) 0 0; overflow: hidden; }
+.world-card-open img { width: 100%; height: 100%; object-fit: contain; }
+.world-card-blank { font-size: 2rem; color: var(--cu-text-muted); }
+.world-card-foot { display: flex; align-items: flex-start; gap: var(--cu-space-2); padding: var(--cu-space-3); }
+.world-card-text { display: grid; gap: 2px; min-width: 0; flex: 1; }
+.world-card-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--cu-text); font-weight: var(--cu-font-weight-semibold, 600); text-decoration: none; }
+.world-menu { position: relative; }
+.world-menu > .icon-btn { min-width: 2.25rem; min-height: 2.25rem; font-size: 1.1rem; }
+.world-menu-list { position: absolute; right: 0; bottom: calc(100% + 4px); z-index: 5; display: grid; min-width: 9rem; padding: var(--cu-space-1); background: var(--cu-surface); border: var(--cu-border-width) solid var(--cu-border); border-radius: var(--cu-radius-sm); box-shadow: var(--cu-shadow-md); }
+.world-menu-list button { min-height: 2.25rem; padding: 0 var(--cu-space-3); text-align: left; color: var(--cu-text); background: none; border: 0; border-radius: var(--cu-radius-sm); cursor: pointer; }
+.world-menu-list button:hover, .world-menu-list button:focus-visible { background: var(--cu-surface-subtle); }
+.worlds-deleted { margin-top: var(--cu-space-5); }
+.worlds-deleted summary { cursor: pointer; padding: var(--cu-space-2) 0; }
+.worlds-deleted ul { list-style: none; margin: 0; padding: 0; }
+.worlds-deleted li { display: flex; align-items: center; gap: var(--cu-space-2); padding: var(--cu-space-2) 0; border-bottom: var(--cu-border-width) solid var(--cu-border); }
+.worlds-deleted li > span { margin-right: auto; min-width: 0; overflow-wrap: anywhere; }
+.worlds-where { margin-top: var(--cu-space-5); }
+
+.world-bar { display: flex; align-items: center; gap: var(--cu-space-2); min-width: 0; margin-right: var(--cu-space-2); }
+.world-back { white-space: nowrap; flex-shrink: 0; }
+.world-name { min-width: 0; max-width: 16rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--cu-text); font-size: var(--cu-text-sm); font-weight: 600; }
+button.world-name { min-height: 2rem; padding: 0 var(--cu-space-2); background: none; border: var(--cu-border-width) solid transparent; border-radius: var(--cu-radius-sm); cursor: text; }
+button.world-name:hover { border-color: var(--cu-border); background: var(--cu-surface-subtle); }
+.world-name-input { min-width: 0; width: 14rem; max-width: 100%; min-height: 2rem; padding: 0 var(--cu-space-2); color: var(--cu-text); background: var(--cu-surface); border: var(--cu-border-width) solid var(--cu-accent); border-radius: var(--cu-radius-sm); }
+.world-status { flex-shrink: 0; color: var(--cu-text-muted); font-size: var(--cu-text-xs); white-space: nowrap; }
+.world-status.error, .world-status.changed, .world-status.deleted, .world-status.gone { color: var(--cu-danger, #b3261e); font-weight: 600; }
+.world-toast { display: flex; align-items: center; gap: var(--cu-space-3); }
+.new-world-starts { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--cu-space-2); margin: var(--cu-space-3) 0; }
+.new-world-starts .btn { min-height: 2.5rem; padding-inline: var(--cu-space-4); font-size: var(--cu-text-sm); }
+
+@media (max-width: 1200px) and (min-width: 701px) { .world-name { max-width: 9rem; } }
+@media (max-width: 700px) {
+  .worlds { padding-top: var(--cu-space-4); }
+  .worlds-head .btn, .world-menu > .icon-btn, .world-menu-list button { min-height: 44px; }
+  .world-menu > .icon-btn { min-width: 44px; margin: -6px -6px 0 0; }
+  .topbar .world-bar { flex: 1 1 auto; margin-right: 0; }
+  .topbar .world-bar .world-name { flex: 0 1 auto; }
+  .world-name-input { width: 100%; }
+  /* The list has it too; here the name needs the room. */
+  .topbar .world-bar ~ .topbar-tail .theme-switch { display: none; }
+}

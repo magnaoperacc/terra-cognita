@@ -15,7 +15,6 @@ export { ExplorePanel } from './ui/panels/ExplorePanel.jsx';
 export { FieldSwitch } from './ui/overlays/FieldSwitch.jsx';
 export { WorkPanel } from './ui/panels/WorkPanel.jsx';
 export { WorkNav } from './ui/common/WorkNav.jsx';
-export { Onboarding } from './ui/common/Onboarding.jsx';
 export { ValueLabels } from './ui/overlays/ValueLabels.jsx';
 export { SharePanel } from './ui/panels/SharePanel.jsx';
 export { LoadedData } from './ui/panels/DataPanel.jsx';
