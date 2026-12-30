@@ -204,8 +204,8 @@ export function TimelinePanel({ onPickCSV, onAddCSV, onDownloadTemplate, onClose
               onChange={(e) => updateTimeline({ lockScale: e.target.checked })} />
             Lock color scale
           </label>
-          {!curated && !readOnly && bordersAvailable(timeline, detail) && (
-            <label className="check" title={`Draw countries with each year's own borders, ${BORDERS_FROM} to ${BORDERS_TO}. Other years keep today's.`}>
+          {!readOnly && bordersAvailable(timeline, detail) && (
+            <label className="check" title={`Draw countries with each year's own borders, ${BORDERS_FROM} to ${BORDERS_TO}. Other years keep today's.${curated ? ' The figures stay those of present-day countries, each on its own land.' : ''}`}>
               <input type="checkbox" checked={!!timeline.borders}
                 onChange={(e) => updateTimeline({ borders: e.target.checked || undefined })} />
               Historical borders

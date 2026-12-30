@@ -29,8 +29,8 @@ const STEPS = [
 // Only what the steps above do not already say.
 const FEATURES = [
   {
-    title: 'World Bank data built in',
-    body: 'Map GDP, population, GDP per capita, and life expectancy by year, and open a guide to any country.'
+    title: 'World Bank and UN data built in',
+    body: 'Search thousands of measures, map them by year, and open a guide to any country.'
   },
   {
     title: 'National and subnational',
@@ -38,7 +38,7 @@ const FEATURES = [
   },
   {
     title: 'Ask an AI assistant',
-    body: 'Connect Claude, or another assistant that supports MCP, and ask for a map. It opens beside the chat where the assistant allows it, with a link you can open and share.'
+    body: 'Connect Claude, or another assistant that supports MCP, and ask for a map, or a timeline with the borders of each year. It opens beside the chat where the assistant allows it, with a link you can open and share.'
   },
   {
     title: 'You choose what is shared',

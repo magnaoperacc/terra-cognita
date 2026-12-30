@@ -1,7 +1,7 @@
 // The searchable dropdown's rules, kept apart from React so node can test them.
 
 /** Fold case, accents and the typographic signs nobody types. */
-const fold = (text) => String(text).normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+export const fold = (text) => String(text).normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
   .replace(/[‘’]/g, "'").replace(/×/g, 'x').replace(/[−–—]/g, '-');
 
 /** Options whose label contains every typed word, in their original order. */

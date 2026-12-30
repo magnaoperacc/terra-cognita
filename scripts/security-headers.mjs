@@ -15,7 +15,8 @@ export function securityHeaders(html) {
     "style-src 'self' 'unsafe-inline'", // React and the globe set styles inline.
     "img-src 'self' data: blob:",
     "font-src 'self' data:",
-    "connect-src 'self' data: blob: https://cloudflareinsights.com",
+    // World Bank measures outside the bundled four are read from its public API.
+    "connect-src 'self' data: blob: https://cloudflareinsights.com https://api.worldbank.org",
     "worker-src 'self' blob:",
     "object-src 'none'", "base-uri 'none'", "form-action 'self'", "frame-ancestors 'self'"
   ].join('; ');

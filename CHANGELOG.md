@@ -1,19 +1,27 @@
 # Terra Cognita change log
 
-What changed in Terra Cognita and the Terra Cognita MCP, newest first. Dates are Las Vegas time. Entries before December 28, 2026 were written afterwards from the project's commit history.
+What changed in Terra Cognita and the Terra Suite MCP, newest first. The Terra Suite MCP was called the Terra Cognita MCP until December 30, 2026. Dates are Las Vegas time. Entries before December 28, 2026 were written afterwards from the project's commit history.
 
 ## December 30, 2026
 
 ### Added
 
+- **World Bank and UN data.** Explore can search and map thousands of measures by year, from the World Bank, the UN's population, development and energy statistics, and the Sustainable Development Goals. Any two can be compared, and UN measures split by sex, age and more have a menu for it.
+- **Historical borders on every timeline.** The option now also appears on the maps in Explore.
+- Assistants can search and map the same measures.
+- **Changing borders from an assistant.** The MCP can now draw each year of a timeline with the borders of that year, from 1900 to 2026, on new maps and on ones you already have. Your data can name former states such as USSR and Austria-Hungary, and the assistant can list them. Before, only the app could do this.
+- **History maps from an assistant.** The MCP can now make Terra Historica maps of any year from 0 AD to 2026, look up states and empires, change those maps, and export them as images, animations and files.
 - Full MCP documentation at `/docs/mcp`, with setup for the clients the server supports and a reference for every tool. The Support page and the README link to it.
-
-- **Maps open beside the chat.** With the Terra Cognita MCP, a new or changed map opens in Claude's side panel, and in ChatGPT on the full screen, where the plan and app support it. Every map still comes with its link.
+- **Maps open beside the chat.** With the MCP, a new or changed map opens in Claude's side panel, and in ChatGPT on the full screen, where the plan and app support it. Every map still comes with its link.
 - **The MCP can do what the app can.** Assistants can now set map colors, theme, layers, globe rotation, numbers on the map and timeline speed; put several yearly measures in one map; add calculated fields, points and colors for single places; compare two World Bank measures; and make editable links.
 - **Files from an assistant.** Ask for a PNG, JPEG, GIF, WebM, pixel map, offline web page, CSV or project file. Files other than data are deleted after a week, and there is a daily limit.
 - Assistants can look up a country's guide, and World Bank groups such as World.
 - Assistants can change how a map shared from the app looks.
 - The MCP sends the Terra Cognita logo. Connect it again to see it, in assistants that show one.
+
+### Changed
+
+- **The Terra Cognita MCP is now the Terra Suite MCP.** The address is the same and existing connections keep working. Remove the connector and add it again to get the new name and tools.
 
 ### Fixed
 

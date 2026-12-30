@@ -28,7 +28,7 @@ npm run verify:offline
 ## Product
 
 - A list of maps, each separate and saved as you work, with rename, duplicate, download, delete, and 30 days to restore.
-- **Explore** has country guides and a bundled World Bank snapshot (GDP, population, GDP per capita, life expectancy, with two-indicator comparisons), and any of it can be saved as a map.
+- **Explore** has country guides and maps of thousands of World Bank and UN measures by year, with search, two-indicator comparisons and optional historical borders. Any of it can be saved as a map.
 - Synchronized 3D globe and 2D map, with automatic 2D fallback when WebGL is unavailable.
 - Country and first-order subdivision views everywhere (**View → Detail**), plus rivers, lakes, borders, search, manual colors, labels, undo/redo, and persistence.
 - An area of focus: one country, subdivision, or region — or a longitude/latitude rectangle drawn on the 2D map or the globe — is marked as the map's subject. Its boundary is outlined, everything around it is dimmed, and both views fly to frame it. The focus travels with saved maps, share links, project files, and images.
@@ -43,7 +43,7 @@ npm run verify:offline
 - Share links are short: the map is saved on the server and the link carries its id. It includes the area of focus and the year on screen. They do not carry the camera: zoom, pan, and globe position start fresh for the recipient unless a focus frames them. View-only links hide editing controls but are an interface restriction, not encryption.
 - A shared timeline is interactive by default — the dock opens on arrival and the recipient can play, scrub, set the frame rate, and toggle the value labels — or the sharer can withhold the controls and hand over one year. A view-only link always locks the data, the measure shown, its color scale, the projection, the map colors, and the layers.
 - Interactive map export: one view-only HTML file holding the current map, its data, and the geography it needs, which opens anywhere without a connection on the view it was left on. Its viewer can also change the projection, layers, and measure, which a view-only link locks.
-- An MCP server at `/mcp`, so Claude and other AI assistants can make maps from the user's data or a World Bank measure, change them, export files and look up country guides. Historical borders stay an app setting. The map opens beside the chat where the assistant supports MCP Apps, and a short link always comes with it. No account is needed. Setup and the tool reference are at [`/docs/mcp`](https://terracognita.magnaopera.cc/docs/mcp).
+- The Terra Suite MCP server at `/mcp`, for this app and [Terra Historica](https://github.com/magnaoperacc/terra-historica). Claude and other AI assistants can make maps from the user's data or a World Bank or UN measure, with the borders of each year if asked, make history maps of any year from 0 AD to 2026, change maps, export files and look up country guides. The map opens beside the chat where the assistant supports MCP Apps, and a short link always comes with it. No account is needed. Setup and the tool reference are at [`/docs/mcp`](https://terracognita.magnaopera.cc/docs/mcp).
 - Hosted pages: `/`, `/app`, `/about`, `/support`, and `/docs/mcp`, plus the password-protected `/admin`. The workspace links to `/support`. The hash is reserved for share links.
 - Present-day geography, except that a country timeline of your own can opt in to the borders of each year from 1900. Older projects and links that used a removed workspace still open.
 
@@ -53,6 +53,7 @@ npm run verify:offline
 | --- | --- |
 | App orchestration and UI | `src/App.jsx`, `src/ui/` (re-exported by `src/ui.jsx`), `src/store.js`, `src/workspace.js` |
 | World Bank and country guides | `src/worldBank.js`, `src/worldBankCache.js`, `src/countryInsights.js`, `src/ui/panels/AtlasPanel.jsx` |
+| Every World Bank and UN measure | `src/measures/`, `src/ui/common/MeasureSearch.jsx`, `scripts/measures/`, `worker/measures.js` |
 | 3D and 2D views | `src/GlobeView.jsx`, `src/globeLayers.js`, `src/pick.js`, `src/MapView.jsx` |
 | Data and coloring | `src/parsers.js`, `src/choropleth.js`, `src/timeline.js`, `src/labels.js` |
 | Area of focus | `src/focus.js`, plus `fitFeature` in both views |
@@ -62,7 +63,7 @@ npm run verify:offline
 | Geography | `src/geo.js`, `public/data/`, `scripts/prepare-geography.mjs` |
 | Historical borders in timelines | `src/borders/`, `scripts/prepare-borders.mjs`, `data/borders/identities.json` |
 | Admin and feature flags | `server/`, `src/features.js`, `src/featureFlagDefinitions.js` |
-| MCP server and saved maps | `worker/`, `scripts/mcp-data.mjs`, `wrangler.jsonc`, `src/savedMap.js` |
+| Terra Suite MCP server and saved maps | `worker/` (history tools in `worker/historyTools.js`), `scripts/mcp-data.mjs`, `wrangler.jsonc`, `src/savedMap.js` |
 | Country names and codes | `src/regionNames.js`, `buildMatcher` in `src/parsers.js` |
 | Site and routing | `src/Root.jsx`, `src/router.js`, `src/site/` |
 | MCP documentation | `src/site/McpDocs.jsx`, served at `/docs/mcp` |
@@ -94,6 +95,7 @@ Preserve these when extending the app:
 - The Worker runs only for `/mcp`, `/api/maps`, `/api/maps/*` and `/api/exports/*`. Everything else must stay a static asset, which costs nothing and keeps working if the Worker's daily limit is reached.
 - The MCP server builds maps with the app's own importer and coloring code. It reads small prebuilt indexes instead of geography, because parsing the full files takes over half a second of CPU per request.
 - The map beside the chat is an MCP App (`worker/mapView.js`): a small page that loads `viewer-shell.html` and the geography from this site into the assistant's sandbox, and sets `__TC_EXPORT__` with a `host`. Those files and `GET /api/maps/<id>` must keep `Access-Control-Allow-Origin: *`. Its script is a function turned into text, so it can use nothing outside itself.
+- The history tools hold no atlas. They call Terra Historica's Worker through the `HISTORICA` service binding (`HistoryMaps` in its `worker/index.js`), which builds and keeps those maps, while this Worker's browser makes the files for both. Terra Historica's `/mcp` hands its requests back here. A deploy fails if the Worker it binds to lacks that entrypoint, so when both change, deploy Terra Historica first.
 - A setting added to the app needs a field in `worker/server.js`, a line in `applyLook` and in `specOf` (`worker/buildMap.js`), or assistants cannot set it and changing a shared map would lose it.
 - Files for assistants are made by the app's own exporter. `worker/exports.js` opens `/app?export=1` in Cloudflare Browser Rendering and calls `window.__TC_EXPORTER__` from `src/exportService.js`. An exporter must hand its file to `deliver`, never straight to a download.
 - `serverInfo.icons` must hold one inline PNG under 10 KB, and all of `serverInfo` must stay under 16,000 characters, or Claude drops it. `scripts/mcp-icon.mjs` writes it.
@@ -117,9 +119,9 @@ Preserve these when extending the app:
 - A region's `iso` and `admin` can be the same string (ISO_A3 and ADM0_A3 usually are). Show codes through `regionCodes()`, which deduplicates them.
 - Units are stored per field in `choropleth.prefixes`, never as one value for the whole map: switching the displayed measure from GDP to Population must not carry a dollar sign onto a population count.
 - `timeline.series` holds every imported measure; `label`/`years`/`values` duplicate whichever is active so that every existing reader sees the shape it always saw. `persist` strips that duplicate on the way out and `normalizeTimeline` rebuilds it on the way in — storing it doubled a fifty-year timeline from 200 KB to 400 KB against an uncompressed quota.
-- Historical borders show only where `showsBorders` in `src/workspace.js` allows: the user's own country timeline, with the option on. The border file loads only then. A state that is one present-day country keeps that country's key, and any other gets a `past:` key, whose values are kept but ignored while the option is off. The Cliopatria credit must stay wherever the borders are drawn or exported.
+- Historical borders show only where `showsBorders` in `src/workspace.js` allows: any country timeline, the user's own or a preset, with the option on. The border file loads only then. A state that is one present-day country keeps that country's key, and any other gets a `past:` key, whose values are kept but ignored while the option is off. The Cliopatria credit must stay wherever the borders are drawn or exported.
 - Timeline import is explicit about replacing versus adding, because guessing produced the worst case: re-importing a corrected file whose header cell was blank left the original behind under its old name, and the switcher then offered two measures for one dataset.
-- World Bank indicators are keyed by country, so an indicator is never on screen over subdivision geography. `setDetail` refuses the switch, choosing an indicator returns to National, and undo/redo restore National with one, because the detail level itself is not in the history. A subdivision's guide shows its country's facts under the country's name (`parentCountry` in `src/geo.js`).
+- World Bank and UN indicators are keyed by country, so an indicator is never on screen over subdivision geography. `setDetail` refuses the switch, choosing an indicator returns to National, and undo/redo restore National with one, because the detail level itself is not in the history. A subdivision's guide shows its country's facts under the country's name (`parentCountry` in `src/geo.js`).
 - `switchableFields` in `src/timeline.js` is the single rule for whether the on-map switch appears. It is empty for a loaded timeline and for a single field, so the switch cannot invent a choice — which is how a timeline's placeholder `Value` ended up sitting next to a real column.
 - The value labels are their own hit targets. A label sits at its region's visual centre, which for a coastal or crescent-shaped country falls over a neighbour or open water, so without that, pointing at a country's own number showed somebody else's data.
 
@@ -184,6 +186,7 @@ Runtime data is in `public/data/`:
 - `ne_50m_rivers_lake_centerlines.topo.json`: rivers.
 - `ne_10m_lakes_ranked.topo.json`: Natural Earth lake polygons ranked by spherical area.
 - `borders/since-1900.json`: historical borders, written from a checkout of [Terra Historica](https://github.com/magnaoperacc/terra-historica) by `node scripts/prepare-borders.mjs ../terra-historica`. Its terms are in [DATA-LICENSES.md](DATA-LICENSES.md).
+- `measures/`: the list of World Bank measures (`world-bank.json`), the UN measures with their figures (`un.json`, `un/`), and what was left out and why (`left-out.json`). Refresh with `node scripts/measures/united-nations.mjs FOLDER`, then `node scripts/measures/world-bank.mjs FOLDER`. Each takes up to an hour the first time and resumes from FOLDER. The app reads World Bank figures from `api.worldbank.org` when a measure is chosen, except the four in `world-bank/`.
 
 Build-only source files live in `data/source/`. The preparation script uses shared TopoJSON arcs and a common one-millionth-degree quantization grid so borders and layers stay aligned. Recheck microstates and arc sharing when changing this grid.
 
@@ -208,15 +211,15 @@ The intentional exception is `src/palette.js`. WebGL materials, SVG attributes, 
 
 ## Tests
 
-`npm test` runs every `tests/*.test.mjs` suite: searchable dropdowns, World Bank data, projects from the removed History workspace, country insights, region names, the MCP server through a real client, its settings, exports and embedded map, the admin server, feature flags, pixel maps, choropleths, timelines, historical borders, labels, focus, the landing globe, geography, globe geometry, CSV parsing, undo and redo, saved maps and the move from older projects, share validation, view-only locks, interactive HTML export, and region picking. The geometry suite checks area, world coverage, shared-edge subdivision, layer placement, border alignment, lakes, and open-water spill. Run the complete command set above after changes affecting data, rendering, export, branding, or offline packaging.
+`npm test` runs every `tests/*.test.mjs` suite: searchable dropdowns, World Bank data, the World Bank and UN measures, projects from the removed History workspace, country insights, region names, the MCP server through a real client, its settings, exports, history tools and embedded maps, the admin server, feature flags, pixel maps, choropleths, timelines, historical borders, labels, focus, the landing globe, geography, globe geometry, CSV parsing, undo and redo, saved maps and the move from older projects, share validation, view-only locks, interactive HTML export, and region picking. The geometry suite checks area, world coverage, shared-edge subdivision, layer placement, border alignment, lakes, and open-water spill. Run the complete command set above after changes affecting data, rendering, export, branding, or offline packaging.
 
 `npm run test:browser` checks saving, moving, sharing and exporting maps in Chromium. It needs Playwright, which is not a dependency, so CI does not run it.
 
-## MCP server
+## Terra Suite MCP
 
-The hosted MCP endpoint is `https://terracognita.magnaopera.cc/mcp`. It uses Streamable HTTP, needs no authentication, and exposes `find_regions`, `list_indicators`, `create_map`, `update_map`, `export_map`, and `country_guide`. Full setup steps, tool parameters, limits, and licenses are on the [MCP documentation page](https://terracognita.magnaopera.cc/docs/mcp). The Support page keeps a short ChatGPT quick start that links there.
+Called the Terra Cognita MCP until December 30, 2026. The hosted endpoint is `https://terracognita.magnaopera.cc/mcp`. It uses Streamable HTTP, needs no authentication, and exposes `find_regions`, `list_indicators`, `create_map`, `update_map`, `export_map`, `country_guide`, `find_historical_states`, `create_history_map`, and `update_history_map`. Full setup steps, tool parameters, limits, and licenses are on the [MCP documentation page](https://terracognita.magnaopera.cc/docs/mcp). The Support page keeps a short ChatGPT quick start that links there.
 
-To run the server locally, `npm run build`, then `npx wrangler dev`, and connect a client to the Wrangler URL with `/mcp` added.
+To run the server locally, `npm run build`, then `npx wrangler dev`, and connect a client to the Wrangler URL with `/mcp` added. The history tools also need Terra Historica running: build it, then run `npx wrangler dev --port 8788 --inspector-port 9331` in its folder, and add `--var HISTORICA_ORIGIN:http://localhost:8788` to the command here so links open the local copy.
 
 ## Password-protected admin portal
 

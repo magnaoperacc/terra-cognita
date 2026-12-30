@@ -51,10 +51,22 @@ function guides(profiles, snapshot, countries) {
   };
 }
 
+/** States of 1900 to 2026 that no longer exist, with every name they go by and the spans of years they are drawn. */
+async function formerStateIndex() {
+  const { states, years } = await load('borders'), drawn = new Map();
+  for (const year of Object.keys(years).map(Number).sort((a, b) => a - b)) for (const i of years[year]) {
+    const spans = drawn.get(states[i][0]) || drawn.set(states[i][0], []).get(states[i][0]), last = spans.at(-1);
+    if (last && last[1] >= year - 1) last[1] = year; else spans.push([year, year]);
+  }
+  const names = JSON.parse(await readFile(resolve(root, 'src/borders/former-states.json'), 'utf8'));
+  return names.filter(([key]) => drawn.has(key)).map(([key, ...all]) => ({ key, names: all, years: drawn.get(key) }));
+}
+
 /** file name → contents */
 export async function mcpData() {
   const files = {};
   for (const detail of ['countries', 'provinces']) files[`${detail}.json`] = await regionIndex(detail);
+  files['former-states.json'] = await formerStateIndex();
   const snapshot = validateWBSnapshot(await load('world-bank-wdi'));
   files['measures.json'] = Object.values(snapshot.indicators).map(({ code, title, unit, definition, years, latestYear, source, retrievedAt }) =>
     ({ code, title, unit, definition, firstYear: years[0], latestYear, source, retrievedAt }));

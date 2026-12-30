@@ -1,6 +1,7 @@
 // The MCP server as an AI client sees it: a real client, talking to the Worker's
 // own fetch handler, with an in-memory store in place of Cloudflare's.
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { mcpData } from '../scripts/mcp-data.mjs';
 import { boxContains } from '../src/focus.js';
@@ -13,11 +14,13 @@ const { default: worker } = await import('../worker/index.js');
 
 const ORIGIN = 'https://maps.example';
 const files = await mcpData();
+const measureFile = (name) => readFile(new URL(`../public/data/measures/${name}`, import.meta.url), 'utf8').catch(() => null);
 const stored = new Map(), writes = [];
 let allowed = true;
 const env = {
   ASSETS: { fetch: async (request) => {
-    const name = new URL(request.url).pathname.replace('/mcp-data/', '');
+    const path = new URL(request.url).pathname, name = path.replace('/mcp-data/', '');
+    if (path.startsWith('/data/measures/')) { const body = await measureFile(path.slice(15)); return body ? new Response(body, { headers: { 'content-type': 'application/json' } }) : new Response('<html>'); }
     return files[name] ? Response.json(files[name]) : new Response('<html>', { headers: { 'content-type': 'text/html' } });
   } },
   MAPS: {
@@ -50,12 +53,12 @@ const refuse = async (args, pattern, tool = 'create_map') => { const { text, fai
 
 {
   const { tools } = await client.listTools();
-  assert.deepEqual(tools.map((tool) => tool.name).sort(), ['country_guide', 'create_map', 'export_map', 'find_regions', 'list_indicators', 'update_map']);
+  assert.deepEqual(tools.map((tool) => tool.name).sort(), ['country_guide', 'create_history_map', 'create_map', 'export_map', 'find_historical_states', 'find_regions', 'list_indicators', 'update_history_map', 'update_map']);
   for (const tool of tools) {
     assert(tool.title && tool.description, tool.name);
     assert.equal(typeof tool.annotations.readOnlyHint, 'boolean'); assert.equal(tool.annotations.destructiveHint, false);
   }
-  console.log('PASS a real MCP client connects and lists six titled, annotated tools');
+  console.log('PASS a real MCP client connects and lists nine titled, annotated tools');
 }
 {
   const { text, map } = await make({ title: 'Coffee', csv: 'country,Coffee (kg),Tea (kg)\nFinland,12,1\nUnited States,4.2,0.2\nUK,2.8,1.9\nAtlantis,9,9', source: 'Survey' });
@@ -116,8 +119,32 @@ const refuse = async (args, pattern, tool = 'create_map') => { const { text, fai
   const life = await make({ measure: 'SP.DYN.LE00.IN', from_year: 2000, to_year: 2010 });
   assert.equal(life.map.timeline.years.length, 11); assert.equal(life.map.staticTimeline, undefined); assert.equal(life.map.frameIndex, 10);
   assert.match((await call('list_indicators')).text, /SP\.POP\.TOTL: Population, people, 1960 to/);
-  await refuse({ measure: 'NOPE' }, /no measure "NOPE".*SP\.POP\.TOTL/i); await refuse({ measure: 'SP.POP.TOTL', year: 1900 }, /1960 to/);
-  console.log('PASS World Bank measures, one year or a timeline');
+  await refuse({ measure: 'NOPE' }, /no measure "NOPE".*list_indicators/i); await refuse({ measure: 'SP.POP.TOTL', year: 1900 }, /1960 to/);
+  const list = (await call('list_indicators')).text;
+  assert.match(list, /wpp:TFR: .*United Nations/); assert.match(list, /Give search/);
+  assert.match((await call('list_indicators', { search: 'human development index' })).text, /hdr:hdi: Human Development Index/);
+  assert.match((await call('list_indicators', { search: 'trade gdp', provider: 'world_bank' })).text, /NE\.TRD\.GNFS\.ZS/);
+  assert.match((await call('list_indicators', { splits_of: 'una:7000' })).text, /^una:7000: Production, \d+ countries, 1990 to /);
+  assert.match((await call('list_indicators', { search: 'zzzz' })).text, /No measure matches/);
+  const hdi = await make({ measure: 'hdr:hdi', year: 2020 });
+  assert.match(hdi.map.meta.source, /United Nations Development Programme.*hdr:hdi.*CC BY 3\.0 IGO/); assert.equal(typeof hdi.map.timeline.values.FRA[2020], 'number');
+  const ages = await make({ measure: 'una:7000~1', from_year: 1990 });
+  assert.match(ages.map.timeline.label, /Net Production/); assert(ages.map.timeline.years.length > 30);
+  const old = await make({ measure: 'wpp:TPopulation1July', from_year: 1950, to_year: 1960, historical_borders: true });
+  assert.equal(old.map.timeline.borders, true); assert.equal(old.map.timeline.years.length, 11);
+  await refuse({ measure: 'una:7000~9999' }, /no measure "una:7000~9999"/);
+  await refuse({ measure: 'nope' }, /no measure "nope"/);
+  // The World Bank's own service stands in here; a real answer is this shape.
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => { assert.match(String(url), /^https:\/\/api\.worldbank\.org\/v2\//); return Response.json([{ page: 1, pages: 1, total: 2, lastupdated: '2026-12-01' },
+    [['FR', 'France', 'FRA', 60.5], ['DE', 'Germany', 'DEU', 80.5]].map(([id, value, countryiso3code, figure]) => ({ indicator: { id: 'NE.TRD.GNFS.ZS', value: 'Trade (% of GDP)' }, country: { id, value }, countryiso3code, date: '2024', value: figure }))]); };
+  try {
+    const trade = await make({ measure: 'NE.TRD.GNFS.ZS', year: 2024 });
+    assert.equal(trade.map.timeline.values.FRA[2024], 60.5); assert.match(trade.map.meta.source, /World Bank, World Development Indicators \(NE\.TRD\.GNFS\.ZS\)/);
+    globalThis.fetch = async () => new Response('', { status: 503 });
+    await refuse({ measure: 'NE.EXP.GNFS.ZS' }, /World Bank did not answer/);
+  } finally { globalThis.fetch = realFetch; }
+  console.log('PASS World Bank and UN measures, one year or a timeline');
 }
 {
   const first = await make({ title: 'One', csv: 'c,v\nFrance,1\nSpain,2\nItaly,3', colors: 'warm' });
@@ -154,7 +181,7 @@ const refuse = async (args, pattern, tool = 'create_map') => { const { text, fai
 }
 {
   const check = (await call('find_regions', { names: ['US', 'Korea', 'Zzz'] })).text;
-  assert.match(check, /Recognized 1 of 3/); assert.match(check, /Korea: did you mean [^\n]*South Korea/); assert.match(check, /US = United States of America \(USA\)/);
+  assert.match(check, /Recognized 1 of 3/); assert.match(check, /Korea = Korea, a former state[^\n]*did you mean [^\n]*South Korea/); assert.match(check, /US = United States of America \(USA\)/);
   const india = (await call('find_regions', { country: 'India' })).text;
   assert.match(india, /36 subdivisions/); assert.match(india, /Kerala, India \(IN-KL\)/);
   console.log('PASS names are checked, suggested and listed');

@@ -5,7 +5,7 @@ import { CONTACT_LINKS } from './contact.js';
 const SECTIONS = [
   ['getting-started', 'Getting started'],
   ['exploring', 'Exploring and selecting regions'],
-  ['world-bank', 'World Bank maps and comparisons'],
+  ['world-bank', 'World Bank and UN maps'],
   ['importing', 'CSV and JSON import'],
   ['points', 'Latitude and longitude points'],
   ['colouring', 'Colouring and scales'],
@@ -72,7 +72,7 @@ export default function Support({ path }) {
               and <strong>Export</strong>. Choose one again, or press <kbd>Escape</kbd>, to close it.
             </p>
             <p>
-              <strong>Explore</strong>, on the list of maps, has country guides and World Bank maps.{' '}
+              <strong>Explore</strong>, on the list of maps, has country guides and maps of World Bank and UN data.{' '}
               <strong>Save as a map</strong> keeps what you see there as a map of your own.
             </p>
             <p>
@@ -106,30 +106,40 @@ export default function Support({ path }) {
               <li><strong>Hover</strong> shows a region’s values. In Explore, before you pick an indicator, it shows key figures, trends, and rankings for the country.</li>
               <li><strong>Click</strong> in Explore opens a country guide and zooms to the country; closing the guide puts the view back. In your own map it opens the region panel, where you can set a manual colour or add your own label and value fields.</li>
               <li><strong>Search</strong> matches a name, an ISO code, or an administrative code, and opens the result. The view moves to it in Explore and on the globe; in your own map, the 2D view highlights it without moving.</li>
-              <li><strong>Detail</strong>, under <strong>View</strong>: <strong>National</strong> shows 251 countries and territories; <strong>Subnational</strong> shows 4,596 first-level subdivisions such as states, provinces, and prefectures. World Bank maps are national only, so clear the indicator first.</li>
+              <li><strong>Detail</strong>, under <strong>View</strong>: <strong>National</strong> shows 251 countries and territories; <strong>Subnational</strong> shows 4,596 first-level subdivisions such as states, provinces, and prefectures. World Bank and UN maps are national only, so clear the indicator first.</li>
               <li><strong>Layers</strong>: rivers, lakes, and a graticule, under <strong>View</strong>.</li>
             </ul>
           </Section>
 
-          <Section id="world-bank" title="World Bank maps and comparisons">
+          <Section id="world-bank" title="World Bank and UN maps">
             <p>
-              In <strong>Explore</strong>, choose GDP, Population, GDP per capita, or Life
-              expectancy. The map opens on the latest year, and the timeline along the bottom goes
-              back to 1960. <strong>Clear indicator map</strong> returns to the plain map.
+              In <strong>Explore</strong>, choose one of the cards, such as GDP or Fertility rate, or
+              choose <strong>Search all measures</strong> to find any of thousands on economy, health,
+              education, population, energy, environment and more. Filter the search by source or
+              topic. The map opens on the latest year that most countries report, and the timeline
+              along the bottom goes through the rest. <strong>Clear indicator map</strong> returns to
+              the plain map.
             </p>
-            <p>To compare two indicators, choose a second one under <strong>Compare indicators</strong>, then a comparison view:</p>
+            <ul>
+              <li>Some UN measures are split, such as by sex, age or fuel. Choose which under <strong>Show</strong>.</li>
+              <li>Turn on <strong>Historical borders</strong> in the timeline to draw each year with the borders of that year. The figures are still those of present-day countries, so each keeps its own land inside a former state such as the USSR. Land that was a separate territory then, such as Alaska before 1959, stays grey.</li>
+              <li>The search lists measures with yearly figures for at least two countries and terms that allow reuse. The ones left out, and why, are in <a href="/data/measures/left-out.json">this list</a>.</li>
+            </ul>
+            <p>To compare two indicators, choose a second one, from either source, under <strong>Compare indicators</strong>, then a comparison view:</p>
             <ul>
               <li><strong>Country A/B chart</strong> plots each country by both values. Select a point to open that country.</li>
               <li><strong>Synchronized map A / map B</strong> shows two 2D maps that move together. The 3D globe shows indicator A only.</li>
-              <li><strong>Calculated map</strong> colours countries by A divided by B, A minus B, or A as a percentage of B. The last two need indicators in the same unit, so they are unavailable for the different units offered here.</li>
+              <li><strong>Calculated map</strong> colours countries by A divided by B, A minus B, or A as a percentage of B. The last two need indicators in the same unit.</li>
             </ul>
             <p>
               Comparisons use only the countries and years that both indicators cover. Gaps are
               missing observations and are never estimated.
             </p>
             <p>
-              The figures are a dated copy stored with the app, not a live feed. The retrieval date
-              is above the map, and <strong>Data version</strong> can check for a newer published copy.
+              GDP, Population, GDP per capita, Life expectancy and all UN figures are dated copies
+              stored with the app. Other World Bank measures are read from the World Bank when you
+              choose them, which needs a connection and tells the World Bank which measure you
+              asked for. A map you save or share keeps its own copy. The retrieval date is above the map.
               Definitions, providers, and licence terms are under <strong>Definition, source &amp;
               rights</strong>.
             </p>
@@ -261,7 +271,7 @@ CHN,14687744000000,17820460000000,17881782000000`}</pre>
               <li><strong>Lock color scale</strong> (on by default) fits the ramp to every year at once, so the colours show the data moving. The quantile scale is the exception: it regroups regions each year.</li>
               <li><strong>Show numbers</strong> prints each region’s value for the year on the map.</li>
               <li>The tooltip shows the value for the year you are looking at. If a region has a more recent one, or none for that year, the latest available is listed separately.</li>
-              <li><strong>Historical borders</strong> draws each year from 1900 with the borders of that year. Rows can then name former states such as USSR. A country that did not exist yet is coloured on its present-day land. Off by default, and for country timelines only.</li>
+              <li><strong>Historical borders</strong> draws each year from 1900 with the borders of that year. Rows can then name former states such as USSR. A country that did not exist yet is coloured on its present-day land. Off by default, and for country timelines only, your own or from Explore. An <a href="#ai">AI assistant</a> can turn it on too.</li>
             </ul>
           </Section>
 
@@ -290,7 +300,7 @@ CHN,14687744000000,17820460000000,17881782000000`}</pre>
               <li>WebM records in real time, so a long timeline takes as long as it plays. Browsers that cannot record it export a GIF instead. Either export can be cancelled.</li>
               <li><strong>Include title and source</strong> adds a caption in the top-left corner with the title and source you type. Leave either one blank to omit it.</li>
               <li>The color scale and the year stamp are optional. Numbers appear if they are switched on for the map.</li>
-              <li>These exports carry a small Terra Cognita mark in the top-right corner. World Bank maps also print their source and licence along the bottom.</li>
+              <li>These exports carry a small Terra Cognita mark in the top-right corner. World Bank and UN maps also print their source and licence along the bottom.</li>
             </ul>
             <p>
               <strong>Download interactive map</strong> saves the current map as one HTML file of
@@ -351,8 +361,10 @@ CHN,14687744000000,17820460000000,17881782000000`}</pre>
 
           <Section id="ai" title="Making maps with an AI assistant">
             <p>
-              Claude, ChatGPT, and other AI assistants that support MCP connectors can make Terra
-              Cognita maps for you. Add a custom connector with this address, then ask for a map:
+              The Terra Suite MCP lets Claude, ChatGPT, and other AI assistants that support MCP
+              connectors make maps for you, in Terra Cognita and
+              in <a href="https://terrahistorica.magnaopera.cc/">Terra Historica</a>. Add a custom
+              connector with this address, then ask for a map:
             </p>
             <p><code>https://terracognita.magnaopera.cc/mcp</code></p>
             <p>
@@ -361,12 +373,16 @@ CHN,14687744000000,17820460000000,17881782000000`}</pre>
               the <SiteLink to="/docs/mcp">MCP documentation</SiteLink> page.
             </p>
             <p>
-              The assistant can map data you give it, or the World Bank
-              measures in <strong>Explore</strong>, and can set colors, labels, timelines, calculated
-              fields, comparisons, layers, the globe and an area of focus. Historical borders stay
-              an app setting. It can also look up a country&rsquo;s guide and check which place names
-              Terra Cognita recognizes.
+              The assistant can map data you give it, or any World Bank
+              or UN measure in <strong>Explore</strong>, and can set colors, labels, timelines, calculated
+              fields, comparisons, layers, the globe and an area of focus. It can also look up a
+              country&rsquo;s guide and check which place names Terra Cognita recognizes.
             </p>
+            <h3>Changing borders and history</h3>
+            <ul>
+              <li>Ask for a timeline &ldquo;with the borders of each year&rdquo; and it is drawn with <strong>Historical borders</strong> on, from 1900 to 2026. Your data can name former states such as USSR.</li>
+              <li>Ask for a year or an empire, such as &ldquo;the world in 1500&rdquo; or &ldquo;the Ottoman Empire at its height&rdquo;, and you get a Terra Historica map. It covers 0 AD to 2026 and needs no data.</li>
+            </ul>
             <h3>Seeing the map</h3>
             <p>
               In Claude the map opens beside the chat, and in ChatGPT on the full screen, where your plan
@@ -385,10 +401,15 @@ CHN,14687744000000,17820460000000,17881782000000`}</pre>
               and only so many can be made each day. When that runs out, open the map and use
               its <strong>Export</strong> panel, which has no limit.
             </p>
+            <h3>If you connected before</h3>
+            <p>
+              This was called the Terra Cognita MCP until December 30, 2026. The address is the same, so
+              your connection still works. To get the new name, changing borders and history maps, remove
+              the connector and add it again.
+            </p>
             <h3>The logo</h3>
             <p>
-              Terra Cognita sends its logo when you connect. Each assistant decides whether to show it. If
-              you connected before December 30, 2026, remove the connector and add it again. If a form asks
+              Terra Suite sends its logo when you connect. Each assistant decides whether to show it. If a form asks
               for an icon, use <a href="/logo-256.png" download>this file</a>.
             </p>
             <h3>Connecting ChatGPT</h3>
@@ -399,9 +420,9 @@ CHN,14687744000000,17820460000000,17881782000000`}</pre>
             <ol>
               <li>On a computer, open <a href="https://chatgpt.com/plugins" target="_blank" rel="noopener noreferrer">chatgpt.com/plugins</a> and sign in.</li>
               <li>Select the plus button, then <strong>Add custom MCP server</strong>.</li>
-              <li>Name it Terra Cognita, add <a href="/logo-256.png" download>the logo</a> if there is a place for an icon, and enter the address above under <strong>Connection</strong>.</li>
+              <li>Name it Terra Suite, add <a href="/logo-256.png" download>the logo</a> if there is a place for an icon, and enter the address above under <strong>Connection</strong>.</li>
               <li>Choose no authentication, accept the warning, then select <strong>Create as a plugin</strong>.</li>
-              <li>Start a new chat with Terra Cognita turned on and ask for a map.</li>
+              <li>Start a new chat with Terra Suite turned on and ask for a map.</li>
             </ol>
             <p>
               If you cannot see that option, your ChatGPT plan or workspace may not allow custom MCP
@@ -412,7 +433,7 @@ CHN,14687744000000,17820460000000,17881782000000`}</pre>
             <h3>Before you use the map</h3>
             <p>
               Check the numbers. The source beside the map is what the assistant reported, and
-              Terra Cognita does not verify it.
+              the apps do not verify it. Borders before modern times are scholarly estimates.
             </p>
             <p className="callout">
               These maps are saved on the server like any <a href="#sharing">share link</a>, with the

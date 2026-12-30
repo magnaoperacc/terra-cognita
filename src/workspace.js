@@ -6,7 +6,7 @@ export const DESTINATIONS = ['explore', 'create'];
 /** Legacy documents have no destination. Their visible scene decides migration. */
 export function destinationFor(state) {
   if (DESTINATIONS.includes(state.destination)) return state.destination;
-  if (Object.values(state.sources?.series || {}).some(source => source?.kind === 'world-bank')) return 'explore';
+  if (Object.values(state.sources?.series || {}).some(source => ['world-bank', 'united-nations'].includes(source?.kind))) return 'explore';
   return hasUserContent(state) ? 'create' : 'explore';
 }
 
@@ -15,8 +15,8 @@ export function hasUserContent(scene) {
     || Object.keys(scene?.timeline?.series || {}).length > 0 || scene?.points?.length > 0;
 }
 
-/** Historical borders are an option of the user's own country timelines, nowhere else. */
-export const showsBorders = ({ destination, detail, timeline }) => destination === 'create' && !!timeline?.borders && bordersAvailable(timeline, detail);
+/** Historical borders are an option of every country timeline, the user's own or a preset. */
+export const showsBorders = ({ detail, timeline }) => !!timeline?.borders && bordersAvailable(timeline, detail);
 
 // What belonged to one context when a project held several (see `worlds/migrate.js`).
 export const SCENE_KEYS = ['data', 'timeline', 'choropleth', 'points', 'derived', 'sources', 'shareMeta', 'detail', 'frameIndex', 'selection', 'focus', 'atlas'];
