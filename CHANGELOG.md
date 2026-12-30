@@ -23,6 +23,10 @@ What changed in Terra Cognita and the Terra Suite MCP, newest first. The Terra S
 
 - **The Terra Cognita MCP is now the Terra Suite MCP.** The address is the same and existing connections keep working. Remove the connector and add it again to get the new name and tools.
 
+### Fixed
+
+- Historical borders: Russia no longer stops at 180°, Cape Dezhnev is no longer drawn as part of Alaska, and land on the shores of large lakes is no longer blank.
+
 ## December 29, 2026
 
 ### Added
