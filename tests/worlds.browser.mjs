@@ -40,7 +40,7 @@ async function visitor({ old = {}, ...options } = {}) {
 const cards = (page) => page.locator('.world-card-name').allTextContents();
 const card = (page, name) => page.locator('.world-card', { hasText: name });
 const saved = (page) => page.locator('.world-status.saved').waitFor();
-const toList = async (page) => { await page.locator('.world-back').click(); await page.locator('.worlds-head').waitFor(); };
+const toList = async (page) => { await page.locator('.world-back').click(); await page.locator('.world-card').first().waitFor(); };
 const drop = (page, name, body, type) => page.evaluate(([fileName, text, mime]) => {
   const data = new DataTransfer(); data.items.add(new File([text], fileName, { type: mime }));
   document.querySelector('.stage').dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: data }));
