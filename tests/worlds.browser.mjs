@@ -296,7 +296,7 @@ if (APP.slug === 'terra-cognita') Object.assign(checks, {
   },
   async 'a map shows beside an assistant’s chat, where there is no storage'() {
     links.abcdefghijkmnpqrstuv = await encodeState({ data: field(1), destination: 'create', view: 'map', detail: 'countries', sources: {}, choropleth: {}, layers: {}, mapColors: {} }, { viewOnly: true, meta: { title: 'Beside the chat' } });
-    const { mapView } = await import('../worker/mapView.js');
+    const { mapView, MAP_VIEW } = await import('../worker/mapView.js');
     const { context, open } = await visitor();
     const { origin } = new URL(base), cors = { 'Access-Control-Allow-Origin': '*' };
     await context.route('**/viewer-shell', async (route) => route.fulfill({ response: await context.request.get(`${origin}/viewer-shell.html`), headers: { ...cors, 'Content-Type': 'text/html' } }));
@@ -310,7 +310,7 @@ if (APP.slug === 'terra-cognita') Object.assign(checks, {
         if (data.method === 'ui/notifications/initialized') source.postMessage({ jsonrpc: '2.0', method: 'ui/notifications/tool-result', params: { structuredContent: { id: 'abcdefghijkmnpqrstuv' } } }, '*');
       });
       frame.srcdoc = html; document.body.append(frame);
-    }, mapView(origin).text);
+    }, mapView(MAP_VIEW, origin).text);
     const frame = page.frameLocator('iframe');
     await frame.getByText('Beside the chat').waitFor(); await frame.getByRole('button', { name: /Open in Terra Cognita/ }).waitFor();
     assert.equal(await frame.locator('html').getAttribute('data-theme'), 'dark');
