@@ -2,6 +2,17 @@
 
 What changed in Terra Cognita and the Terra Cognita MCP, newest first. Dates are Las Vegas time. Entries before December 28, 2026 were written afterwards from the project's commit history.
 
+## December 30, 2026
+
+### Added
+
+- **Maps open beside the chat.** With the Terra Cognita MCP, a new or changed map opens in Claude's side panel, and in ChatGPT on the full screen, where the plan and app support it. Every map still comes with its link.
+- **The MCP can do what the app can.** Assistants can now set map colors, theme, layers, globe rotation, numbers on the map and timeline speed; put several yearly measures in one map; add calculated fields, points and colors for single places; compare two World Bank measures; and make editable links.
+- **Files from an assistant.** Ask for a PNG, JPEG, GIF, WebM, pixel map, offline web page, CSV or project file. Files other than data are deleted after a week, and there is a daily limit.
+- Assistants can look up a country's guide, and World Bank groups such as World.
+- Assistants can change how a map shared from the app looks.
+- The MCP sends the Terra Cognita logo. Connect it again to see it, in assistants that show one.
+
 ## December 29, 2026
 
 ### Added
@@ -12,6 +23,7 @@ What changed in Terra Cognita and the Terra Cognita MCP, newest first. Dates are
 ### Fixed
 
 - The Support page no longer runs off the side of the screen on phones.
+- Importing a CSV before the map has finished loading no longer reports every row as unmatched. The preview now waits for the map data. Code templates downloaded that early are no longer empty.
 
 ## December 28, 2026
 

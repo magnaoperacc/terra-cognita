@@ -346,12 +346,35 @@ CHN,14687744000000,17820460000000,17881782000000`}</pre>
             </p>
             <p><code>https://terracognita.magnaopera.cc/mcp</code></p>
             <p>
-              No account or key is needed. The assistant can also check which place names Terra Cognita
-              recognizes and list the World Bank measures. It can map data you give it, or the World Bank
-              measures in <strong>Explore</strong>. It replies with a link that opens the map
-              view-only. Choose <strong>Make an editable copy</strong> to work on it yourself. Ask the
-              assistant to focus on a country or an area such as the Mediterranean, and the map opens there. Ask
-              for a change and it sends a new link; the old one keeps showing the old map.
+              No account or key is needed. The assistant can map data you give it, or the World Bank
+              measures in <strong>Explore</strong>, and can set anything you could set in the app:
+              colors, labels, timelines, calculated fields, comparisons, layers, the globe and an area
+              of focus. It can also look up a country&rsquo;s guide and check which place names Terra
+              Cognita recognizes.
+            </p>
+            <h3>Seeing the map</h3>
+            <p>
+              In Claude the map opens beside the chat, and in ChatGPT on the full screen, where your plan
+              and app support it. The assistant always gives you a link as well. In Gemini, and anywhere
+              else the map does not appear, select that link. It opens the map view-only. Choose <strong>Make
+              an editable copy</strong> to work on it yourself, or ask the assistant for an editable link.
+            </p>
+            <p>
+              Ask for a change and you get a new link; the old one keeps showing the old map. You can also
+              give the assistant a share link you copied from the app and ask it to change how that map looks.
+            </p>
+            <h3>Getting files</h3>
+            <p>
+              Ask for a PNG, JPEG, GIF, WebM video, pixel map, offline web page, CSV or project file, and the
+              assistant replies with a download link. Images, videos and web pages are deleted after a week,
+              and only so many can be made each day. When that runs out, open the map and use
+              its <strong>Export</strong> panel, which has no limit.
+            </p>
+            <h3>The logo</h3>
+            <p>
+              Terra Cognita sends its logo when you connect. Each assistant decides whether to show it. If
+              you connected before December 30, 2026, remove the connector and add it again. If a form asks
+              for an icon, use <a href="/logo-256.png" download>this file</a>.
             </p>
             <h3>Connecting ChatGPT</h3>
             <p>
@@ -361,7 +384,7 @@ CHN,14687744000000,17820460000000,17881782000000`}</pre>
             <ol>
               <li>On a computer, open <a href="https://chatgpt.com/plugins" target="_blank" rel="noopener noreferrer">chatgpt.com/plugins</a> and sign in.</li>
               <li>Select the plus button, then <strong>Add custom MCP server</strong>.</li>
-              <li>Name it Terra Cognita and enter the address above under <strong>Connection</strong>.</li>
+              <li>Name it Terra Cognita, add <a href="/logo-256.png" download>the logo</a> if there is a place for an icon, and enter the address above under <strong>Connection</strong>.</li>
               <li>Choose no authentication, accept the warning, then select <strong>Create as a plugin</strong>.</li>
               <li>Start a new chat with Terra Cognita turned on and ask for a map.</li>
             </ol>
@@ -377,7 +400,7 @@ CHN,14687744000000,17820460000000,17881782000000`}</pre>
             </p>
             <p className="callout">
               These maps are saved on the server like any <a href="#sharing">share link</a>, with the
-              data and title the assistant sent. Anyone with the link can open one, and it is deleted
+              data and title the assistant sent. Anyone with the link can open one or download its data, and it is deleted
               after at least a year without being opened. Do not use this for confidential information.
             </p>
           </Section>

@@ -6,7 +6,10 @@
 // in such a file asks here.
 // ---------------------------------------------------------------------------
 
-/** { state, views, flags } in an exported file; null in the app itself. */
+/**
+ * { state, views, flags } in an exported file; null in the app itself. Beside an
+ * AI assistant's chat there is also `host`: { theme, open } (worker/mapView.js).
+ */
 export const exportedMap = globalThis.__TC_EXPORT__ || null;
 
 /** No server behind this page: the offline build, or an exported map wherever it is hosted. */

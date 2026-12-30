@@ -139,11 +139,14 @@ export function comparisonInfo(a, b, operation = 'ratio') {
   return { years, unit };
 }
 
-/** Populate the existing timeline/derived-field contracts, including scale lock. */
-export function atlasDocument(snapshot, atlas, previousTimeline = {}) {
+/**
+ * Populate the existing timeline/derived-field contracts, including scale lock.
+ * The MCP server passes `seriesOf`, since it holds prepared series and no snapshot.
+ */
+export function atlasDocument(snapshot, atlas, previousTimeline = {}, seriesOf = indicatorSeries) {
   const a = snapshot.indicators[atlas.a], b = snapshot.indicators[atlas.b];
   if (!a) throw new Error('Select a catalog indicator.');
-  const first = indicatorSeries(a), second = b ? indicatorSeries(b) : null;
+  const first = seriesOf(a), second = b ? seriesOf(b) : null;
   let timeline = { ...previousTimeline, ...first, series: { [first.label]: { years: first.years, values: first.values } }, lockScale: previousTimeline.lockScale !== false };
   delete timeline.source;
   const sources = { data: null, series: { [first.label]: first.source } };
