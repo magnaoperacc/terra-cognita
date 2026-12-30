@@ -1,5 +1,7 @@
 # Terra Cognita
 
+**Use it at [terracognita.magnaopera.cc](https://terracognita.magnaopera.cc/).**
+
 A [Magna Opera](https://magnaopera.cc/) project for coloring geographic regions, attaching data, and exploring the same state on a 3D globe or projected 2D map.
 
 ## Run and verify
