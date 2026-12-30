@@ -1,11 +1,11 @@
 // The hosted Worker. Cloudflare serves the app's files itself; this code runs
 // only for the paths in wrangler.jsonc's `run_worker_first`.
 import { createMcpHandler } from '@modelcontextprotocol/server';
-import { MapError } from './buildMap.js';
 import { createServer } from './server.js';
 import { callerKey, isClaude, within } from './caller.js';
 import { exportFile } from './exports.js';
 import { mapsApi, saveMap } from './maps.js';
+import { measureLibrary } from './measures.js';
 
 export { SaveBudget } from './budget.js';
 
@@ -13,13 +13,22 @@ export { SaveBudget } from './budget.js';
 // read once per instance and the parsed regions keep their match index.
 const cache = new Map();
 function dataFile(env, name) {
-  if (!cache.has(name)) {
-    cache.set(name, env.ASSETS.fetch(new Request(`https://assets.local/mcp-data/${name}`)).then((response) => {
-      if (!response.ok || !/json/.test(response.headers.get('content-type') || '')) throw new Error(`Missing data file ${name}`);
-      return response.json();
-    }).catch((error) => { cache.delete(name); throw error; }));
-  }
+  name = `mcp-data/${name}`;
+  if (!cache.has(name)) cache.set(name, readFile(env, name).catch((error) => { cache.delete(name); throw error; }));
   return cache.get(name);
+}
+async function readFile(env, name) {
+  const response = await env.ASSETS.fetch(new Request(`https://assets.local/${name}`));
+  if (!response.ok || !/json/.test(response.headers.get('content-type') || '')) throw new Error(`Missing data file ${name}`);
+  return response.json();
+}
+
+let library;
+/** Every measure, searched and loaded. The list is kept for as long as the instance lives. */
+function measures(env) {
+  const readData = (name) => readFile(env, `data/measures/${name}`); // Not kept: together the UN files would fill the Worker's memory.
+  library ||= measureLibrary({ readData, readBundled: (code) => dataFile(env, `${code}.json`) });
+  return { ...library, readData };
 }
 
 export default {
@@ -48,11 +57,7 @@ export default {
         loadFormer: () => dataFile(env, 'former-states.json'),
         loadGuides: () => dataFile(env, 'guides.json'),
         loadMeasures: () => dataFile(env, 'measures.json'),
-        loadMeasure: async (code) => {
-          const known = (await dataFile(env, 'measures.json')).map((measure) => measure.code);
-          if (!known.includes(code)) { throw new MapError(`There is no measure "${code}". Available: ${known.join(', ')}.`); }
-          return dataFile(env, `${code}.json`);
-        },
+        ...measures(env),
         allowSave: () => within(claude ? env.SAVE_LIMIT : env.SHARE_LIMIT, address),
         saveMap: (map) => saveMap(env, map, caller),
         exportFile: (map, options) => exportFile(env, { origin: url.origin, map, options, caller }),

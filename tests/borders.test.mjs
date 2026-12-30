@@ -78,12 +78,13 @@ assert.deepEqual(Object.keys(timelineFrame({}, on, 0)).sort(), ['FRA', 'past:sov
 assert.deepEqual([timelineExtent(off).max, timelineExtent(on).max], [200, 500]);
 assert.deepEqual([coverageAt(off, 0), coverageAt(on, 0)], [1, 2]);
 
-// --- an option, off until chosen, for the user's own country timelines --------
+// --- an option, off until chosen, for country timelines --------
 const state = { destination: 'create', detail: 'countries', timeline: on, data: {} };
 assert.ok(showsBorders(state));
-for (const patch of [{ timeline: off }, { destination: 'explore' }, { detail: 'provinces' }, { timeline: { ...on, years: ['1850', '1899'] } }]) {
+for (const patch of [{ timeline: off }, { detail: 'provinces' }, { timeline: { ...on, years: ['1850', '1899'] } }]) {
   assert.ok(!showsBorders({ ...state, ...patch }), JSON.stringify(patch).slice(0, 60));
 }
+assert.ok(showsBorders({ ...state, destination: 'explore' }), 'presets have the option too');
 assert.ok(!bordersAvailable({ years: [] }, 'countries'));
 assert.ok(exportAssets(state).includes('borders'));
 assert.ok(!exportAssets({ ...state, timeline: off }).includes('borders'));

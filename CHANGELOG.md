@@ -6,6 +6,9 @@ What changed in Terra Cognita and the Terra Suite MCP, newest first. The Terra S
 
 ### Added
 
+- **World Bank and UN data.** Explore can search and map thousands of measures by year, from the World Bank, the UN's population, development and energy statistics, and the Sustainable Development Goals. Any two can be compared, and UN measures split by sex, age and more have a menu for it.
+- **Historical borders on every timeline.** The option now also appears on the maps in Explore.
+- Assistants can search and map the same measures.
 - **Changing borders from an assistant.** The MCP can now draw each year of a timeline with the borders of that year, from 1900 to 2026, on new maps and on ones you already have. Your data can name former states such as USSR and Austria-Hungary, and the assistant can list them. Before, only the app could do this.
 - **History maps from an assistant.** The MCP can now make Terra Historica maps of any year from 0 AD to 2026, look up states and empires, change those maps, and export them as images, animations and files.
 - Full MCP documentation at `/docs/mcp`, with setup for the clients the server supports and a reference for every tool. The Support page and the README link to it.

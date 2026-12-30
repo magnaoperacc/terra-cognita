@@ -135,7 +135,7 @@ export function comparisonInfo(a, b, operation = 'ratio') {
   if (operation === 'percent' && a.dimension !== b.dimension) return { error: 'A percentage needs matching units. Use a ratio for differently dimensioned measures.' };
   const years = a.years.filter(year => b.years.includes(year));
   if (!years.length) return { error: 'These indicators have no overlapping observation years.' };
-  const unit = operation === 'difference' ? a.unit : operation === 'percent' ? '%' : a.dimension === b.dimension ? 'dimensionless' : `(${a.unit}) / (${b.unit})`;
+  const unit = operation === 'difference' ? a.unit : operation === 'percent' ? '%' : a.dimension === b.dimension ? 'dimensionless' : `(${a.unit || 'unit not stated'}) / (${b.unit || 'unit not stated'})`;
   return { years, unit };
 }
 
@@ -146,7 +146,10 @@ export function comparisonInfo(a, b, operation = 'ratio') {
 export function atlasDocument(snapshot, atlas, previousTimeline = {}, seriesOf = indicatorSeries) {
   const a = snapshot.indicators[atlas.a], b = snapshot.indicators[atlas.b];
   if (!a) throw new Error('Select a catalog indicator.');
-  const first = seriesOf(a), second = b ? seriesOf(b) : null;
+  const first = seriesOf(a);
+  let second = b ? seriesOf(b) : null;
+  // Series are kept by name, and two databases may use the same one.
+  if (second?.label === first.label) second = { ...second, label: `${second.label} [${b.code}]` };
   let timeline = { ...previousTimeline, ...first, series: { [first.label]: { years: first.years, values: first.values } }, lockScale: previousTimeline.lockScale !== false };
   delete timeline.source;
   const sources = { data: null, series: { [first.label]: first.source } };
@@ -160,7 +163,7 @@ export function atlasDocument(snapshot, atlas, previousTimeline = {}, seriesOf =
     if (!overlap) throw new Error('No valid overlapping country/year observations for this comparison.');
     if (atlas.mode === 'calculate') {
       const symbol = { difference: '−', ratio: '/', percent: 'as % of' }[atlas.op];
-      const label = `${a.title} ${symbol} ${b.title} [${info.unit}]`;
+      const label = `${first.source.title} ${symbol} ${second.source.title} [${info.unit}]`;
       derived = [{ name: label, a: first.label, b: second.label, op: atlas.op }];
       const values = {};
       timeline.years.forEach((year, index) => {
@@ -177,9 +180,18 @@ export function atlasDocument(snapshot, atlas, previousTimeline = {}, seriesOf =
     choropleth: { field: timeline.label, kind: 'numeric', ramp: 'viridis', scale: suggestScale(Object.values(timeline.values).flatMap(byYear => Object.values(byYear))), min: null, max: null, midpoint: null, reverse: false, categoryColors: {}, prefixes: {} } };
 }
 
+/** Is this series one of the app's own measures, not the user's data? */
+export const isMeasure = source => source?.kind === 'world-bank' || source?.kind === 'united-nations';
+
+/** The line over the map: where its figures are from. */
+export function sourceLine(sources) {
+  const used = Object.values(sources?.series || {}).filter(isMeasure);
+  return used.length ? `${[...new Set(used.map(source => source.source || 'World Bank WDI'))].join(' and ')} · retrieved ${used[0].retrievedAt?.slice(0, 10) || '—'}` : '';
+}
+
 export function sourceCredits(sources, year) {
-  return Object.values(sources?.series || {}).filter(source => source?.kind === 'world-bank').map(source => ({
-    attribution: `${source.source || 'World Bank: World Development Indicators'}: ${source.name} (${source.code}); ${source.unit}${year ? `; observation year ${year}` : ''}; retrieved ${source.retrievedAt?.slice(0, 10)}. Providers: ${source.sourceOrganization}`,
+  return Object.values(sources?.series || {}).filter(isMeasure).map(source => ({
+    attribution: `${source.source || 'World Bank: World Development Indicators'}: ${source.name} (${source.code})${source.unit ? `; ${source.unit}` : ''}${year ? `; observation year ${year}` : ''}; retrieved ${source.retrievedAt?.slice(0, 10)}. Providers: ${source.sourceOrganization}`,
     license: source.license, license_url: source.termsUrl || WB_TERMS, source_url: source.url
   }));
 }

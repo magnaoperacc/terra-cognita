@@ -4,7 +4,7 @@ import { formerStates, isPast } from '../src/borders/former.js';
 import { BORDERS_FROM, BORDERS_TO, bordersAvailable } from '../src/borders/model.js';
 import { focusForBox } from '../src/focus.js';
 import { decodeState, encodeState } from '../src/share.js';
-import { hasTimeline, timelineFrame } from '../src/timeline.js';
+import { hasTimeline, openingYear, timelineFrame } from '../src/timeline.js';
 import { atlasDocument, comparisonInfo } from '../src/worldBank.js';
 
 // Far more than a map can show, and few enough to analyze quickly: the work grows with columns times places.
@@ -67,7 +67,7 @@ function setBorders(state, wanted) {
   state.timeline = { ...state.timeline, borders: !!wanted };
   if (!wanted) return;
   if (state.detail !== 'countries') throw new MapError('historical_borders works with countries, not with subdivisions.');
-  if (!hasTimeline(state.timeline)) throw new MapError('historical_borders needs years. Use a yearly csv, such as "Population,1980,2000" then "USSR,265,", or a World Bank measure.');
+  if (!hasTimeline(state.timeline)) throw new MapError('historical_borders needs years. Use a yearly csv, such as "Population,1980,2000" then "USSR,265,", or a World Bank or UN measure.');
   if (!bordersAvailable(state.timeline, state.detail)) throw new MapError(`historical_borders covers ${BORDERS_FROM} to ${BORDERS_TO}, and this map has no year in that range. For earlier years, make a map with create_history_map.`);
   if (state.destination === 'explore') {
     if (['chart', 'maps'].includes(state.atlas?.mode)) throw new MapError('historical_borders works on one map. Use comparison "calculate", or leave out compare_with.');
@@ -164,10 +164,10 @@ function trim({ source, ...series }, years) {
   return { label: series.label, years, values, source: { ...source, notes, years } };
 }
 
-const credit = (source) => `World Bank, World Development Indicators (${source.code}), retrieved ${source.retrievedAt.slice(0, 10)}. CC BY 4.0`;
+const credit = (source) => `${(source.source || 'World Bank: World Development Indicators').replace(': ', ', ')} (${source.code}), retrieved ${source.retrievedAt.slice(0, 10)}. ${source.license}`;
 
 async function fromMeasure(spec, loadRegions, loadMeasure) {
-  if (spec.detail === 'provinces') throw new MapError('World Bank measures are for whole countries only.');
+  if (spec.detail === 'provinces') throw new MapError('World Bank and UN measures are for whole countries only.');
   if (spec.compare_with === spec.measure) throw new MapError('compare_with must be a different measure.');
   const first = await loadMeasure(spec.measure), second = spec.compare_with ? await loadMeasure(spec.compare_with) : null;
   const mode = second ? spec.comparison || 'chart' : 'single', op = spec.operation || 'ratio';
@@ -182,7 +182,7 @@ async function fromMeasure(spec, loadRegions, loadMeasure) {
     if (year != null && !all.includes(String(year))) throw new MapError(`${name} has data for ${all[0]} to ${last}, not ${year}.`);
     return year == null ? null : String(year);
   };
-  const from = check(spec.from_year), to = check(spec.to_year), single = check(spec.year) || last;
+  const from = check(spec.from_year), to = check(spec.to_year), single = check(spec.year) || openingYear({ years: all, values: first.values });
   const years = from || to ? all.filter((year) => year >= (from || all[0]) && year <= (to || last)) : [single];
   if (!years.length) throw new MapError('from_year must not be after to_year.');
   // The app's own rules decide what a comparison is, so a map made here is one it could have made.
@@ -343,7 +343,7 @@ export async function buildMap(spec, { loadRegions, loadMeasure, loadFormer }) {
   if ([spec.csv, spec.points_csv, ...(spec.more_csv || [])].reduce((sum, csv) => sum + (csv?.length || 0), 0) > MAX_CSV) throw new MapError('All the CSV data together may be at most 1 MB.');
   if (!spec.measure && spec.compare_with) throw new MapError('compare_with works with measure. To compare your own data, put both columns in csv and use calculated_fields.');
   const found = spec.measure ? await fromMeasure(spec, loadRegions, loadMeasure) : bare ? await fromPlaces(spec, loadRegions) : await fromCSV(spec, loadRegions, former);
-  if (spec.more_csv?.length && spec.measure) throw new MapError('more_csv works with csv, not with a World Bank measure.');
+  if (spec.more_csv?.length && spec.measure) throw new MapError('more_csv works with csv, not with measure.');
   const more = spec.more_csv?.length ? addTimelines(found, spec.more_csv, former) : [];
   const { series } = found, source = found.source || spec.source?.trim() || '';
   const calculated = (spec.calculated_fields || []).map((field) => field.name);
@@ -472,7 +472,7 @@ export function describe({ count, noun, missed, choropleth, legend, years, year,
   if (atlas && atlas.mode !== 'single') lines.push({ chart: 'The two measures are compared in a chart, under Explore.', maps: 'The two measures are shown on maps side by side.', calculate: 'The map shows the two measures combined into one.' }[atlas.mode]);
   else if (measures.length > 1) lines.push(`Measures to switch between: ${list(measures)}.`);
   if (years?.length > 1) lines.push(`Timeline ${years[0]} to ${years.at(-1)}, opening on ${year}.`);
-  else if (year) lines.push(`Shows ${year} only, with nothing to play. For an animated timeline of a World Bank measure, call update_map with from_year and to_year.`);
+  else if (year) lines.push(`Shows ${year} only, with nothing to play. For an animated timeline of a World Bank or UN measure, call update_map with from_year and to_year.`);
   if (focus) lines.push(`Framed on ${focus.name}.`);
   lines.push(source ? `Source shown: ${source}` : 'No source was given, so the map says "Source: not given". Tell the user, and add one with update_map if you have it.');
   return lines.join('\n');

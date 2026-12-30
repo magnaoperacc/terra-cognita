@@ -141,3 +141,12 @@ function applyDerived(data, timeline, index, definitions) {
   }
   return result;
 }
+
+/**
+ * The year to open a measure on: the latest that at least half as many regions
+ * report as in its best year. The newest year often has only a handful.
+ */
+export function openingYear({ years, values }) {
+  const counts = years.map((year) => Object.values(values || {}).filter((byYear) => byYear[year] != null).length), enough = Math.max(0, ...counts) / 2;
+  return years.findLast((_, i) => counts[i] >= enough) ?? years.at(-1);
+}

@@ -35,7 +35,7 @@ export function CountryExplorer({ readOnly, onNotice }) {
     <p className="atlas-intro">Select a country on the map, or search above, for its guide.</p>
     {/* A shared scene without an indicator has nothing to offer here. */}
     {(atlas || !readOnly) && <section className="panel-section">
-      <h3>World Bank maps</h3>
+      <h3>Maps of world data</h3>
       <AtlasPanel readOnly={readOnly} onNotice={onNotice} onClear={presentDayEarth} />
     </section>}
   </>;

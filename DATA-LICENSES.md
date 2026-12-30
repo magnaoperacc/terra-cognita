@@ -21,3 +21,15 @@ Land, countries, subdivisions, lakes and rivers come from [Natural Earth](https:
 ## World Bank and country facts
 
 The World Bank snapshot in `public/data/world-bank/` records the provider, license and retrieval date of each indicator. Country facts in `public/data/countries/` come from the CIA World Factbook, a United States government work.
+
+Other World Bank measures are read from its public API when chosen. `public/data/measures/world-bank.json` lists them with the license the World Bank gives each. Most are [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), which is also its [default for datasets](https://www.worldbank.org/en/about/legal/terms-of-use-for-datasets) and is what the list assumes where a measure names none. Measures under other terms, such as SIPRI's or non-commercial ones, are left out.
+
+## United Nations
+
+Figures in `public/data/measures/un/` are adapted: codes were matched to the map's countries, regional totals dropped, and thousands written out in full. Each file names its source, license and retrieval date, and the map prints them.
+
+- **World Population Prospects 2024**, UN Population Division: [CC BY 3.0 IGO](https://creativecommons.org/licenses/by/3.0/igo/). Estimates only, not projections.
+- **Human Development Report**, UN Development Programme: [CC BY 3.0 IGO](https://creativecommons.org/licenses/by/3.0/igo/).
+- **SDG Global Database** and **Energy Statistics Database**, UN Statistics Division: [UNdata's terms](https://data.un.org/Host.aspx?Content=UNdataUse), which allow copying and redistribution when UNdata is cited. The SDG database's own site states no license; UNdata publishes the same series.
+
+`public/data/measures/left-out.json` lists what was left out and why.

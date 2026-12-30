@@ -5,7 +5,7 @@ import { CONTACT_LINKS } from './contact.js';
 const SECTIONS = [
   ['getting-started', 'Getting started'],
   ['exploring', 'Exploring and selecting regions'],
-  ['world-bank', 'World Bank maps and comparisons'],
+  ['world-bank', 'World Bank and UN maps'],
   ['importing', 'CSV and JSON import'],
   ['points', 'Latitude and longitude points'],
   ['colouring', 'Colouring and scales'],
@@ -72,7 +72,7 @@ export default function Support({ path }) {
               and <strong>Export</strong>. Choose one again, or press <kbd>Escape</kbd>, to close it.
             </p>
             <p>
-              <strong>Explore</strong>, on the list of maps, has country guides and World Bank maps.{' '}
+              <strong>Explore</strong>, on the list of maps, has country guides and maps of World Bank and UN data.{' '}
               <strong>Save as a map</strong> keeps what you see there as a map of your own.
             </p>
             <p>
@@ -106,30 +106,40 @@ export default function Support({ path }) {
               <li><strong>Hover</strong> shows a region’s values. In Explore, before you pick an indicator, it shows key figures, trends, and rankings for the country.</li>
               <li><strong>Click</strong> in Explore opens a country guide and zooms to the country; closing the guide puts the view back. In your own map it opens the region panel, where you can set a manual colour or add your own label and value fields.</li>
               <li><strong>Search</strong> matches a name, an ISO code, or an administrative code, and opens the result. The view moves to it in Explore and on the globe; in your own map, the 2D view highlights it without moving.</li>
-              <li><strong>Detail</strong>, under <strong>View</strong>: <strong>National</strong> shows 251 countries and territories; <strong>Subnational</strong> shows 4,596 first-level subdivisions such as states, provinces, and prefectures. World Bank maps are national only, so clear the indicator first.</li>
+              <li><strong>Detail</strong>, under <strong>View</strong>: <strong>National</strong> shows 251 countries and territories; <strong>Subnational</strong> shows 4,596 first-level subdivisions such as states, provinces, and prefectures. World Bank and UN maps are national only, so clear the indicator first.</li>
               <li><strong>Layers</strong>: rivers, lakes, and a graticule, under <strong>View</strong>.</li>
             </ul>
           </Section>
 
-          <Section id="world-bank" title="World Bank maps and comparisons">
+          <Section id="world-bank" title="World Bank and UN maps">
             <p>
-              In <strong>Explore</strong>, choose GDP, Population, GDP per capita, or Life
-              expectancy. The map opens on the latest year, and the timeline along the bottom goes
-              back to 1960. <strong>Clear indicator map</strong> returns to the plain map.
+              In <strong>Explore</strong>, choose one of the cards, such as GDP or Fertility rate, or
+              choose <strong>Search all measures</strong> to find any of thousands on economy, health,
+              education, population, energy, environment and more. Filter the search by source or
+              topic. The map opens on the latest year that most countries report, and the timeline
+              along the bottom goes through the rest. <strong>Clear indicator map</strong> returns to
+              the plain map.
             </p>
-            <p>To compare two indicators, choose a second one under <strong>Compare indicators</strong>, then a comparison view:</p>
+            <ul>
+              <li>Some UN measures are split, such as by sex, age or fuel. Choose which under <strong>Show</strong>.</li>
+              <li>Turn on <strong>Historical borders</strong> in the timeline to draw each year with the borders of that year. The figures are still those of present-day countries, so each keeps its own land inside a former state such as the USSR. Land that was a separate territory then, such as Alaska before 1959, stays grey.</li>
+              <li>The search lists measures with yearly figures for at least two countries and terms that allow reuse. The ones left out, and why, are in <a href="/data/measures/left-out.json">this list</a>.</li>
+            </ul>
+            <p>To compare two indicators, choose a second one, from either source, under <strong>Compare indicators</strong>, then a comparison view:</p>
             <ul>
               <li><strong>Country A/B chart</strong> plots each country by both values. Select a point to open that country.</li>
               <li><strong>Synchronized map A / map B</strong> shows two 2D maps that move together. The 3D globe shows indicator A only.</li>
-              <li><strong>Calculated map</strong> colours countries by A divided by B, A minus B, or A as a percentage of B. The last two need indicators in the same unit, so they are unavailable for the different units offered here.</li>
+              <li><strong>Calculated map</strong> colours countries by A divided by B, A minus B, or A as a percentage of B. The last two need indicators in the same unit.</li>
             </ul>
             <p>
               Comparisons use only the countries and years that both indicators cover. Gaps are
               missing observations and are never estimated.
             </p>
             <p>
-              The figures are a dated copy stored with the app, not a live feed. The retrieval date
-              is above the map, and <strong>Data version</strong> can check for a newer published copy.
+              GDP, Population, GDP per capita, Life expectancy and all UN figures are dated copies
+              stored with the app. Other World Bank measures are read from the World Bank when you
+              choose them, which needs a connection and tells the World Bank which measure you
+              asked for. A map you save or share keeps its own copy. The retrieval date is above the map.
               Definitions, providers, and licence terms are under <strong>Definition, source &amp;
               rights</strong>.
             </p>
@@ -261,7 +271,7 @@ CHN,14687744000000,17820460000000,17881782000000`}</pre>
               <li><strong>Lock color scale</strong> (on by default) fits the ramp to every year at once, so the colours show the data moving. The quantile scale is the exception: it regroups regions each year.</li>
               <li><strong>Show numbers</strong> prints each region’s value for the year on the map.</li>
               <li>The tooltip shows the value for the year you are looking at. If a region has a more recent one, or none for that year, the latest available is listed separately.</li>
-              <li><strong>Historical borders</strong> draws each year from 1900 with the borders of that year. Rows can then name former states such as USSR. A country that did not exist yet is coloured on its present-day land. Off by default, and for country timelines only. An <a href="#ai">AI assistant</a> can turn it on too.</li>
+              <li><strong>Historical borders</strong> draws each year from 1900 with the borders of that year. Rows can then name former states such as USSR. A country that did not exist yet is coloured on its present-day land. Off by default, and for country timelines only, your own or from Explore. An <a href="#ai">AI assistant</a> can turn it on too.</li>
             </ul>
           </Section>
 
@@ -290,7 +300,7 @@ CHN,14687744000000,17820460000000,17881782000000`}</pre>
               <li>WebM records in real time, so a long timeline takes as long as it plays. Browsers that cannot record it export a GIF instead. Either export can be cancelled.</li>
               <li><strong>Include title and source</strong> adds a caption in the top-left corner with the title and source you type. Leave either one blank to omit it.</li>
               <li>The color scale and the year stamp are optional. Numbers appear if they are switched on for the map.</li>
-              <li>These exports carry a small Terra Cognita mark in the top-right corner. World Bank maps also print their source and licence along the bottom.</li>
+              <li>These exports carry a small Terra Cognita mark in the top-right corner. World Bank and UN maps also print their source and licence along the bottom.</li>
             </ul>
             <p>
               <strong>Download interactive map</strong> saves the current map as one HTML file of
@@ -363,8 +373,8 @@ CHN,14687744000000,17820460000000,17881782000000`}</pre>
               the <SiteLink to="/docs/mcp">MCP documentation</SiteLink> page.
             </p>
             <p>
-              The assistant can map data you give it, or the World Bank
-              measures in <strong>Explore</strong>, and can set colors, labels, timelines, calculated
+              The assistant can map data you give it, or any World Bank
+              or UN measure in <strong>Explore</strong>, and can set colors, labels, timelines, calculated
               fields, comparisons, layers, the globe and an area of focus. It can also look up a
               country&rsquo;s guide and check which place names Terra Cognita recognizes.
             </p>
