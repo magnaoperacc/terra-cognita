@@ -47,9 +47,8 @@
         // is pinned to the viewport — and the public pages are scrollable —
         // from the very first frame rather than one React effect later.
         try {
-          // An exported map never looks at the projects saved in this browser.
-          var saved = window.__TC_EXPORT__ ? null : JSON.parse(localStorage.getItem('idg-project:' + localStorage.getItem('idg-active-project')) || localStorage.getItem('idg-state') || 'null');
-          var preference = saved && saved.themePreference;
+          // An exported map never looks at what is saved in this browser.
+          var preference = window.__TC_EXPORT__ ? null : localStorage.getItem('idg-theme');
           if (preference === 'light' || preference === 'dark') {
             root.dataset.theme = preference;
           }

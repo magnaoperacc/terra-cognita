@@ -30,10 +30,9 @@ export function WorkPanel({ title, subtitle, onClose, children, className = '', 
     return () => {
       const node = opener.current;
       // Only pull focus back if the user has not already moved on to something
-      // else deliberately. "Open panel" exists only while the panel is closed,
-      // so it is looked up here rather than remembered.
+      // else deliberately.
       if (document.activeElement !== document.body) return;
-      const target = node?.isConnected && node !== document.body ? node : document.querySelector('.task-toggle');
+      const target = node?.isConnected && node !== document.body ? node : document.querySelector('.work-nav-btn');
       target?.focus?.();
     };
   }, []);

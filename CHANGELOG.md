@@ -19,11 +19,26 @@ What changed in Terra Cognita and the Terra Cognita MCP, newest first. Dates are
 
 ### Added
 
+- **Your maps.** Every map you make is now separate, and one list shows them all with a picture of each.
+- Deleted maps can be restored for 30 days.
+- The bar beside the name now says whether your work is saved.
+- **New map** starts from your own data, a blank map or an example.
+- **Save as a map** keeps a World Bank map from Explore.
 - The Support page now explains how to connect ChatGPT to the Terra Cognita MCP, and why pasting the address into a chat does not work.
-- Timelines you import in Create have a **Historical borders** option, off by default, that draws each year from 1900 with the borders of that year.
+- Timelines you import have a **Historical borders** option, off by default, that draws each year from 1900 with the borders of that year.
+
+### Changed
+
+- Your projects have been moved to the new list. A project that held separate work in Explore and Create became two maps. The old copies are kept for 30 days.
+- A map has one name. It is also the title on its links, images and files.
+- The tabs in a map are now Data, Style and Export. Explore is opened from the list of maps.
+- Opening a project file or an editable link adds a map. It no longer replaces what you have open.
+- Light or dark is one choice for the whole app. Opening another project or a shared map no longer changes it.
 
 ### Fixed
 
+- The same map open in two tabs no longer overwrites itself. You can load the newer version or keep yours as a copy.
+- An error screen no longer offers to clear your saved work.
 - The Support page no longer runs off the side of the screen on phones.
 - Importing a CSV before the map has finished loading no longer reports every row as unmatched. The preview now waits for the map data. Code templates downloaded that early are no longer empty.
 

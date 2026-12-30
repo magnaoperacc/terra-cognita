@@ -2,45 +2,44 @@ import { PixelMapPanel } from './ui/panels/PixelMapPanel.jsx';
 import { exportPixelPNG } from './pixelPng.js';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import MapView, { PROJECTIONS } from './MapView.jsx';
-import { useStore, set, undo, redo, getState, loadDocument, viewDocument, leaveView, keepViewedCopy, commit, normalizeTimeline, normalizeRotation, setFocus, setDetail, clearFocus, clearSelection, putSeries, createProject, switchDestination } from './store.js';
+import { useStore, set, undo, redo, getState, commit, setFocus, setDetail, clearFocus, clearSelection, putSeries } from './store.js';
 import { loadData, loadLand, loadRegions, loadRaw, labelPoint, regionCentroid } from './geo.js';
 import { clampIndex, hasTimeline, timelineExtent, timelineFrame, yearAt } from './timeline.js';
 import { codesTemplateCSV, csvToData, csvToTimeline, dataToCSV, isTimelineCSV, timelineTemplateCSV, mergeDataPatch, parseCSV } from './parsers.js';
-import { decodeState, sanitizePayload } from './share.js';
-import { createShareLink, loadSavedMap } from './savedMap.js';
+import { sanitizePayload } from './share.js';
+import { createShareLink } from './savedMap.js';
 import { getMapPalette } from './palette.js';
-import { dimOutsideFocus, focusFor, focusForBox, focusMembership, isBoxFocus, normalizeFocus, resolveFocus } from './focus.js';
+import { dimOutsideFocus, focusFor, focusForBox, focusMembership, isBoxFocus, resolveFocus } from './focus.js';
 import { analyzeFields, analyzeFrameFields, buildColorModel, defaultChoropleth, suggestScale } from './choropleth.js';
 import {
   SearchBox, RegionPanel, Tooltip, TimelinePanel, ThemeSwitch, SharePanel, HistoryButtons, Toast,
   download, downloadBlob, DataPanel, ChoroplethPanel, Legend, AppearancePanel, ValueLabels,
-  WorkPanel, WorkNav, ExplorePanel, Onboarding, FocusBar, FieldSwitch, NumbersPanel
+  WorkPanel, WorkNav, ExplorePanel, FocusBar, FieldSwitch, NumbersPanel
 } from './ui.jsx';
 import { exportedMap, isStandalone } from './exportedMap.js';
 import { buildHTMLExport, exportFilename, exportTitle, loadViewerShell } from './htmlExport.js';
 import { loadWorldBank } from './worldBankCache.js';
 import { CSVPreview } from './ui/overlays/CSVPreview.jsx';
 import { ResponsiveBrand } from './site/Brand.jsx';
-import { consumeExample, exampleDataset, EXAMPLE_CHOROPLETH } from './example.js';
 import { GIF_MAX_WIDTH, composeFrame, createGIFWriter, createWebMWriter, webmSupported, canvasToDataURL, labelFont, loadImage, readChrome, EXPORT_FORMATS } from './exporter.js';
 import { frameLabels, placeLabels } from './labels.js';
-import { ProjectsPanel } from './ui/panels/ProjectsPanel.jsx';
 import logoMarkLight from './assets/logo-mark-light.svg';
 import logoMarkDark from './assets/logo-mark-dark.svg';
 
-import { DESTINATION_PANELS, destinationFor, showsBorders } from './workspace.js';
+import { showsBorders } from './workspace.js';
 import { hasData, loadBorders } from './borders/frames.js';
 import { BORDERS_CREDIT, bordersAvailable } from './borders/model.js';
 import { formerStates } from './borders/former.js';
 import formerStateNames from './borders/former-states.json';
 import { BordersCredit } from './ui/timeline/TimelinePanel.jsx';
-import { ProjectsMenu } from './ui/common/ProjectsMenu.jsx';
 import { HelpLink } from './ui/common/HelpLink.jsx';
 import { CountryExplorer, ExplorerCountryDetail } from './ui/panels/CountryExplorer.jsx';
 import { creditLines } from './provenance.js';
 import { sourceCredits, observationCSV } from './worldBank.js';
-import { normalizeDataset } from './datasets.js';
 import { useFeatureFlags, refreshFeatureFlags } from './features.js';
+import { APP } from './worlds/app.js';
+import { fileSlug, isWholeProject } from './worlds/files.js';
+import { downloadOpenWorld, SaveNotice, WorldBar } from './worlds/WorldBar.jsx';
 import { useExportService } from './exportService.js';
 
 const AdminPortal = lazy(() => import('./ui/panels/AdminPortal.jsx'));
@@ -52,18 +51,12 @@ const UTILITY_PANELS = ['view', 'export'];
 const formerState = formerStates(formerStateNames);
 const regionPoint = (region) => region.point || labelPoint(region.feature);
 
-function detectWebGL() {
-  try {
-    let c = document.createElement('canvas');
-    const context = c.getContext('webgl2') || c.getContext('webgl');
-    const supported = !!context;
-    context?.getExtension('WEBGL_lose_context')?.loseContext();
-    c = null;
-    return supported;
-  } catch { return false; }
-}
-
-export default function App() {
+/**
+ * The map screen, for whatever is open in the store: a map of the visitor's own,
+ * present-day Earth, or someone else's view-only map. `Workspace` mounts a new
+ * one for each.
+ */
+export default function App({ file = null, message = '', problem = '', fellBack = false, onProject, onStartCSV, onKeepCopy, onLoadNewer } = {}) {
   const featureFlags = useFeatureFlags();
   const s = useStore((x) => x);
   const [globeMounted, setGlobeMounted] = useState(false);
@@ -87,12 +80,9 @@ export default function App() {
   );
   const land = borders?.land || null;
   const regions = bordersFrame?.regions || landRegions;
-  // An exported map holds one detail level, so nothing may load until the map
-  // inside the file has said which.
-  const [opening, setOpening] = useState(!!exportedMap);
   // Views the file arrives already pointed at, where fitting the focus must not
   // move them again.
-  const framedViews = useRef(new Set());
+  const framedViews = useRef(new Set(exportedMap && s.focus ? Object.keys(exportedMap.views || {}).filter((view) => exportedMap.views[view]) : []));
   const [loadError, setLoadError] = useState('');
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [rivers, setRivers] = useState(null);
@@ -100,14 +90,12 @@ export default function App() {
   const [hover, setHover] = useState(null);
   const [toast, setToast] = useState('');
   const [loading, setLoading] = useState(true);
-  // An ordinary visit opens on the panel of the destination last used. A link
-  // arrives already composed — its sharer chose the view, and `applyPayload`
-  // decides what (if anything) should be open.
+  const onEarth = s.destination === 'explore';
+  const defaultPanel = onEarth ? 'explore' : 'data';
   const [panel, setPanel] = useState(() => {
-    if (exportedMap) return null;
     if (typeof location !== 'undefined' && new URLSearchParams(location.search).get('admin') === '1') return 'admin';
-    if (typeof location !== 'undefined' && /^#[dm]=/.test(location.hash)) return null;
-    return DESTINATION_PANELS[getState().destination] || 'explore';
+    // A shared map arrives already composed, so nothing covers it.
+    return getState().viewOnly ? null : defaultPanel;
   });
   useEffect(() => {
     if ((!featureFlags.timeline && panel === 'timeline') || (s.viewOnly && panel === 'admin')) setPanel(null);
@@ -119,15 +107,8 @@ export default function App() {
   const showPanel = (next) => {
     if (getState().viewOnly && ['data', 'style', 'timeline'].includes(next)) next = 'export';
     if (!featureFlags.timeline && next === 'timeline') next = 'data';
-    const destination = next === 'explore' ? 'explore' : ['data', 'style', 'timeline'].includes(next) ? 'create' : null;
-    if (destination && !s.viewOnly) switchDestination(destination);
     setPanel(next);
   };
-  const lastDestination = useRef(s.destination);
-  useEffect(() => {
-    if (lastDestination.current !== s.destination && !s.viewOnly) setPanel(DESTINATION_PANELS[s.destination]);
-    lastDestination.current = s.destination;
-  }, [s.destination, s.viewOnly]);
   const pickPanel = (next) => {
     if (panel === 'data' && jsonDraft.trim() && next !== 'data') setPendingPanel(next);
     else showPanel(next);
@@ -145,8 +126,6 @@ export default function App() {
   });
   const [exampleBusy, setExampleBusy] = useState(false);
   const [shareOptions, setShareOptions] = useState({ viewOnly: false, interactiveTimeline: true });
-  const [incomingShare, setIncomingShare] = useState(null);
-  const [linkError, setLinkError] = useState('');
   const [csvPreview, setCSVPreview] = useState(null);
   const [draggingFile, setDraggingFile] = useState(false);
   const dragDepth = useRef(0);
@@ -177,59 +156,12 @@ export default function App() {
   }, []);
   useEffect(() => () => clearTimeout(toastTimer.current), []);
 
-  // --- startup: WebGL check + share-link hash ---------------------------------
-  useEffect(() => {
-    const webglOk = detectWebGL();
-    const patch = { webglOk };
-    if (!webglOk) { patch.view = 'map'; }
-    set(patch);
-    if (!webglOk) say('WebGL unavailable — using the 2D map.');
-
-    if (exportedMap) {
-      decodeState(exportedMap.state)
-        .then((p) => {
-          if (p.focus) framedViews.current = new Set(Object.keys(exportedMap.views || {}).filter((view) => exportedMap.views[view]));
-          applyPayload(p);
-          setOpening(false);
-        })
-        .catch(() => { setLoading(false); setLoadError('This map file is damaged. Ask for a new copy.'); });
-      return undefined;
-    }
-
-    // Pasting a share link into an already-open tab only changes the hash, so
-    // the load has to be driven by hashchange as well as by first paint.
-    let lastHash = '';
-    const openFromHash = (announce) => {
-      const match = location.hash.match(/^#([dm])=(.+)$/);
-      if (!match || match[0] === lastHash) return;
-      const opened = lastHash = match[0];
-      setLinkError('');
-      // Links used to carry the whole map after #d=. Say so rather than open nothing.
-      (match[1] === 'm' ? loadSavedMap(match[2]) : Promise.reject(new Error('it is an old type of link that no longer works. Ask the sender for a new one')))
-        .then((p) => {
-          // A slow saved map must not replace a link opened after it.
-          if (opened !== lastHash) return;
-          // A view-only map is looked at, not opened as a project, so there is
-          // nothing to replace. Any other link becomes the visitor's to edit.
-          if (!p.viewOnly) leaveView();
-          const current = getState();
-          if (!p.viewOnly && (Object.keys(current.data).length || hasTimeline(current.timeline) || current.points?.length)) setIncomingShare(p);
-          else { setIncomingShare(null); applyPayload(p); if (announce && !p.retiredHistory) say('Loaded visualization from share link.'); }
-        })
-        .catch((e) => { if (opened === lastHash) setLinkError(e.message); });
-    };
-    openFromHash(true);
-    const onHash = () => openFromHash(true);
-    window.addEventListener('hashchange', onHash);
-    return () => window.removeEventListener('hashchange', onHash);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [say]);
+  useEffect(() => { if (message) say(message); }, [message, say]);
 
   // Theme and favicon are applied for every route by `useThemeSync` in Root.
 
   // --- dataset loading ---------------------------------------------------------
   useEffect(() => {
-    if (opening) return undefined;
     let dead = false;
     setLoading(true);
     setLoadError('');
@@ -238,16 +170,16 @@ export default function App() {
       .then((r) => { if (!dead) { setLandRegions(r); setLoading(false); } })
       .catch((e) => { if (!dead) { setLoading(false); setLoadError(`Failed to load map data: ${e.message}`); say(`Failed to load map data: ${e.message}`); } });
     return () => { dead = true; };
-  }, [s.detail, say, loadAttempt, opening]);
+  }, [s.detail, say, loadAttempt]);
 
   useEffect(() => {
-    if (opening || !historical || borders) return undefined;
+    if (!historical || borders) return undefined;
     let dead = false;
     Promise.all([loadBorders(), loadLand()])
       .then(([loaded, outline]) => { if (!dead) setBorders({ ...loaded, land: outline }); })
       .catch((e) => { if (!dead) setLoadError(`Failed to load historical borders: ${e.message}`); });
     return () => { dead = true; };
-  }, [opening, historical, borders, loadAttempt]);
+  }, [historical, borders, loadAttempt]);
 
   useEffect(() => {
     if (s.layers.rivers && !rivers) loadRaw('rivers').then(setRivers).catch(() => say('Failed to load rivers layer.'));
@@ -416,31 +348,15 @@ export default function App() {
     });
   }, [s.timeline.showValues, s.timeline.compactValues, frameData, regions, s.choropleth]);
 
-  // "Try an example dataset" from the landing page, and the same action from
-  // the first-visit card.
-  const applyExample = useCallback(() => {
-    const rows = landRegions;
-    if (!rows.length) { say('Map data is still loading — try again in a moment.'); return; }
-    commit({ data: exampleDataset(rows), choropleth: { ...getState().choropleth, ...EXAMPLE_CHOROPLETH } });
-    set({ onboarded: true });
-    say(`Example dataset loaded — land area for ${rows.length} regions.`);
-  }, [landRegions, say]);
-
-  useEffect(() => {
-    if (!landRegions.length) return;
-    if (consumeExample()) applyExample();
-  }, [landRegions, applyExample]);
-
   /**
-   * View-only is only a lock on this session's controls. Copying drops the lock
-   * and the sharer's metadata so the result is an ordinary local project, and
-   * clears the share payload from the URL so a reload does not re-lock it.
+   * View-only is only a lock on this session's controls. A copy drops it and is
+   * an ordinary map from then on.
    */
-  const makeEditableCopy = () => {
-    keepViewedCopy(getState().shareMeta?.title || 'Shared visualization');
-    history.replaceState(null, '', location.pathname + location.search);
-    say('Editable copy created — it is yours now, saved in this browser.');
-  };
+  const makeEditableCopy = () => onKeepCopy(getState().shareMeta?.title || 'Shared map');
+
+  const worldName = () => getState().world?.name || getState().shareMeta?.title || (getState().destination === 'explore' ? 'Present-day Earth' : `Untitled ${APP.noun}`);
+  /** The one name also titles links, pictures and exported maps. */
+  const shownMeta = () => (getState().world ? { ...getState().shareMeta, title: getState().world.name } : getState().shareMeta);
 
   // Country selection in Explore is also a temporary camera focus. Keep the
   // previous framing until the selection is dismissed, including switches
@@ -564,7 +480,7 @@ export default function App() {
   // lazily, so its API can arrive some time after it is first shown.
   const savedViews = useRef({ ...exportedMap?.views });
   useEffect(() => {
-    if (opening || !regions.length || !savedViews.current[s.view]) return undefined;
+    if (!regions.length || !savedViews.current[s.view]) return undefined;
     let timer = 0;
     const restore = () => {
       const api = s.view === 'globe' ? globeApi.current : mapApi.current;
@@ -574,7 +490,7 @@ export default function App() {
     };
     restore();
     return () => clearTimeout(timer);
-  }, [opening, regions, s.view]);
+  }, [regions, s.view]);
   useEffect(() => {
     const target = focusBox || focused;
     // A focused country can be off the map for a while as borders change. It is
@@ -603,7 +519,7 @@ export default function App() {
       if (!(await refreshFeatureFlags()).export_to_url) { say('Share links are disabled.'); return; }
       url = await createShareLink(getState(), {
         viewOnly: shareOptions.viewOnly,
-        meta: shareOptions.viewOnly ? getState().shareMeta : null,
+        meta: shareOptions.viewOnly ? shownMeta() : { title: worldName() },
         interactiveTimeline: shareOptions.interactiveTimeline !== false
       });
       await navigator.clipboard.writeText(url);
@@ -618,7 +534,7 @@ export default function App() {
   const saveHTML = async () => {
     setSavingHTML(true);
     try {
-      const state = getState();
+      const state = { ...getState(), shareMeta: shownMeta() };
       const views = { map: mapApi.current?.getView() || undefined, globe: globeApi.current?.getView() };
       const html = await buildHTMLExport(state, {
         shell: await loadViewerShell(),
@@ -633,60 +549,6 @@ export default function App() {
       say(`Could not save the interactive map — ${e.message}.`);
     } finally { setSavingHTML(false); }
   };
-
-  const wantedGlobe = useRef(false);
-  function applyPayload(p) {
-    p = sanitizePayload(p);
-    wantedGlobe.current = p.view !== 'map';
-    const detail = normalizeDataset(p.detail);
-    const timeline = normalizeTimeline(p.timeline);
-    const themePreference = ['system', 'light', 'dark'].includes(p.themePreference)
-      ? p.themePreference
-      : ['light', 'dark'].includes(p.theme) ? p.theme : 'system';
-    (p.viewOnly ? viewDocument : loadDocument)(
-      {
-        destination: destinationFor(p), workspaceScenes: p.workspaceScenes || {}, atlas: p.atlas || null,
-        data: p.data || {}, points: p.points || [], derived: p.derived || [], timeline, sources: p.sources,
-        choropleth: { ...getState().choropleth, ...(p.choropleth || {}) }
-      },
-      {
-        projection: PROJECTIONS[p.projection] ? p.projection : 'naturalEarth',
-        themePreference,
-        theme: themePreference === 'system'
-          ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
-          : themePreference,
-        layers: { rivers: true, lakes: true, graticule: false, ...p.layers },
-        mapColors: { water: null, land: null, border: null, ...(p.mapColors || {}) },
-        detail,
-        view: p.view === 'map' || !getState().webglOk ? 'map' : 'globe',
-        rotationsPerMinute: normalizeRotation(p),
-        viewOnly: !!p.viewOnly,
-        shareMeta: p.meta && typeof p.meta === 'object' ? p.meta : null,
-        // Older payloads carry no focus and decode to none, which is what they
-        // have always shown.
-        focus: normalizeFocus(p.focus),
-        onboarded: true,
-        selection: null,
-        // The sharer's year, clamped to the timeline that actually arrived.
-        // Absent on older links, where it is 0 — their historical behaviour.
-        frameIndex: clampIndex(timeline, Number(p.frameIndex) || 0),
-        // Playback is never inherited: a link that started animating by itself
-        // would ignore the recipient's reduced-motion preference.
-        playing: false,
-        // A view-only link may hand over the year without the controls. It is
-        // a presentation choice, like view-only itself, so it is view state and
-        // is never persisted into the recipient's own project.
-        staticTimeline: !!p.staticTimeline && !!p.viewOnly
-      }
-    );
-    // A shared visualization built on a timeline is a timeline, so open the
-    // dock with it rather than leaving the recipient to find it — unless the
-    // sharer chose to hand over the year without the controls.
-    setPanel(p.viewOnly ? null : DESTINATION_PANELS[destinationFor(p)]);
-    opened.current = true;
-    if (p.retiredHistory) say('This map used a workspace that is no longer available. Showing present-day geography.');
-    return !!p.retiredHistory;
-  }
 
   // --- import / export ----------------------------------------------------------------
   // `landRegions` is empty until the map data arrives, and matching a file against
@@ -739,14 +601,15 @@ export default function App() {
 
   const onImportFile = async (file, mode = 'auto', confirmed = false) => {
     try {
-      if (getState().destination !== 'create') { switchDestination('create'); setPanel('data'); }
       // Read once into a local, and never keep the File itself: holding the
       // handle keeps the whole picked file alive, and the <input> is reset
       // below so the browser can release it as soon as this returns.
       const text = await file.text();
       const source = { kind: 'file', name: file.name };
       const isJSON = !file.name.toLowerCase().endsWith('.csv') && text.trimStart().startsWith('{');
-      if (isJSON) { loadJSONString(text, source); return; }
+      if (isJSON) { await loadJSONString(text, source); return; }
+      // Values belong to a map. Explore is only for looking around, so they start one.
+      if (getState().destination === 'explore') { onStartCSV(file); return; }
       const importRegions = await regionsFor(getState().detail);
       if (!confirmed) {
         const rows = parseCSV(text);
@@ -807,39 +670,38 @@ export default function App() {
 
   /**
    * Returns true when the text actually loaded, so the panel knows whether to
-   * put its editor away or leave the text there to be corrected.
+   * put its editor away or leave the text there to be corrected. A whole map
+   * opens as one of its own; bare region values are added to this one.
    */
-  const loadJSONString = (text, source = { kind: 'paste', name: '' }) => {
+  const loadJSONString = async (text, source = { kind: 'paste', name: '' }) => {
     if (!text.trimStart().startsWith('{') && text.includes(',') && text.includes('\n')) {
       onImportFile({ name: 'pasted.csv', text: async () => text }, 'auto'); setJsonDraft(''); return true;
     }
     let j;
-    try { j = JSON.parse(text); } catch (e) { setJsonError(`That is not valid JSON — ${e.message}`); return false; }
+    try { j = JSON.parse(text); } catch (e) { setJsonError(`That is not valid JSON — ${e.message}`); if (source.kind === 'file') say('Could not open that file: it is damaged, or is not a project file.'); return false; }
+    if (isWholeProject(j)) return onProject(text, source.name);
     try {
-      let retiredHistory = false;
-      if (j.v || j.data || j.timeline || j.choropleth) retiredHistory = applyPayload({ v: 1, ...j });
-      else commit({ data: sanitizePayload({ data: j }).data });
-      set({ sources: { ...getState().sources, data: source } });
+      if (getState().destination === 'explore') throw new Error(`open a ${APP.noun} first`);
+      const { data } = sanitizePayload({ data: j });
+      if (!Object.keys(data).length) throw new Error('it holds no region values');
+      commit({ data, sources: { ...getState().sources, data: source } });
       setJsonError('');
       setJsonDraft('');
-      if (!retiredHistory) say('JSON imported.');
+      say('Region values added.');
       return true;
-    } catch (e) { setJsonError(`That JSON could not be loaded — ${e.message}`); return false; }
+    } catch (e) { setJsonError(`That JSON could not be loaded — ${e.message}`); say(`Could not load that file: ${e.message}.`); return false; }
   };
+  // A CSV that was dropped where no world was open starts this one.
+  const startFile = useRef(file);
+  useEffect(() => {
+    if (!startFile.current || !landRegions.length) return;
+    const waiting = startFile.current;
+    startFile.current = null;
+    onImportFile(waiting, 'auto');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [landRegions]);
 
-  const exportJSON = () => {
-    const st = getState();
-    const doc = {
-      v: 1, data: st.data, points: st.points, derived: st.derived, timeline: st.timeline, projection: st.projection,
-      choropleth: st.choropleth, theme: st.theme, themePreference: st.themePreference,
-      layers: st.layers, mapColors: st.mapColors,
-      detail: st.detail, view: st.view, rotationsPerMinute: st.rotationsPerMinute,
-      focus: st.focus, meta: st.shareMeta, sources: st.sources, destination: st.destination, atlas: st.atlas, workspaceScenes: st.workspaceScenes, frameIndex: st.frameIndex
-    };
-    download('terra-cognita.json', JSON.stringify(doc, null, 2), 'application/json');
-  };
-
-  const exportCSV = () => { const st = getState(); download('terra-cognita.csv', hasTimeline(st.timeline) ? observationCSV(st) : dataToCSV(st.data, regions), 'text/csv'); };
+  const exportCSV = () => { const st = getState(); download(`${fileSlug(worldName())}.csv`, hasTimeline(st.timeline) ? observationCSV(st) : dataToCSV(st.data, regions), 'text/csv'); };
 
   // Templates list every code the importer accepts for a dataset, so a user can
   // fill one in without guessing at spellings. The dataset is fetched on demand
@@ -932,7 +794,7 @@ export default function App() {
       background: getMapPalette(st.theme, st.mapColors).spaceBg,
       chrome: readChrome(),
       legend: exportOptions.legend ? model.legend : null,
-      meta: exportOptions.includeMeta ? st.shareMeta : null,
+      meta: exportOptions.includeMeta ? shownMeta() : null,
       credits: creditsFor(st.sources, yearAt(st.timeline, frameIndex ?? st.frameIndex)),
       creditReserve: creditsFor(st.sources, yearAt(st.timeline, frameIndex ?? st.frameIndex)),
       caption: exportOptions.caption && hasTimeline(st.timeline)
@@ -1002,7 +864,7 @@ export default function App() {
       const blob = await exportPixelPNG(scene, { ...options, credit: bordersFrame ? creditLines([BORDERS_CREDIT])[0] : '' }, { cancelled: () => run.cancelled,
         onProgress: ({done,total}) => setExporting(`Rendering pixel map… ${Math.round(done/total*100)}%`) });
       if (run.cancelled) return;
-      deliver.current(`terra-cognita-pixel-${options.output}.png`, blob);
+      deliver.current(`${fileSlug(worldName())}-pixel-${options.output}.png`, blob);
       say(`Pixel map exported at ${scene.size.w}×${scene.size.h}.`);
     } catch (error) { say(`Pixel export failed: ${error.message}`); }
     finally { exportRun.current = null; setExporting(''); setExportingPixels(false); }
@@ -1089,7 +951,7 @@ export default function App() {
           setExportProgress({ done: timeline.years.length, total: timeline.years.length });
           const blob = await writer.finish();
           const seconds = (performance.now() - started) / 1000;
-          deliver.current(`terra-cognita-${stamp}.${video ? 'webm' : 'gif'}`, blob);
+          deliver.current(`${fileSlug(worldName())}-${stamp}.${video ? 'webm' : 'gif'}`, blob);
           say(`${animationFormat} exported — ${writer.frames} frames, ${(blob.size / 1048576).toFixed(1)} MB, ${seconds.toFixed(1)}s.`);
         } finally {
           writer.dispose?.();
@@ -1103,7 +965,7 @@ export default function App() {
       await settle();
       const canvas = await composeCurrentFrame({ pixelRatio: exportOptions.scale, highlight: exportOptions.highlight !== false });
       if (run.cancelled) { say('Export cancelled.'); return; }
-      deliver.current(`terra-cognita-${s.view}-${stamp}.${spec.extension}`, await (await fetch(canvasToDataURL(canvas, spec.id))).blob());
+      deliver.current(`${fileSlug(worldName())}-${s.view}-${stamp}.${spec.extension}`, await (await fetch(canvasToDataURL(canvas, spec.id))).blob());
       say(`${spec.label} exported at ${canvas.width}×${canvas.height}.`);
     } catch (e) {
       say(`Export failed: ${e.message}`);
@@ -1117,49 +979,50 @@ export default function App() {
 
   // Files for AI assistants (worker/exports.js) are made here too, by a browser
   // on the server, so they are the files a person would have exported.
-  const opened = useRef(false);
   useExportService({
-    problem: linkError || loadError,
+    problem: problem || loadError,
     message: toast,
-    ready: () => opened.current && !loading && regions.length > 0 && (!historical || !!bordersFrame) && (!s.layers.lakes || !!lakes) && (!s.layers.rivers || !!rivers)
+    ready: () => !loading && regions.length > 0 && (!historical || !!bordersFrame) && (!s.layers.lakes || !!lakes) && (!s.layers.rivers || !!rivers)
       && !!(s.view === 'globe' ? globeApi.current : mapApi.current) && (!comparing || !!comparisonApi.current),
-    fellBack: () => wantedGlobe.current && !s.webglOk,
+    fellBack: () => fellBack,
     timeline: s.timeline, settle, deliver, setOptions: setExportOptions,
     run: (format, pixel) => (format === 'html' ? saveHTML() : format === 'pixel' ? exportPixelMap(pixel) : exportImage()),
     view: s.view, setView: (view) => set({ view })
   });
 
   const navItems = [
-    { id: 'explore', label: 'Explore', icon: '◎', hint: 'Discover countries, facts and historical data', disabled: s.viewOnly && s.destination !== 'explore' },
-    { id: 'create', label: 'Create', icon: '＋', hint: 'Import, style and share your data', disabled: s.viewOnly }
+    ...(onEarth ? [{ id: 'explore', label: 'Countries', icon: '◎', hint: 'Country guides and World Bank maps' }]
+      : s.viewOnly ? [] : [
+        { id: 'data', label: 'Data', icon: '▤', hint: 'Add values from a file or by hand' },
+        { id: 'style', label: 'Style', icon: '◐', hint: 'Colors, scale and calculations' }
+      ]),
+    { id: 'export', label: 'Export', icon: '↗', hint: 'Share or download this map' }
   ];
-  const pickDestination = next => pickPanel(DESTINATION_PANELS[next]);
+  const pickNav = (next) => pickPanel(panel === next ? null : next);
   const panelTitles = {
     explore: ['Explore the world'],
     view: ['View settings'],
-    data: ['Create a map'],
+    data: ['Data & attributes'],
     style: ['Style & calculate'],
-    export: ['Export this scene']
+    export: ['Export this map']
   };
   const showTimeline = featureFlags.timeline && (panel === 'timeline' || (hasTimeline(s.timeline) && !s.staticTimeline));
   const utilityOpen = UTILITY_PANELS.includes(panel);
-  const createPanel = ['data', 'style'].includes(panel);
 
   return (
     <div className={`app ${s.viewOnly ? 'view-only' : ''}`}>
       <header className="topbar" data-panel-nav>
-        <span className="brand-block">
-          <ResponsiveBrand />
-        </span>
+        {s.viewOnly ? <span className="brand-block"><ResponsiveBrand /></span> : <WorldBar />}
 
-        {!exportedMap && <WorkNav items={navItems} active={s.destination} onPick={pickDestination} className="work-nav-top" />}
+        {!exportedMap && <WorkNav items={navItems} active={panel} onPick={pickNav} className="work-nav-top" />}
 
         <div className="topbar-tail">
           {!s.viewOnly && <HistoryButtons />}
           <button className="btn" onClick={() => pickPanel(panel === 'view' ? null : 'view')} aria-expanded={panel === 'view'}>View</button>
           {/* Beside an AI assistant's chat, downloads are blocked, so the way on is the map's own page. */}
           {exportedMap?.host ? <button className="btn primary" onClick={() => exportedMap.host.open()}>Open in Terra Cognita ↗</button>
-            : <button className="btn primary" onClick={() => pickPanel(panel === 'export' ? null : 'export')} aria-expanded={panel === 'export'}>Export ↗</button>}
+            : exportedMap && <button className="btn primary" onClick={() => pickPanel(panel === 'export' ? null : 'export')} aria-expanded={panel === 'export'}>Export ↗</button>}
+          {onEarth && !s.viewOnly && <button className="btn primary" onClick={() => onKeepCopy(s.choropleth.field || `Untitled ${APP.noun}`)}>Save as a {APP.noun}</button>}
           <HelpLink className="help-link help-link-top" />
           <ThemeSwitch />
         </div>
@@ -1182,13 +1045,11 @@ export default function App() {
       <div className="stage-toolbar" data-panel-keep>
         <div className="scene-heading"><strong>{s.choropleth.field || (s.destination === 'explore' ? 'Present-day Earth' : 'Your map')}</strong>
           <span className="dim small">{s.destination === 'explore' && s.atlas ? `World Bank WDI · retrieved ${Object.values(s.sources.series).find(source => source?.kind === 'world-bank')?.retrievedAt?.slice(0, 10) || '—'}` : s.destination === 'explore' ? 'Country guides and World Bank maps' : 'Your data'}</span></div>
-        {!s.viewOnly && <ProjectsMenu />}
         <SearchBox regions={regions} onPick={onSearchPick} />
         <div className="btn-group" aria-label="Map view">
           <button className={`btn ${s.view === 'map' ? 'active' : ''}`} aria-pressed={s.view === 'map'} onClick={() => set({ view: 'map' })}>2D map</button>
           <button className={`btn ${s.view === 'globe' ? 'active' : ''}`} aria-pressed={s.view === 'globe'} disabled={!s.webglOk} onClick={() => set({ view: 'globe' })}>3D globe</button>
         </div>
-        {!panel && <button className="btn task-toggle" onClick={() => pickPanel(DESTINATION_PANELS[s.destination])} aria-expanded={false}>Open panel</button>}
       </div>
 
       <main className={`stage ${comparing ? 'map-comparison' : ''}`} hidden={panel === 'admin'}
@@ -1252,15 +1113,6 @@ export default function App() {
           <FieldSwitch fields={panelFields} />
         </div>
 
-        {!s.onboarded && !s.viewOnly && s.destination === 'create' && (
-          <Onboarding
-            onDismiss={() => set({ onboarded: true })}
-            onExplore={() => { set({ onboarded: true }); showPanel('explore'); }}
-            onImport={() => { set({ onboarded: true }); showPanel('data'); }}
-            onExample={() => { set({ onboarded: true }); applyExample(); }}
-          />
-        )}
-
         {panel && panel !== 'timeline' && panel !== 'admin' && (
           <WorkPanel
             key={panel}
@@ -1272,7 +1124,6 @@ export default function App() {
             onKeepEditing={() => setPendingPanel(undefined)}
             hasDraft={panel === 'data' && !!jsonDraft.trim()}
           >
-            {createPanel && <nav className="create-steps" aria-label="Create steps">{[['data', '1 · Data'], ['style', '2 · Style']].map(([id, label]) => <button className={`btn ${panel === id ? 'active' : ''}`} key={id} onClick={() => pickPanel(id)} aria-current={panel === id ? 'step' : undefined}>{label}</button>)}</nav>}
             {panel === 'explore' && <CountryExplorer readOnly={s.viewOnly} onNotice={say} />}
             {panel === 'view' && <ExplorePanel
               projections={PROJECTIONS}
@@ -1309,7 +1160,7 @@ export default function App() {
               sharing={sharing}
               onExport={exportImage}
               onCancelExport={cancelExport}
-              onExportJSON={exportJSON}
+              onExportJSON={downloadOpenWorld}
               onExportCSV={exportCSV}
               exporting={exporting}
               progress={exportProgress}
@@ -1321,6 +1172,7 @@ export default function App() {
               shareOptions={shareOptions}
               setShareOptions={setShareOptions}
               meta={s.shareMeta}
+              named={!!s.world}
               setMeta={(meta) => set({ shareMeta: meta })}
               hasFocus={!!s.focus}
               pixelExport={exportingPixels}
@@ -1354,28 +1206,12 @@ export default function App() {
       </main>
 
       {panel === 'admin' && !s.viewOnly && <Suspense fallback={<div role="status">Loading Admin…</div>}><AdminPortal /></Suspense>}
-      {!exportedMap && <WorkNav items={navItems} active={s.destination} onPick={pickDestination} className="work-nav-bottom" />}
+      {!exportedMap && <WorkNav items={navItems} active={panel} onPick={pickNav} className="work-nav-bottom" />}
 
       <div className="sr-only" role="status" aria-live="polite">{typeof hover === 'string' ? regionsByKey.get(hover)?.name : ''}</div>
       <Tooltip hover={hover} regionsByKey={regionsByKey} data={tooltipData} />
       <Toast msg={toast} />
-      {s.saveError && <div className="save-warning" role="alert">
-        <p>Too large to save in this browser — export a JSON project to keep it</p>
-        <button className="btn" onClick={exportJSON}>Export JSON project</button>
-        <button className="btn" onClick={() => set({ saveError: false })}>Dismiss</button>
-      </div>}
-      {linkError && <WorkPanel title="This map could not be opened" onClose={() => setLinkError('')} className="share-warning">
-        <p role="alert">Could not open that link: {linkError}.</p>
-        <button className="btn" onClick={() => setLinkError('')}>Close</button>
-      </WorkPanel>}
-      {incomingShare && <WorkPanel title="Open shared visualization?" onClose={() => setIncomingShare(null)} className="share-warning">
-        <p>Your current project will be saved before the shared visualization opens as a new project.</p>
-        <button className="btn" onClick={() => {
-          if (!createProject(incomingShare.meta?.title || 'Shared visualization')) { say('Could not save your current project. Export it before opening the link.'); return; }
-          applyPayload(incomingShare); setIncomingShare(null);
-        }}>Save current and open link</button>
-        <button className="btn" onClick={() => setIncomingShare(null)}>Keep current project</button>
-      </WorkPanel>}
+      <SaveNotice onLoadNewer={onLoadNewer} onKeepCopy={() => onKeepCopy()} />
       {csvPreview && <CSVPreview rows={csvPreview.rows} regions={csvPreview.regions || landRegions} formerState={getState().detail === 'countries' ? formerState : undefined} onClose={() => setCSVPreview(null)} onConfirm={(text) => {
         const { name, mode } = csvPreview;
         setCSVPreview(null);

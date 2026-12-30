@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react';
 // /app?export=1 in a browser on the server, calls window.__TC_EXPORTER__ and
 // reads the file back out of window.__TC_EXPORT_FILE__ in pieces.
 
-const wanted = typeof location !== 'undefined' && new URLSearchParams(location.search).get('export') === '1';
+export const exporting = typeof location !== 'undefined' && new URLSearchParams(location.search).get('export') === '1';
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const READY_LIMIT = 45_000;
 
@@ -30,7 +30,7 @@ export function useExportService(app) {
   const latest = useRef(app);
   latest.current = app;
   useEffect(() => {
-    if (!wanted) return;
+    if (!exporting) return;
     window.__TC_EXPORTER__ = async ({ format, size, legend, year_label, title_and_source, highlight_focus, seconds_per_frame, spin, pixel }) => {
       const now = () => latest.current;
       try {

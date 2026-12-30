@@ -1,16 +1,15 @@
 import { normalizeDerived } from './timeline.js';
 import { normalizePoints } from './points.js';
-import { activeProjectId, newProjectId, readProject, readProjects, removeProject, selectProject, writeProject } from './projects.js';
+import { localStore, isLocked } from './worlds/app.js';
 import { useSyncExternalStore } from 'react';
-import { storage } from './exportedMap.js';
 import { DEFAULT_MAP_COLORS } from './palette.js';
-import { focusFor, normalizeFocus, isBoxFocus } from './focus.js';
-import { DESTINATIONS, destinationFor, hasUserContent, sceneSlice, withoutHistory } from './workspace.js';
+import { focusFor, isBoxFocus, normalizeFocus } from './focus.js';
 import { normalizeDataset } from './datasets.js';
 
 // ---------------------------------------------------------------------------
-// Tiny external store with undo/redo and local persistence. Only clean,
-// app-owned state is stored; renderer-mutated GeoJSON never enters this store.
+// Tiny external store with undo/redo. Only clean, app-owned state is stored;
+// renderer-mutated GeoJSON never enters this store. It holds one map at a time
+// and never touches storage: `worlds/session.js` opens maps into it and saves them.
 // ---------------------------------------------------------------------------
 
 const HISTORY_LIMIT = 100;
@@ -20,8 +19,11 @@ function systemTheme() {
 }
 
 const defaults = {
-  destination: 'explore',
-  workspaceScenes: {},
+  // The map that is open: { id, name }, or null for a shared link or present-day Earth.
+  world: null,
+  // 'saved' | 'saving' | 'error' | 'changed' (saved elsewhere) | 'deleted' (elsewhere)
+  saveStatus: 'saved',
+  destination: 'explore',  // 'explore' is present-day Earth; every world is 'create'
   atlas: null,
   // document (undoable)
   points: [],
@@ -66,7 +68,6 @@ const defaults = {
   playing: false,
   frameIndex: 0,
   webglOk: true,
-  saveError: false,
   // View-only is a presentation mode, not a security boundary: the data still
   // travels inside the link. It is view state, never persisted, so a visitor
   // who makes an editable copy is not stuck in it on their next visit.
@@ -78,8 +79,7 @@ const defaults = {
   // only — the rows themselves are derived from the data that actually exists,
   // so a share link with no provenance still lists what it carries.
   sources: { data: null, series: {} },
-  shareMeta: null,     // { title, description, source, date, author }
-  onboarded: false     // dismissed the first-visit choice
+  shareMeta: null      // { title, description, source, date, author }
 };
 
 // The three named speeds this app used before the control became a number.
@@ -152,115 +152,97 @@ export function putSeries(timeline, label, years, values) {
   return { ...timeline, label, years, values, series };
 }
 
-let projectId = activeProjectId() || newProjectId();
-let projectName = readProjects().find((project) => project.id === projectId)?.name || 'Untitled project';
-let migratingLegacy = false;
-
-function restore() {
+// --- light or dark -----------------------------------------------------------
+// The choice belongs to the app, not to a map, so it is stored on its own.
+const THEME_KEY = 'idg-theme';
+function chosenTheme() {
+  let themePreference = 'system';
   try {
-    let saved = readProject(projectId);
-    if (!saved && !activeProjectId()) {
-      saved = JSON.parse(storage().getItem('idg-state') || 'null');
-      migratingLegacy = !!saved;
-    }
-    if (!saved || typeof saved !== 'object') return defaults;
-    saved = withoutHistory(saved);
-    const themePreference = ['light', 'dark'].includes(saved.themePreference) ? saved.themePreference : 'system';
-    return {
-      ...defaults,
-      ...saved,
-      destination: destinationFor(saved),
-      workspaceScenes: saved.workspaceScenes && typeof saved.workspaceScenes === 'object' ? saved.workspaceScenes : {},
-      data: saved.data && typeof saved.data === 'object' ? saved.data : {},
-      points: normalizePoints(saved.points),
-      derived: normalizeDerived(saved.derived),
-      timeline: normalizeTimeline(saved.timeline),
-      choropleth: {
-        ...defaults.choropleth,
-        ...(saved.choropleth || {}),
-        prefixes: saved.choropleth?.prefixes && typeof saved.choropleth.prefixes === 'object'
-          ? saved.choropleth.prefixes
-          : {},
-        customColors: { ...defaults.choropleth.customColors, ...(saved.choropleth?.customColors || {}) }
-      },
-      layers: { ...defaults.layers, ...(saved.layers || {}) },
-      mapColors: { ...defaults.mapColors, ...(saved.mapColors || {}) },
-      focus: normalizeFocus(saved.focus),
-      sources: {
-        data: saved.sources?.data || null,
-        series: saved.sources?.series && typeof saved.sources.series === 'object' ? saved.sources.series : {}
-      },
-      themePreference,
-      theme: themePreference === 'system' ? systemTheme() : themePreference,
-      selection: null,
-      playing: false,
-      frameIndex: Math.max(0, Math.min(normalizeTimeline(saved.timeline).years.length - 1, Number(saved.frameIndex) || 0)),
-      webglOk: true,
-      viewOnly: false,
-      staticTimeline: false,
-      shareMeta: saved.shareMeta && typeof saved.shareMeta === 'object' ? saved.shareMeta : null,
-      rotationsPerMinute: normalizeRotation(saved),
-      onboarded: saved.onboarded === true
-    };
-  } catch { return defaults; }
+    const saved = localStore().getItem(THEME_KEY);
+    if (['light', 'dark'].includes(saved)) themePreference = saved;
+  } catch { /* Storage may be disabled. */ }
+  return { themePreference, theme: themePreference === 'system' ? systemTheme() : themePreference };
+}
+function rememberTheme(themePreference) {
+  if (isLocked()) return;
+  try { localStore().setItem(THEME_KEY, themePreference); } catch { /* It lasts for this visit. */ }
 }
 
-let state = restore();
+const isObject = (value) => !!value && typeof value === 'object';
+
+/** A complete, valid state from a saved document, keeping only what this app knows. */
+function hydrate(doc) {
+  const saved = Object.fromEntries(Object.entries(doc || {}).filter(([key, value]) => Object.hasOwn(defaults, key) && value !== undefined && value !== null));
+  const timeline = normalizeTimeline(saved.timeline);
+  return {
+    ...defaults,
+    ...saved,
+    data: isObject(saved.data) ? saved.data : {},
+    points: normalizePoints(saved.points),
+    derived: normalizeDerived(saved.derived),
+    timeline,
+    choropleth: {
+      ...defaults.choropleth,
+      ...(saved.choropleth || {}),
+      prefixes: isObject(saved.choropleth?.prefixes) ? saved.choropleth.prefixes : {},
+      customColors: { ...defaults.choropleth.customColors, ...(saved.choropleth?.customColors || {}) }
+    },
+    detail: normalizeDataset(saved.detail),
+    layers: { ...defaults.layers, ...(saved.layers || {}) },
+    mapColors: { ...defaults.mapColors, ...(saved.mapColors || {}) },
+    focus: normalizeFocus(saved.focus),
+    sources: { data: saved.sources?.data || null, series: isObject(saved.sources?.series) ? saved.sources.series : {} },
+    selection: null,
+    playing: false,
+    frameIndex: Math.max(0, Math.min(timeline.years.length - 1, Number(saved.frameIndex) || 0)),
+    viewOnly: false,
+    staticTimeline: false,
+    shareMeta: isObject(saved.shareMeta) ? saved.shareMeta : null,
+    rotationsPerMinute: normalizeRotation(doc)
+  };
+}
+
+/** Take up the saved choice again: after an older project's was moved, or a shared map's was shown. */
+export function applySavedTheme() { state = { ...state, ...chosenTheme() }; listeners.forEach((listener) => listener()); }
+
+let state = { ...defaults, ...(isLocked() ? { viewOnly: true } : chosenTheme()) };
 let past = [];
 let future = [];
-let sceneHistory = {};
 const listeners = new Set();
 
-function persist() {
-  // Someone else's map on screen is not this visitor's project (see viewDocument).
-  if (state.viewOnly) return true;
-  try {
-    const { webglOk, selection, playing, viewOnly, staticTimeline, saveError, ...clean } = state;
-    // The active series is deliberately duplicated in memory — at the top level
-    // and inside `series` — so every reader sees the shape it always saw. In
-    // storage that duplicate is pure waste against an uncompressed quota: a
-    // fifty-year timeline was writing its values twice, 400 KB where 200 KB
-    // would do. `normalizeTimeline` puts it back on the way in.
-    const timeline = clean.timeline;
-    if (timeline?.series?.[timeline.label]) {
-      const { years, values, ...rest } = timeline;
-      clean.timeline = rest;
-    }
-    writeProject(projectId, projectName, clean);
-    if (migratingLegacy) { storage().removeItem('idg-state'); migratingLegacy = false; }
-    if (state.saveError) {
-      state = { ...state, saveError: false };
-      listeners.forEach((listener) => listener());
-    }
-    return true;
-  } catch (error) {
-    // Storage may be disabled or full; quota failures need a visible escape.
-    if (error?.name === 'QuotaExceededError' && !state.saveError) {
-      state = { ...state, saveError: true };
-      listeners.forEach((listener) => listener());
-    }
-    return false;
-  }
+/** Put a map on screen in place of whatever was there, with a clean undo history. */
+export function openDocument(doc, { world = null, destination = 'create' } = {}) {
+  const { webglOk } = state;
+  state = { ...hydrate(doc), ...chosenTheme(), world, destination, webglOk };
+  if (!webglOk) state.view = 'map';
+  past = []; future = [];
+  listeners.forEach((listener) => listener());
 }
 
-let persistTimer = null;
-function flushPersist() {
-  if (persistTimer === null) return;
-  clearTimeout(persistTimer);
-  persistTimer = null;
-  persist();
+/** The part of the state that is saved. */
+export function documentToSave() {
+  const { webglOk, selection, playing, viewOnly, staticTimeline, world, saveStatus, theme, themePreference, ...clean } = state;
+  // The active series is deliberately duplicated in memory — at the top level
+  // and inside `series` — so every reader sees the shape it always saw. Stored,
+  // the duplicate is pure waste, and `normalizeTimeline` puts it back.
+  const { timeline } = clean;
+  if (timeline?.series?.[timeline.label]) {
+    const { years, values, ...rest } = timeline;
+    clean.timeline = rest;
+  }
+  return { v: 1, ...clean };
 }
+
+// None of these change the document, or are worth a save of their own.
+const TRANSIENT = ['frameIndex', 'selection', 'playing', 'saveStatus', 'world', 'webglOk', 'theme', 'themePreference'];
+let onEdit = null;
+/** `worlds/session.js` listens here to know when there is something to save. */
+export function onDocumentEdit(fn) { onEdit = fn; }
 
 function emit(patch) {
-  if (!patch || Object.keys(patch).some((key) => !['frameIndex', 'selection', 'playing', 'saveError'].includes(key))) {
-    clearTimeout(persistTimer);
-    persistTimer = setTimeout(flushPersist, 400);
-  }
+  if (!patch || Object.keys(patch).some((key) => !TRANSIENT.includes(key))) onEdit?.(!patch);
   listeners.forEach((l) => l());
 }
-
-if (typeof document !== 'undefined') document.addEventListener('visibilitychange', flushPersist);
-if (typeof window !== 'undefined') window.addEventListener('pagehide', flushPersist);
 
 export function getState() { return state; }
 
@@ -276,31 +258,9 @@ function snapshotLike(s, snapshot) {
 
 /** Update view-level state (no history entry). */
 export function set(patch) {
+  if (Object.hasOwn(patch, 'themePreference')) rememberTheme(patch.themePreference);
   state = { ...state, ...patch };
   emit(patch);
-}
-
-/** Swap destination context without replacing a project or spending an undo step. */
-export function switchDestination(destination) {
-  if (!DESTINATIONS.includes(destination) || state.viewOnly || destination === state.destination) return;
-  const previous = state.destination;
-  const scenes = { ...state.workspaceScenes, [previous]: sceneSlice(state) };
-  const scene = { ...sceneSlice(structuredClone(defaults)), ...(scenes[destination] || {}) };
-  scene.detail = normalizeDataset(scene.detail);
-  scene.timeline = normalizeTimeline(scene.timeline);
-  scene.points = normalizePoints(scene.points);
-  scene.derived = normalizeDerived(scene.derived);
-  scene.choropleth = { ...defaults.choropleth, ...scene.choropleth };
-  scene.sources = { data: null, series: {}, ...scene.sources };
-  if (!scene.data || typeof scene.data !== 'object') scene.data = {};
-  scene.frameIndex = Math.max(0, Math.min(scene.timeline.years.length - 1, Number(scene.frameIndex) || 0));
-  delete scenes[destination];
-  sceneHistory[previous] = { past, future };
-  ({ past, future } = sceneHistory[destination] || { past: [], future: [] });
-  const compatible = state.detail === scene.detail;
-  state = { ...state, ...scene, destination, workspaceScenes: scenes, playing: false,
-    ...(compatible ? { selection: state.selection, focus: state.focus } : {}) };
-  emit();
 }
 
 /** Update document state, pushing an undo step. */
@@ -341,7 +301,7 @@ export function canRedo() { return future.length > 0; }
 /** Replace the whole document (share-link load, JSON import). */
 export function loadDocument(doc, viewPatch = {}, { snapshotView = true } = {}) {
   const snapshot = docSlice(state);
-  for (const key of ['destination', 'workspaceScenes']) if (Object.hasOwn(doc, key)) snapshot[key] = state[key];
+  if (Object.hasOwn(doc, 'destination')) snapshot.destination = state.destination;
   if (snapshotView) {
     for (const key of ['view', 'detail', 'projection', 'layers', 'mapColors']) {
       if (Object.hasOwn(viewPatch, key)) snapshot[key] = state[key];
@@ -354,37 +314,14 @@ export function loadDocument(doc, viewPatch = {}, { snapshotView = true } = {}) 
   emit();
 }
 
-/**
- * Show a view-only map. Nothing on screen is saved until it is copied, so the
- * visitor's own project stays as it was in storage, and the next link opens
- * without asking what to do with this one.
- */
+/** Show someone else's map. It has no world behind it, so nothing on screen is saved. */
 export function viewDocument(doc, viewPatch) {
-  flushPersist();
+  openDocument({}, { destination: doc.destination });
   loadDocument(doc, { ...viewPatch, viewOnly: true });
+  past = [];
 }
 
-/** Put the visitor's own project back in place of a view-only map. */
-export function leaveView() {
-  if (!state.viewOnly) return;
-  const { webglOk } = state;
-  state = { ...restore(), webglOk };
-  if (!webglOk) state.view = 'map';
-  past = []; future = []; sceneHistory = {};
-  listeners.forEach((listener) => listener());
-}
-
-/** Make the view-only map on screen a project, without replacing one that has work in it. */
-export function keepViewedCopy(name) {
-  let own = null;
-  try { own = readProject(projectId); } catch { /* An unreadable project is kept, not reused. */ own = { data: { unreadable: {} } }; }
-  if (own && [own, ...Object.values(own.workspaceScenes || {})].some(hasUserContent)) projectId = newProjectId();
-  state = { ...state, viewOnly: false, staticTimeline: false, shareMeta: null, onboarded: true };
-  past = []; future = []; sceneHistory = {};
-  return saveProject(name);
-}
-
-// Clear only the active project's user data; geography and releases stay installed.
+// Clear only this map's values and styling.
 export function clearCurrentData() {
   commit({ data: {}, points: [], derived: [], sources: { data: null, series: {} },
     timeline: structuredClone(defaults.timeline), choropleth: structuredClone(defaults.choropleth) });
@@ -414,21 +351,6 @@ export function setRegionFields(key, fields) {
   const data = { ...state.data, [key]: { ...cur, fields } };
   if (!fields.length && !cur.color) delete data[key];
   commit({ data });
-}
-
-// --- detail level ----------------------------------------------------------
-
-/**
- * Switch between countries and subdivisions. In Explore a region focus is only
- * the trace of a selection, so it leaves with it; Create keeps a focus that was
- * set on purpose. An indicator has no subdivision values to show.
- */
-export function setDetail(detail) {
-  const exploring = state.destination === 'explore';
-  if (exploring && state.atlas && detail !== 'countries') return;
-  const { focus } = state;
-  const stale = exploring && focus && !isBoxFocus(focus) && focus.detail !== detail;
-  set({ detail, selection: null, ...(stale ? { focus: null } : {}) });
 }
 
 // --- area of focus ---------------------------------------------------------
@@ -470,49 +392,17 @@ export function useStore(selector = (s) => s) {
   return useSyncExternalStore(subscribe, snapshot, snapshot);
 }
 
-// --- named local projects ---------------------------------------------------
-export function getProjects() { return readProjects(); }
-export function getProjectId() { return projectId; }
-export function saveProject(name = projectName) {
-  projectName = name.trim() || 'Untitled project';
-  clearTimeout(persistTimer); persistTimer = null;
-  const saved = persist();
-  state = { ...state };
-  listeners.forEach((listener) => listener());
-  return saved;
-}
-export function createProject(name = 'Untitled project', duplicate = false) {
-  if (!saveProject()) return false;
-  projectId = newProjectId(); projectName = name.trim() || 'Untitled project';
-  if (!duplicate) state = { ...defaults, destination: 'create', theme: state.theme, themePreference: state.themePreference, onboarded: true, webglOk: state.webglOk, view: state.webglOk ? 'globe' : 'map' };
-  else state = { ...state, viewOnly: false, staticTimeline: false };
-  past = []; future = []; sceneHistory = {};
-  return saveProject();
-}
-export function openProject(id) {
-  if (id === projectId) return true;
-  if (!saveProject()) return false;
-  const record = readProjects().find((row) => row.id === id);
-  if (!record || !readProject(id)) return false;
-  selectProject(id); projectId = id; projectName = record.name;
-  const webglOk = state.webglOk;
-  state = { ...restore(), webglOk };
-  if (!webglOk) state.view = 'map';
-  past = []; future = []; sceneHistory = {};
-  listeners.forEach((listener) => listener());
-  return true;
-}
-export function deleteProject(id) {
-  const webglOk = state.webglOk;
-  removeProject(id);
-  if (id === projectId) {
-    const next = readProjects()[0];
-    if (next) { selectProject(next.id); projectId = next.id; projectName = next.name; state = restore(); }
-    else { projectId = newProjectId(); projectName = 'Untitled project'; state = { ...defaults, onboarded: true }; saveProject(); }
-    state = { ...state, webglOk, view: webglOk ? state.view : 'map' };
-    past = []; future = []; sceneHistory = {};
-  }
-  state = { ...state }; listeners.forEach((listener) => listener());
-}
+// --- detail level ----------------------------------------------------------
 
-if (migratingLegacy) persist();
+/**
+ * Switch between countries and subdivisions. In Explore a region focus is only
+ * the trace of a selection, so it leaves with it; Create keeps a focus that was
+ * set on purpose. An indicator has no subdivision values to show.
+ */
+export function setDetail(detail) {
+  const exploring = state.destination === 'explore';
+  if (exploring && state.atlas && detail !== 'countries') return;
+  const { focus } = state;
+  const stale = exploring && focus && !isBoxFocus(focus) && focus.detail !== detail;
+  set({ detail, selection: null, ...(stale ? { focus: null } : {}) });
+}

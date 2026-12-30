@@ -16,8 +16,9 @@ export const META_FIELDS = [
   ['author', 'Author', 'Your name']
 ];
 
-function MetaFields({ meta, setMeta }) {
-  return META_FIELDS.map(([key, label, placeholder]) => (
+/** A map that has a name of its own is titled by it. */
+function MetaFields({ meta, setMeta, named }) {
+  return META_FIELDS.filter(([key]) => !(named && key === 'title')).map(([key, label, placeholder]) => (
     <label className="control-label" key={key}>{label}
       <input
         value={meta?.[key] || ''}
@@ -30,7 +31,7 @@ function MetaFields({ meta, setMeta }) {
 
 export function SharePanel({
   onCopyLink, sharing = false, onSaveHTML, savingHTML = false, onExport, onCancelExport, onExportJSON, onExportCSV, exporting, progress, options, setOptions,
-  urlExportEnabled = true, timeline, view, readOnly, shareOptions, setShareOptions, meta, setMeta, credits = [], hasFocus = false, pixelExport = false, children
+  urlExportEnabled = true, timeline, view, readOnly, shareOptions, setShareOptions, meta, setMeta, named = false, credits = [], hasFocus = false, pixelExport = false, children
 }) {
   const timed = hasTimeline(timeline);
   const update = (patch) => setOptions({ ...options, ...patch });
@@ -68,7 +69,7 @@ export function SharePanel({
             <div className="dim small">
               Optional banner details.
             </div>
-            <MetaFields meta={meta} setMeta={setMeta} />
+            <MetaFields meta={meta} setMeta={setMeta} named={named} />
             <p className="callout small">
               View-only hides the editing controls but does not protect the data: anyone can
               extract it from the shared map. Do not share anything confidential this way.
@@ -87,8 +88,8 @@ export function SharePanel({
           send it to can explore the map and switch views, but not edit it. They can extract its data.
         </div>
         {!readOnly && <details>
-          <summary>Title and details</summary>
-          <div className="share-meta"><MetaFields meta={meta} setMeta={setMeta} /></div>
+          <summary>{named ? 'Details' : 'Title and details'}</summary>
+          <div className="share-meta"><MetaFields meta={meta} setMeta={setMeta} named={named} /></div>
         </details>}
       </div>}
 
@@ -164,7 +165,7 @@ export function SharePanel({
         <label className="check"><input type="checkbox" checked={!!options.includeMeta}
           onChange={(event) => update({ includeMeta: event.target.checked })} />Include title and source</label>
         {options.includeMeta && !readOnly && !shareOptions?.viewOnly && <div className="share-meta">
-          <label className="control-label">Title<input value={meta?.title || ''} onChange={(event) => setMeta({ ...(meta || {}), title: event.target.value })} /></label>
+          {!named && <label className="control-label">Title<input value={meta?.title || ''} onChange={(event) => setMeta({ ...(meta || {}), title: event.target.value })} /></label>}
           <label className="control-label">Source<input value={meta?.source || ''} onChange={(event) => setMeta({ ...(meta || {}), source: event.target.value })} /></label>
         </div>}
         {hasFocus && <label className="check" title="Leave the focused area's outline and dimming out of the image">
@@ -199,9 +200,9 @@ export function SharePanel({
 
       <div className="panel-section">
         <h3>Data files</h3>
-        <button className="btn wide" onClick={onExportJSON}>Download JSON project</button>
+        <button className="btn wide" onClick={onExportJSON}>Download project file</button>
         <button className="btn wide" onClick={onExportCSV}>{timed ? 'Download observation CSV' : 'Download CSV values'}</button>
-        <div className="dim small">JSON reopens as an editable project. CSV is for analysis.</div>
+        <div className="dim small">A project file opens here again as a map you can edit. CSV is for analysis.</div>
       </div>
 
       {!!credits.length && <details className="panel-section">

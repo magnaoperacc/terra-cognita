@@ -120,7 +120,7 @@ export default function McpDocs({ path }) {
               the chat.
             </p>
             <p>
-              Historical borders for a country timeline are an app setting in Create. The MCP
+              Historical borders for a country timeline are a setting in the app. The MCP
               has no parameter for that option, and maps it makes use present-day geography.
             </p>
             <p>
@@ -403,7 +403,7 @@ npx wrangler dev`}</pre>
               ['rotation', 'number', '0', 'Globe turns per minute. From 0 to 60. 0.6 is gentle.'],
               ['author', 'string', 'Made with an AI assistant', 'Shown above the map. At most 200 characters.'],
               ['date', 'string', 'none', 'Shown above the map, such as 2026-12-30. At most 50 characters.'],
-              ['editable', 'boolean', 'false', 'true: the link opens as a project anyone can edit. Default is view-only, with a button to make an editable copy.'],
+              ['editable', 'boolean', 'false', 'true: the link opens as a map anyone can edit. Default is view-only, with a button to make an editable copy.'],
               ['projection', 'naturalEarth, robinson, winkel3, mercator, equirectangular, vanDerGrinten', 'naturalEarth', '2D projection.'],
               ['view', 'map or globe', 'map', 'Flat map or 3D globe. Two maps side by side need the flat map.'],
               ['focus', 'string', 'none', 'One place to frame and highlight. Maps of one country’s subdivisions are framed already. "none" turns that off.'],
@@ -474,7 +474,7 @@ npx wrangler dev`}</pre>
             </p>
             <ParamTable rows={[
               ['map', 'string', 'required', 'The link of the map, or its id.'],
-              ['format', 'png, jpeg, gif, webm, pixel, html, csv, json', 'required', 'png or jpeg image; gif or webm animation of a timeline; pixel, a flat-colored world without data; html, the interactive map in one file; csv, the data; json, a project the app can import.'],
+              ['format', 'png, jpeg, gif, webm, pixel, html, csv, json', 'required', 'png or jpeg image; gif or webm animation of a timeline; pixel, a flat-colored world without data; html, the interactive map in one file; csv, the data; json, a project file the app can open.'],
               ['size', 'integer 1 to 3', '2', 'For png and jpeg. 1 screen, 2 print, 3 poster.'],
               ['legend', 'boolean', 'true', 'Draw the legend.'],
               ['year_label', 'boolean', 'true', 'Write the year on the file.'],

@@ -2,7 +2,6 @@ import { bordersAvailable } from './borders/model.js';
 import { normalizeDataset } from './datasets.js';
 
 export const DESTINATIONS = ['explore', 'create'];
-export const DESTINATION_PANELS = { explore: 'explore', create: 'data' };
 
 /** Legacy documents have no destination. Their visible scene decides migration. */
 export function destinationFor(state) {
@@ -19,8 +18,7 @@ export function hasUserContent(scene) {
 /** Historical borders are an option of the user's own country timelines, nowhere else. */
 export const showsBorders = ({ destination, detail, timeline }) => destination === 'create' && !!timeline?.borders && bordersAvailable(timeline, detail);
 
-// These are contexts inside the existing document, using the same renderers,
-// importers and timeline. Camera, projection, theme and layers remain global.
+// What belonged to one context when a project held several (see `worlds/migrate.js`).
 export const SCENE_KEYS = ['data', 'timeline', 'choropleth', 'points', 'derived', 'sources', 'shareMeta', 'detail', 'frameIndex', 'selection', 'focus', 'atlas'];
 export const sceneSlice = state => Object.fromEntries(SCENE_KEYS.map(key => [key, state[key]]));
 

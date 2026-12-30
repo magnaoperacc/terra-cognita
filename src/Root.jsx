@@ -1,4 +1,4 @@
-import App from './App.jsx';
+import Workspace from './worlds/Workspace.jsx';
 import Home from './site/Home.jsx';
 import About from './site/About.jsx';
 import Support from './site/Support.jsx';
@@ -21,5 +21,5 @@ export default function Root() {
   // carry the same switch and need the same treatment.
   useThemeSync();
   usePageKind(Page ? 'site' : 'app');
-  return Page ? <Page path={path} /> : <App />;
+  return Page ? <Page path={path} /> : <Workspace />;
 }

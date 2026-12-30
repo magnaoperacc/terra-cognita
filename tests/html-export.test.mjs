@@ -62,7 +62,9 @@ globalThis.localStorage = {
 };
 const store = await import('../src/store.js');
 store.commit({ data: { USA: { color: '#fff' } } });
-store.saveProject('x');
+store.set({ themePreference: 'dark' });
+const session = await import('../src/worlds/session.js');
+session.saveNow();
 assert.deepEqual(touched, []);
-assert.deepEqual(store.getProjects(), []);
+assert.equal(globalThis.indexedDB, undefined, 'and has nowhere else to look');
 console.log('PASS exported maps never touch browser storage');

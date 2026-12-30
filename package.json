@@ -9,7 +9,7 @@
     "build:offline": "vite build --mode offline && node scripts/build-offline.mjs",
     "prepare:geography": "node scripts/prepare-geography.mjs",
     "verify:offline": "node scripts/verify-offline.mjs",
-    "test": "npm run test:atlas && npm run test:admin && node tests/pixel-map.test.mjs && node tests/choropleth.test.mjs && node tests/timeline.test.mjs && node tests/borders.test.mjs && node tests/labels.test.mjs && node tests/focus.test.mjs && node tests/hero.test.mjs && node tests/geography.test.mjs && node tests/globe-geometry.test.mjs && node tests/parsers.test.mjs && node tests/region-names.test.mjs && node tests/mcp.test.mjs && node tests/mcp-parity.test.mjs && node tests/store.test.mjs && node tests/share.test.mjs && node tests/saved-maps.test.mjs && node tests/limits.test.mjs && node tests/view-only.test.mjs && node tests/subnational.test.mjs && node tests/html-export.test.mjs && node tests/seam.test.mjs && node tests/pick.test.mjs",
+    "test": "npm run test:atlas && npm run test:admin && node tests/pixel-map.test.mjs && node tests/choropleth.test.mjs && node tests/timeline.test.mjs && node tests/borders.test.mjs && node tests/labels.test.mjs && node tests/focus.test.mjs && node tests/hero.test.mjs && node tests/geography.test.mjs && node tests/globe-geometry.test.mjs && node tests/parsers.test.mjs && node tests/region-names.test.mjs && node tests/mcp.test.mjs && node tests/mcp-parity.test.mjs && node tests/store.test.mjs && node tests/worlds.test.mjs && node tests/worlds-migrate.test.mjs && node tests/share.test.mjs && node tests/saved-maps.test.mjs && node tests/limits.test.mjs && node tests/view-only.test.mjs && node tests/subnational.test.mjs && node tests/html-export.test.mjs && node tests/seam.test.mjs && node tests/pick.test.mjs",
     "preview": "vite preview",
     "prepare:hero": "node scripts/prepare-hero-land.mjs",
     "lint": "eslint .",
@@ -17,7 +17,8 @@
     "test:admin": "node --test tests/admin.test.mjs && node tests/feature-flags.test.mjs",
     "test:atlas": "node tests/search-select.test.mjs && node tests/world-bank.test.mjs && node tests/workspace.test.mjs && node tests/country-insights.test.mjs",
     "prepare:world-bank": "node scripts/prepare-world-bank.mjs",
-    "verify:world-bank": "node scripts/verify-world-bank.mjs"
+    "verify:world-bank": "node scripts/verify-world-bank.mjs",
+    "test:browser": "npm run build && node tests/worlds.browser.mjs"
   },
   "dependencies": {
     "@cloudflare/puppeteer": "^3.0.0",
@@ -46,6 +47,7 @@
     "@vitejs/plugin-react": "^4.3.4",
     "eslint": "^9.39.5",
     "eslint-plugin-react-hooks": "^5.2.0",
+    "fake-indexeddb": "^6.2.9",
     "polygon-clipping": "^0.15.7",
     "topojson-server": "^3.0.1",
     "topojson-simplify": "^3.0.3",

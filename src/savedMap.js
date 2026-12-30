@@ -16,9 +16,9 @@ export async function loadSavedMap(id) {
 }
 
 const REASONS = {
-  413: 'the map is too large for a link. Download the JSON project and send that instead',
+  413: 'the map is too large for a link. Download the project file and send that instead',
   429: 'too many links were made in the last minute. Wait a minute, then try again',
-  507: 'no more links can be saved today. Try again tomorrow, or download the JSON project and send that instead'
+  507: 'no more links can be saved today. Try again tomorrow, or download the project file and send that instead'
 };
 
 // Copying the same map again gives the same link instead of saving it twice.
@@ -32,7 +32,7 @@ export async function createShareLink(state, options) {
   try { response = await fetch('/api/maps', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: encoded }); }
   catch { throw new Error('check your connection and try again'); }
   const id = response.status === 201 && (await response.json()).id;
-  if (!id) throw new Error(REASONS[response.status] || 'the map could not be saved. Try again in a moment, or download the JSON project');
+  if (!id) throw new Error(REASONS[response.status] || 'the map could not be saved. Try again in a moment, or download the project file');
   last = { state: encoded, url: `${location.origin}/app#m=${id}` };
   return last.url;
 }
