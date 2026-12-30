@@ -14,7 +14,8 @@ export const ROUTES = {
   '/': 'home',
   '/app': 'workspace',
   '/about': 'about',
-  '/support': 'support'
+  '/support': 'support',
+  '/docs/mcp': 'mcp-docs'
 };
 
 /**
@@ -49,6 +50,8 @@ export function navigate(path) {
   history.pushState(null, '', `${path}${location.search.replace(/[?&]p=[^&]*/, '')}${hash}`);
   current = readPath();
   listeners.forEach((fn) => fn());
+  // A path change is a new page. Hash links on the same page keep their own scroll.
+  if (typeof window !== 'undefined') window.scrollTo(0, 0);
 }
 
 export function usePath() {

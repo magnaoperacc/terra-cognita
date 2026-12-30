@@ -341,16 +341,21 @@ CHN,14687744000000,17820460000000,17881782000000`}</pre>
 
           <Section id="ai" title="Making maps with an AI assistant">
             <p>
-              Claude, and other AI assistants that support MCP connectors, can make Terra Cognita
-              maps for you. Add a custom connector with this address, then ask for a map:
+              Claude, ChatGPT, and other AI assistants that support MCP connectors can make Terra
+              Cognita maps for you. Add a custom connector with this address, then ask for a map:
             </p>
             <p><code>https://terracognita.magnaopera.cc/mcp</code></p>
             <p>
-              No account or key is needed. The assistant can map data you give it, or the World Bank
-              measures in <strong>Explore</strong>, and can set anything you could set in the app:
-              colors, labels, timelines, calculated fields, comparisons, layers, the globe and an area
-              of focus. It can also look up a country&rsquo;s guide and check which place names Terra
-              Cognita recognizes.
+              No account or key is needed. Setup for Claude, Claude Code, Cursor, VS Code, Gemini,
+              and other clients, plus a reference for every tool, is on
+              the <SiteLink to="/docs/mcp">MCP documentation</SiteLink> page.
+            </p>
+            <p>
+              The assistant can map data you give it, or the World Bank
+              measures in <strong>Explore</strong>, and can set colors, labels, timelines, calculated
+              fields, comparisons, layers, the globe and an area of focus. Historical borders stay
+              an app setting. It can also look up a country&rsquo;s guide and check which place names
+              Terra Cognita recognizes.
             </p>
             <h3>Seeing the map</h3>
             <p>
@@ -391,7 +396,8 @@ CHN,14687744000000,17820460000000,17881782000000`}</pre>
             <p>
               If you cannot see that option, your ChatGPT plan or workspace may not allow custom MCP
               servers. OpenAI decides this and changes the steps from time to time, so check <a href="https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt" target="_blank" rel="noopener noreferrer">OpenAI&rsquo;s
-              guide</a>.
+              guide</a>. Other clients are covered on
+              the <SiteLink to="/docs/mcp">MCP documentation</SiteLink> page.
             </p>
             <h3>Before you use the map</h3>
             <p>
