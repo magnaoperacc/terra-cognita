@@ -23,6 +23,7 @@ What changed in Terra Cognita and the Terra Cognita MCP, newest first. Dates are
 - **New map** starts from your own data, a blank map or an example.
 - **Save as a map** keeps a World Bank map from Explore.
 - The Support page now explains how to connect ChatGPT to the Terra Cognita MCP, and why pasting the address into a chat does not work.
+- Timelines you import have a **Historical borders** option, off by default, that draws each year from 1900 with the borders of that year.
 
 ### Changed
 

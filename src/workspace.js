@@ -1,3 +1,4 @@
+import { bordersAvailable } from './borders/model.js';
 import { normalizeDataset } from './datasets.js';
 
 export const DESTINATIONS = ['explore', 'create'];
@@ -13,6 +14,9 @@ export function hasUserContent(scene) {
   return Object.keys(scene?.data || {}).length > 0 || scene?.timeline?.years?.length > 0
     || Object.keys(scene?.timeline?.series || {}).length > 0 || scene?.points?.length > 0;
 }
+
+/** Historical borders are an option of the user's own country timelines, nowhere else. */
+export const showsBorders = ({ destination, detail, timeline }) => destination === 'create' && !!timeline?.borders && bordersAvailable(timeline, detail);
 
 // What belonged to one context when a project held several (see `worlds/migrate.js`).
 export const SCENE_KEYS = ['data', 'timeline', 'choropleth', 'points', 'derived', 'sources', 'shareMeta', 'detail', 'frameIndex', 'selection', 'focus', 'atlas'];

@@ -3,7 +3,7 @@ import { exportPixelPNG } from './pixelPng.js';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import MapView, { PROJECTIONS } from './MapView.jsx';
 import { useStore, set, undo, redo, getState, commit, setFocus, setDetail, clearFocus, clearSelection, putSeries } from './store.js';
-import { loadData, loadRegions, loadRaw, labelPoint, regionCentroid } from './geo.js';
+import { loadData, loadLand, loadRegions, loadRaw, labelPoint, regionCentroid } from './geo.js';
 import { clampIndex, hasTimeline, timelineExtent, timelineFrame, yearAt } from './timeline.js';
 import { codesTemplateCSV, csvToData, csvToTimeline, dataToCSV, isTimelineCSV, timelineTemplateCSV, mergeDataPatch, parseCSV } from './parsers.js';
 import { sanitizePayload } from './share.js';
@@ -26,8 +26,15 @@ import { frameLabels, placeLabels } from './labels.js';
 import logoMarkLight from './assets/logo-mark-light.svg';
 import logoMarkDark from './assets/logo-mark-dark.svg';
 
+import { showsBorders } from './workspace.js';
+import { hasData, loadBorders } from './borders/frames.js';
+import { BORDERS_CREDIT, bordersAvailable } from './borders/model.js';
+import { formerStates } from './borders/former.js';
+import formerStateNames from './borders/former-states.json';
+import { BordersCredit } from './ui/timeline/TimelinePanel.jsx';
 import { HelpLink } from './ui/common/HelpLink.jsx';
 import { CountryExplorer, ExplorerCountryDetail } from './ui/panels/CountryExplorer.jsx';
+import { creditLines } from './provenance.js';
 import { sourceCredits, observationCSV } from './worldBank.js';
 import { useFeatureFlags, refreshFeatureFlags } from './features.js';
 import { APP } from './worlds/app.js';
@@ -41,6 +48,9 @@ const GlobeView = lazy(() => import('./GlobeView.jsx'));
 // Sheets that open over the right of the stage, on either destination.
 const UTILITY_PANELS = ['view', 'export'];
 
+const formerState = formerStates(formerStateNames);
+const regionPoint = (region) => region.point || labelPoint(region.feature);
+
 /**
  * The map screen, for whatever is open in the store: a map of the visitor's own,
  * present-day Earth, or someone else's view-only map. `Workspace` mounts a new
@@ -53,7 +63,23 @@ export default function App({ file = null, message = '', problem = '', fellBack 
   useEffect(() => {
     if (s.webglOk && s.view === 'globe') setGlobeMounted(true);
   }, [s.webglOk, s.view]);
-  const [regions, setRegions] = useState([]);
+  const [landRegions, setLandRegions] = useState([]);
+  // The timeline is not a second colouring path: the active year is folded into
+  // the ordinary region data and everything downstream is unchanged.
+  const frameData = useMemo(
+    () => timelineFrame(s.data, s.timeline, s.frameIndex, s.derived),
+    [s.data, s.timeline, s.frameIndex, s.derived]
+  );
+  // With historical borders on, everything that reads or paints "the regions"
+  // sees the year's states instead of present-day countries.
+  const historical = showsBorders(s);
+  const [borders, setBorders] = useState(null);
+  const bordersFrame = useMemo(
+    () => (historical && borders && landRegions.length ? borders.frame(yearAt(s.timeline, s.frameIndex), landRegions, hasData(frameData)) : null),
+    [historical, borders, landRegions, s.timeline, s.frameIndex, frameData]
+  );
+  const land = borders?.land || null;
+  const regions = bordersFrame?.regions || landRegions;
   // Views the file arrives already pointed at, where fitting the focus must not
   // move them again.
   const framedViews = useRef(new Set(exportedMap && s.focus ? Object.keys(exportedMap.views || {}).filter((view) => exportedMap.views[view]) : []));
@@ -139,12 +165,21 @@ export default function App({ file = null, message = '', problem = '', fellBack 
     let dead = false;
     setLoading(true);
     setLoadError('');
-    setRegions([]);
+    setLandRegions([]);
     loadRegions(s.detail)
-      .then((r) => { if (!dead) { setRegions(r); setLoading(false); } })
+      .then((r) => { if (!dead) { setLandRegions(r); setLoading(false); } })
       .catch((e) => { if (!dead) { setLoading(false); setLoadError(`Failed to load map data: ${e.message}`); say(`Failed to load map data: ${e.message}`); } });
     return () => { dead = true; };
   }, [s.detail, say, loadAttempt]);
+
+  useEffect(() => {
+    if (!historical || borders) return undefined;
+    let dead = false;
+    Promise.all([loadBorders(), loadLand()])
+      .then(([loaded, outline]) => { if (!dead) setBorders({ ...loaded, land: outline }); })
+      .catch((e) => { if (!dead) setLoadError(`Failed to load historical borders: ${e.message}`); });
+    return () => { dead = true; };
+  }, [historical, borders, loadAttempt]);
 
   useEffect(() => {
     if (s.layers.rivers && !rivers) loadRaw('rivers').then(setRivers).catch(() => say('Failed to load rivers layer.'));
@@ -186,16 +221,10 @@ export default function App({ file = null, message = '', problem = '', fellBack 
   // area, every region whose label point falls inside it — computed once per
   // box rather than per repaint.
   const isFocused = useMemo(
-    () => focusMembership(focusBox || focused, regions, (r) => labelPoint(r.feature)),
+    () => focusMembership(focusBox || focused, regions, regionPoint),
     [focusBox, focused, regions]
   );
 
-  // The timeline is not a second colouring path: the active year is folded into
-  // the ordinary region data and everything downstream is unchanged.
-  const frameData = useMemo(
-    () => timelineFrame(s.data, s.timeline, s.frameIndex, s.derived),
-    [s.data, s.timeline, s.frameIndex, s.derived]
-  );
   // Locking the scale keeps the ramp fitted to every year at once, so a frame
   // change shows the data moving rather than the legend rescaling under it.
   const frameChoropleth = useMemo(() => {
@@ -230,7 +259,7 @@ export default function App({ file = null, message = '', problem = '', fellBack 
   }, [comparing, frameData, comparisonData]);
   const comparisonModelRef = useRef(comparisonModel);
   comparisonModelRef.current = comparisonModel;
-  const comparisonValueLabels = useMemo(() => comparing && s.timeline.showValues ? frameLabels(comparisonData, { ...s.choropleth, field: comparisonField }, regions, { compact: s.timeline.compactValues !== false, pointFor: region => labelPoint(region.feature) }) : [], [comparing, comparisonData, comparisonField, s.choropleth, s.timeline.showValues, s.timeline.compactValues, regions]);
+  const comparisonValueLabels = useMemo(() => comparing && s.timeline.showValues ? frameLabels(comparisonData, { ...s.choropleth, field: comparisonField }, regions, { compact: s.timeline.compactValues !== false, pointFor: regionPoint }) : [], [comparing, comparisonData, comparisonField, s.choropleth, s.timeline.showValues, s.timeline.compactValues, regions]);
   useEffect(() => {
     if (!comparing || !mapApi.current || !comparisonApi.current) return;
     let syncing = false;
@@ -315,7 +344,7 @@ export default function App({ file = null, message = '', problem = '', fellBack 
     if (!s.timeline.showValues) return [];
     return frameLabels(frameData, s.choropleth, regions, {
       compact: s.timeline.compactValues !== false,
-      pointFor: (region) => labelPoint(region.feature)
+      pointFor: regionPoint
     });
   }, [s.timeline.showValues, s.timeline.compactValues, frameData, regions, s.choropleth]);
 
@@ -371,9 +400,14 @@ export default function App({ file = null, message = '', problem = '', fellBack 
   // with the province dataset that is the difference between a repaint of
   // 4,599 paths per mouse move and none at all.
   const viewProps = useMemo(
-    () => ({ regions, rivers, lakes, onSelect, onHover, colorForRegion: focusColor, focusKey, focusBox }),
-    [regions, rivers, lakes, onSelect, onHover, focusColor, focusKey, focusBox]
+    () => ({ regions, frame: bordersFrame, land, landRegions, rivers, lakes, onSelect, onHover, colorForRegion: focusColor, focusKey, focusBox }),
+    [regions, bordersFrame, land, landRegions, rivers, lakes, onSelect, onHover, focusColor, focusKey, focusBox]
   );
+  // Both views stay mounted. While borders change, the hidden one keeps the
+  // year it last showed, so playback draws each year once and not twice.
+  const mapProps = useRef(viewProps), globeProps = useRef(viewProps);
+  if (!bordersFrame || s.view === 'map') mapProps.current = viewProps;
+  if (!bordersFrame || s.view === 'globe') globeProps.current = viewProps;
 
   const onSearchPick = (r) => {
     onSelect(r.key);
@@ -459,7 +493,9 @@ export default function App({ file = null, message = '', problem = '', fellBack 
   }, [regions, s.view]);
   useEffect(() => {
     const target = focusBox || focused;
-    if (!target) { fitToken.current = ''; return; }
+    // A focused country can be off the map for a while as borders change. It is
+    // the same focus when it returns, so the camera stays put.
+    if (!target) { if (!historical || !s.focus) fitToken.current = ''; return; }
     const token = `${focusBox ? `box:${focusBox.west},${focusBox.south},${focusBox.east},${focusBox.north}` : focused.key}|${s.view}`;
     if (fitToken.current === token) return;
     fitToken.current = token;
@@ -473,7 +509,7 @@ export default function App({ file = null, message = '', problem = '', fellBack 
     const frame = requestAnimationFrame(run);
     const timer = setTimeout(run, 60);
     return () => { cancelAnimationFrame(frame); clearTimeout(timer); };
-  }, [focused, focusBox, s.view, fitFocus]);
+  }, [focused, focusBox, s.view, fitFocus, historical, s.focus]);
 
   // --- share links -----------------------------------------------------------------
   const copyShareLink = async () => {
@@ -515,10 +551,10 @@ export default function App({ file = null, message = '', problem = '', fellBack 
   };
 
   // --- import / export ----------------------------------------------------------------
-  // `regions` is empty until the map data arrives, and matching a file against
+  // `landRegions` is empty until the map data arrives, and matching a file against
   // an empty list reports every row as unknown. So anything that needs the whole
   // list waits for it here; geo.js shares the one download.
-  const regionsFor = async (detail) => (detail === s.detail && regions.length ? regions : loadRegions(detail));
+  const regionsFor = async (detail) => (detail === s.detail && landRegions.length ? landRegions : loadRegions(detail));
 
   const missedNote = (missed) =>
     missed.length ? `, ${missed.length} not found (${missed.slice(0, 3).join(', ')}…)` : '';
@@ -534,9 +570,12 @@ export default function App({ file = null, message = '', problem = '', fellBack 
    * first; "Add" keeps everything. A file whose name matches an existing series
    * overwrites that one either way, since they are the same measure.
    */
-  const importTimelineCSV = (text, mode = 'add', source = { kind: 'paste', name: '' }, importRegions = regions) => {
-    const { label, years, values, matched, missed } = csvToTimeline(text, importRegions);
-    if (!matched) throw new Error('No region in the first column matched a code or name.');
+  const importTimelineCSV = (text, mode = 'add', source = { kind: 'paste', name: '' }, importRegions = landRegions) => {
+    let parsed = csvToTimeline(text, importRegions, formerState);
+    // Without a year these borders cover, a former state cannot be shown at all.
+    if (parsed.former.length && !bordersAvailable(parsed, getState().detail)) parsed = csvToTimeline(text, importRegions);
+    const { label, years, values, matched, missed, former } = parsed;
+    if (!matched && !former.length) throw new Error('No region in the first column matched a code or name.');
     const current = getState().timeline;
     const base = mode === 'replace' && current.series?.[current.label] && current.label !== label
       ? { ...current, series: Object.fromEntries(Object.entries(current.series).filter(([k]) => k !== current.label)) }
@@ -553,10 +592,11 @@ export default function App({ file = null, message = '', problem = '', fellBack 
     set({
       playing: false,
       frameIndex: 0,
-      sources: { ...getState().sources, series: { ...getState().sources.series, [label]: { ...source, matching: { matched, missed, years: years.length } } } }
+      sources: { ...getState().sources, series: { ...getState().sources.series, [label]: { ...source, matching: { matched, missed, years: years.length, ...(former.length ? { former } : {}) } } } }
     });
     setPanel('data');
-    say(`Timeline imported: ${matched} regions across ${years.length} years (${years[0]}–${years[years.length - 1]})${missedNote(missed)}.`);
+    say(`Timeline imported: ${matched} regions across ${years.length} years (${years[0]}–${years[years.length - 1]})${missedNote(missed)}.${former.length && !showsBorders(getState())
+      ? ` ${former.length} more need Historical borders, in the timeline (${former.slice(0, 3).join(', ')}).` : ''}`);
   };
 
   const onImportFile = async (file, mode = 'auto', confirmed = false) => {
@@ -622,7 +662,7 @@ export default function App({ file = null, message = '', problem = '', fellBack 
     commit({
       timeline: next
         ? { ...st.timeline, series, label: next, years: series[next].years, values: series[next].values }
-        : { ...st.timeline, series, years: [], values: {} }
+        : { ...st.timeline, series, years: [], values: {}, borders: undefined }
     });
     set({ sources, frameIndex: 0, playing: false });
     say(`Removed ${name}.`);
@@ -654,12 +694,12 @@ export default function App({ file = null, message = '', problem = '', fellBack 
   // A CSV that was dropped where no world was open starts this one.
   const startFile = useRef(file);
   useEffect(() => {
-    if (!startFile.current || !regions.length) return;
+    if (!startFile.current || !landRegions.length) return;
     const waiting = startFile.current;
     startFile.current = null;
     onImportFile(waiting, 'auto');
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [regions]);
+  }, [landRegions]);
 
   const exportCSV = () => { const st = getState(); download(`${fileSlug(worldName())}.csv`, hasTimeline(st.timeline) ? observationCSV(st) : dataToCSV(st.data, regions), 'text/csv'); };
 
@@ -701,7 +741,7 @@ export default function App({ file = null, message = '', problem = '', fellBack 
    * since there is no DOM node to measure for a year that is not on screen.
    */
   const labelMeasure = useRef(null);
-  const labelsForFrame = (index) => {
+  const labelsForFrame = (index, year) => {
     const st = getState();
     if (!st.timeline.showValues) return [];
     const api = activeApi();
@@ -712,9 +752,9 @@ export default function App({ file = null, message = '', problem = '', fellBack 
       labelMeasure.current = ctx;
     }
     const ctx = labelMeasure.current;
-    const rows = frameLabels(timelineFrame(st.data, st.timeline, index, st.derived), st.choropleth, regions, {
+    const rows = frameLabels(timelineFrame(st.data, st.timeline, index, st.derived), st.choropleth, year?.regions || regions, {
       compact: st.timeline.compactValues !== false,
-      pointFor: (region) => labelPoint(region.feature)
+      pointFor: regionPoint
     });
     const { width, height } = api.size();
     return placeLabels(rows, {
@@ -726,7 +766,18 @@ export default function App({ file = null, message = '', problem = '', fellBack 
     });
   };
 
-  const composeCurrentFrame = async ({ pixelRatio = 1, maxWidth, frameIndex, renderer, model: given, highlight = true, labels } = {}) => {
+  // The year's borders for a frame that is not on screen, or null with today's.
+  const bordersForFrame = (index) => {
+    if (!bordersFrame) return null;
+    const st = getState();
+    return borders.frame(yearAt(st.timeline, index), landRegions, hasData(timelineFrame(st.data, st.timeline, index, st.derived)));
+  };
+  const focusInFrame = (year) => (year
+    ? focusMembership(focusBox || resolveFocus(s.focus, new Map(year.regions.map((r) => [r.key, r])), s.detail), year.regions, regionPoint)
+    : focusRef.current);
+  const creditsFor = (sources, year) => [...sourceCredits(sources, year), ...(bordersFrame ? [BORDERS_CREDIT] : [])];
+
+  const composeCurrentFrame = async ({ year, pixelRatio = 1, maxWidth, frameIndex, renderer, model: given, highlight = true, labels } = {}) => {
     const st = getState();
     const model = given || colorModelRef.current;
     // The replay renderer is handed the wrapped colour function, not the raw
@@ -735,8 +786,8 @@ export default function App({ file = null, message = '', problem = '', fellBack 
     // the plain model and every region keeps its own colour.
     const source = renderer
       ? renderer.draw(highlight
-        ? dimOutsideFocus(model.color, focusRef.current, getMapPalette(st.theme, st.mapColors))
-        : model.color)
+        ? dimOutsideFocus(model.color, focusInFrame(year), getMapPalette(st.theme, st.mapColors))
+        : model.color, year || undefined)
       : await captureView(pixelRatio);
     const composed = composeFrame({
       source,
@@ -744,8 +795,8 @@ export default function App({ file = null, message = '', problem = '', fellBack 
       chrome: readChrome(),
       legend: exportOptions.legend ? model.legend : null,
       meta: exportOptions.includeMeta ? shownMeta() : null,
-      credits: sourceCredits(st.sources, yearAt(st.timeline, frameIndex ?? st.frameIndex)),
-      creditReserve: sourceCredits(st.sources, yearAt(st.timeline, frameIndex ?? st.frameIndex)),
+      credits: creditsFor(st.sources, yearAt(st.timeline, frameIndex ?? st.frameIndex)),
+      creditReserve: creditsFor(st.sources, yearAt(st.timeline, frameIndex ?? st.frameIndex)),
       caption: exportOptions.caption && hasTimeline(st.timeline)
         ? yearAt(st.timeline, frameIndex ?? st.frameIndex)
         : null,
@@ -810,7 +861,7 @@ export default function App({ file = null, message = '', problem = '', fellBack 
       ]);
       if (run.cancelled) return;
       const scene = api.pixelMapScene(options, { rivers: riverData, lakes: lakeData });
-      const blob = await exportPixelPNG(scene, options, { cancelled: () => run.cancelled,
+      const blob = await exportPixelPNG(scene, { ...options, credit: bordersFrame ? creditLines([BORDERS_CREDIT])[0] : '' }, { cancelled: () => run.cancelled,
         onProgress: ({done,total}) => setExporting(`Rendering pixel map… ${Math.round(done/total*100)}%`) });
       if (run.cancelled) return;
       deliver.current(`${fileSlug(worldName())}-pixel-${options.output}.png`, blob);
@@ -875,9 +926,10 @@ export default function App({ file = null, message = '', problem = '', fellBack 
               // because the user had switched away from it.
               if (i % 5 === 0) await new Promise((resolve) => setTimeout(resolve, 0));
               else await Promise.resolve();
+              const year = bordersForFrame(i);
               await writer.add(await composeCurrentFrame({
                 maxWidth: GIF_MAX_WIDTH, frameIndex: i, renderer: fast, model: modelForFrame(i, exportFields), highlight,
-                labels: labelsForFrame(i)
+                year, labels: labelsForFrame(i, year)
               }));
             } else {
               set({ frameIndex: i });
@@ -890,7 +942,7 @@ export default function App({ file = null, message = '', problem = '', fellBack 
               // Laid out after the camera has moved, so a spinning export puts
               // each number where its region actually is in that frame.
               await writer.add(await composeCurrentFrame({
-                maxWidth: GIF_MAX_WIDTH, frameIndex: i, highlight, labels: labelsForFrame(i)
+                maxWidth: GIF_MAX_WIDTH, frameIndex: i, highlight, labels: labelsForFrame(i, bordersForFrame(i))
               }));
             }
           }
@@ -930,7 +982,7 @@ export default function App({ file = null, message = '', problem = '', fellBack 
   useExportService({
     problem: problem || loadError,
     message: toast,
-    ready: () => !loading && regions.length > 0 && (!s.layers.lakes || !!lakes) && (!s.layers.rivers || !!rivers)
+    ready: () => !loading && regions.length > 0 && (!historical || !!bordersFrame) && (!s.layers.lakes || !!lakes) && (!s.layers.rivers || !!rivers)
       && !!(s.view === 'globe' ? globeApi.current : mapApi.current) && (!comparing || !!comparisonApi.current),
     fellBack: () => fellBack,
     timeline: s.timeline, settle, deliver, setOptions: setExportOptions,
@@ -1014,13 +1066,13 @@ export default function App({ file = null, message = '', problem = '', fellBack 
         {s.webglOk && globeMounted && (
           <div aria-hidden={s.view !== 'globe'} className={`view-layer ${s.view === 'globe' ? 'shown' : 'hidden'}`}>
             <Suspense fallback={<div role="status">Loading globe…</div>}>
-              <GlobeView {...viewProps} apiRef={globeApi} drawing={drawing && s.view === 'globe'} onDrawn={finishDrawing} />
+              <GlobeView {...globeProps.current} apiRef={globeApi} drawing={drawing && s.view === 'globe'} onDrawn={finishDrawing} />
             </Suspense>
             <ValueLabels apiRef={globeApi} labels={valueLabels} active={s.view === 'globe'} placementRef={labelPlacement} onHover={onHover} />
           </div>
         )}
         <div aria-hidden={s.view !== 'map'} className={`view-layer ${s.view === 'map' ? 'shown' : 'hidden'} ${comparing ? 'comparison-a' : ''}`}>
-          <MapView {...viewProps} active={s.view === 'map'} apiRef={mapApi} drawing={drawing && s.view === 'map'} onDrawn={finishDrawing} />
+          <MapView {...mapProps.current} active={s.view === 'map'} apiRef={mapApi} drawing={drawing && s.view === 'map'} onDrawn={finishDrawing} />
           <ValueLabels apiRef={mapApi} labels={valueLabels} active={s.view === 'map'} placementRef={labelPlacement} onHover={onHover} />
           {s.view === 'map' && (
             <div className="zoom-controls">
@@ -1040,7 +1092,7 @@ export default function App({ file = null, message = '', problem = '', fellBack 
         {comparing && <div className="comparison-caption comparison-caption-a">A · {s.timeline.label}</div>}
 
         {loadError && <div className="load-error" role="status">{loadError}<button onClick={() => setLoadAttempt(value => value + 1)}>Retry map data</button><button onClick={() => setLoadError('')}>Dismiss</button></div>}
-        {loading && <div className="loading" role="status">Loading map data…</div>}
+        {(loading || (historical && !borders && !loadError)) && <div className="loading" role="status">{loading ? 'Loading map data…' : 'Loading borders…'}</div>}
 
         {/* The top of the stage is the one edge nothing else claims: the legend
             owns the bottom-right, the zoom stack the bottom-left, and the
@@ -1100,7 +1152,7 @@ export default function App({ file = null, message = '', problem = '', fellBack 
               </div>}
             </>}
             {panel === 'export' && <SharePanel
-              credits={sourceCredits(s.sources, yearAt(s.timeline, s.frameIndex))}
+              credits={creditsFor(s.sources, yearAt(s.timeline, s.frameIndex))}
               urlExportEnabled={featureFlags.export_to_url && !isStandalone}
               onSaveHTML={exportedMap ? undefined : saveHTML}
               savingHTML={savingHTML}
@@ -1146,7 +1198,10 @@ export default function App({ file = null, message = '', problem = '', fellBack 
           onClose={hasTimeline(s.timeline) ? undefined : () => setPanel(null)}
           readOnly={s.viewOnly}
           curated={s.destination === 'explore'}
+          detail={s.detail}
+          credit={bordersFrame && BORDERS_CREDIT}
         /></div>}
+        {bordersFrame && !showTimeline && <BordersCredit className="borders-credit-alone" credit={BORDERS_CREDIT} />}
         {colorModel.active && <Legend legend={colorModel.legend} />}
       </main>
 
@@ -1157,7 +1212,7 @@ export default function App({ file = null, message = '', problem = '', fellBack 
       <Tooltip hover={hover} regionsByKey={regionsByKey} data={tooltipData} />
       <Toast msg={toast} />
       <SaveNotice onLoadNewer={onLoadNewer} onKeepCopy={() => onKeepCopy()} />
-      {csvPreview && <CSVPreview rows={csvPreview.rows} regions={csvPreview.regions || regions} onClose={() => setCSVPreview(null)} onConfirm={(text) => {
+      {csvPreview && <CSVPreview rows={csvPreview.rows} regions={csvPreview.regions || landRegions} formerState={getState().detail === 'countries' ? formerState : undefined} onClose={() => setCSVPreview(null)} onConfirm={(text) => {
         const { name, mode } = csvPreview;
         setCSVPreview(null);
         onImportFile({ name, text: async () => text }, mode, true);

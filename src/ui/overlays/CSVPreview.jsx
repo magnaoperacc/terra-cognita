@@ -1,21 +1,22 @@
 import { normalizePoints } from '../../points.js';
 import { useMemo, useState } from 'react';
-import { buildMatcher } from '../../parsers.js';
+import { buildMatcher, csvCell, isTimelineCSV } from '../../parsers.js';
 import { WorkPanel } from '../panels/WorkPanel.jsx';
 import { SearchSelect } from '../common/SearchSelect.jsx';
 
 const ROLES = [['region', 'Region key'], ['value', 'Value field'], ['color', 'Color'], ['ignore', 'Ignore'], ['latitude', 'Latitude'], ['longitude', 'Longitude']]
   .map(([value, label]) => ({ value, label }));
 
-export function CSVPreview({ rows, regions, onConfirm, onClose }) {
+export function CSVPreview({ rows, regions, formerState = () => null, onConfirm, onClose }) {
   const [mapping, setMapping] = useState(() => rows[0].map((header, index) =>
     /^(lat|latitude)$/i.test(header.trim()) ? 'latitude' : /^(lng|lon|longitude)$/i.test(header.trim()) ? 'longitude' : index === 0 ? 'region' : /^(color|colour|fill|hex)$/i.test(header.trim()) ? 'color' : 'value'));
   const keyColumn = mapping.indexOf('region');
   const pointMode = mapping.includes('latitude') && mapping.includes('longitude');
   const match = useMemo(() => buildMatcher(regions, rows.slice(1).map((row) => row[keyColumn])), [regions, rows, keyColumn]);
+  const timed = useMemo(() => isTimelineCSV(rows.slice(0, 2).map((row) => row.map(csvCell).join(',')).join('\n')), [rows]);
   const missed = rows.slice(1).filter((row) => pointMode
     ? !normalizePoints([{ lat: row[mapping.indexOf('latitude')], lng: row[mapping.indexOf('longitude')] }]).length
-    : !match(row[keyColumn] || '')).map((row) => row[keyColumn] || '(invalid coordinates)');
+    : !match(row[keyColumn] || '') && !(timed && formerState(row[keyColumn] || ''))).map((row) => row[keyColumn] || '(invalid coordinates)');
   const valid = (pointMode ? mapping.filter((role) => role === 'latitude').length === 1 && mapping.filter((role) => role === 'longitude').length === 1 : mapping.filter((role) => role === 'region').length === 1) && mapping.filter((role) => role === 'color').length <= 1;
   const confirm = () => {
     const columns = [...(keyColumn >= 0 ? [keyColumn] : []), ...mapping.map((role, index) => role !== 'ignore' && role !== 'region' ? index : -1).filter((index) => index >= 0)];

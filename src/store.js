@@ -133,7 +133,9 @@ export function normalizeTimeline(t) {
     secondsPerFrame: Number.isFinite(seconds) && seconds > 0 ? Math.min(60, seconds) : base.secondsPerFrame,
     lockScale: t.lockScale !== false,
     showValues: t.showValues === true,
-    compactValues: t.compactValues !== false
+    compactValues: t.compactValues !== false,
+    // Historical borders, written only when chosen.
+    ...(t.borders === true ? { borders: true } : {})
   };
 }
 

@@ -2,6 +2,7 @@
 // newly registered dataset working online but silently fetching under file://.
 
 export const DATA_FILES = {
+  borders: 'data/borders/since-1900.json',
   'country-profiles': 'data/countries/profiles.json',
   'world-bank-wdi': 'data/world-bank/wdi-snapshot.json',
   countries: 'data/ne_10m_admin_0_countries_dissolved.topo.json',

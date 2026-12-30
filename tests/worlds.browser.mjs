@@ -262,6 +262,28 @@ if (APP.pictures) Object.assign(checks, {
 });
 
 if (APP.slug === 'terra-cognita') Object.assign(checks, {
+  async 'historical borders are kept, shared and exported'() {
+    const { context, open } = await visitor();
+    const page = await open('#');
+    await page.getByRole('button', { name: /Start blank/ }).click(); await saved(page);
+    await drop(page, 'steel.csv', 'code,1950,2000\nUSA,5,6\nUSSR,3,\nRUS,,4\n', 'text/csv');
+    await page.getByRole('button', { name: 'Import data' }).click();
+    await page.getByText(/need Historical borders/).waitFor();
+    await page.getByLabel('Historical borders').check();
+    await page.getByRole('link', { name: /Cliopatria/ }).waitFor(); await page.waitForTimeout(1500); await saved(page);
+    await page.reload(); await page.getByRole('link', { name: /Cliopatria/ }).waitFor();
+    assert(await page.getByLabel('Historical borders').isChecked(), 'kept after a reload');
+    if (process.env.SHOTS) { await page.waitForTimeout(2000); await page.screenshot({ path: `${process.env.SHOTS}/${APP.slug}-borders.png` }); }
+    await page.locator('.work-nav-top').getByText('Export').click();
+    const download = page.waitForEvent('download', { timeout: 60000 });
+    await page.getByRole('button', { name: /interactive/i }).first().click();
+    const path = `${tmpdir()}/${APP.slug}-borders-check-${process.pid}.html`; await (await download).saveAs(path);
+    const viewer = await context.newPage(); viewer.on('pageerror', (error) => failures.push(`exported page: ${error.message}`));
+    await viewer.goto(`file://${path}`); await viewer.getByRole('link', { name: /Cliopatria/ }).waitFor();
+    rmSync(path);
+    links.borders = await encodeState({ data: {}, destination: 'create', view: 'map', detail: 'countries', sources: {}, choropleth: {}, layers: {}, mapColors: {}, timeline: { label: 'Steel', years: ['1950'], values: { USA: { 1950: '5' } }, series: { Steel: { years: ['1950'], values: { USA: { 1950: '5' } } } }, borders: true } }, { viewOnly: true });
+    await (await open('#m=borders')).getByRole('link', { name: /Cliopatria/ }).waitFor();
+  },
   async 'the server makes files of a link without keeping a map'() {
     links.file = await encodeState({ data: field(1), destination: 'create', view: 'map', detail: 'countries', sources: {}, choropleth: {}, layers: {}, mapColors: {} }, { meta: { title: 'To file' } });
     const { open } = await visitor();
