@@ -215,8 +215,11 @@ function isGenericHeader(text) {
  * Wide year CSV → timeline. Values stay raw strings so the choropleth's own
  * number parsing ("1.2M", "18%", "(3,200)") applies exactly as it does to
  * hand-entered fields.
+ *
+ * `formerState` gives a key to a state that is on no present-day map; `former`
+ * lists the rows it placed, which show only with historical borders.
  */
-export function csvToTimeline(text, regions, regionsForYear) {
+export function csvToTimeline(text, regions, formerState = () => null) {
   const rows = parseCSV(text);
   if (rows.length < 2) throw new Error('Timeline CSV needs a header row plus at least one region row.');
   const cells = yearCells(rows[0]);
@@ -226,28 +229,26 @@ export function csvToTimeline(text, regions, regionsForYear) {
   const ids = rows.slice(1).map((row) => row[0]);
   const match = buildMatcher(regions, ids);
   const years = cells.map((c) => c.year);
-  const matchers = regionsForYear ? new Map(years.map(year => [year, buildMatcher(regionsForYear(year), ids)])) : null;
   const values = {};
   let matched = 0;
-  const missed = [];
+  const missed = [], former = [];
   for (const row of rows.slice(1)) {
     const id = (row[0] || '').trim();
     if (!id) continue;
-    const key = match(id);
-    if (!key && !matchers) { missed.push(id); continue; }
+    const today = match(id), key = today || formerState(id);
+    if (!key) { missed.push(id); continue; }
     let any = false;
     for (const c of cells) {
       const v = (row[c.column] ?? '').trim();
       if (!v) continue;
-      const owner = matchers ? matchers.get(c.year)(id) : key;
-      if (!owner) { missed.push(`${id} (${c.year})`); continue; }
-      const byYear = values[owner] || (values[owner] = {});
+      const byYear = values[key] || (values[key] = {});
       byYear[c.year] = v;
       any = true;
     }
-    if (any) matched++;
+    if (!any) continue;
+    if (today) matched++; else former.push(id);
   }
-  return { label, years, values, matched, missed };
+  return { label, years, values, matched, missed, former };
 }
 
 // --- example / template CSVs --------------------------------------------------

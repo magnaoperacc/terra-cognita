@@ -10,13 +10,20 @@ import { clampIndex, coverageAt, hasTimeline, timelineExtent, yearAt } from '../
 
 
 
+import { BORDERS_FROM, BORDERS_TO, bordersAvailable } from '../../borders/model.js';
 import { useDismiss } from '../dismiss.js';
 import { DISMISS_LEVEL } from '../dismiss.js';
 
 
 // --- timeline -------------------------------------------------------------------
 
-export function TimelinePanel({ onPickCSV, onAddCSV, onDownloadTemplate, onClose, readOnly = false, curated = false }) {
+/** The credit the border source's license asks for, on screen while its borders are. */
+export function BordersCredit({ credit, className = '' }) {
+  return <a className={`borders-credit dim small ${className}`} href={credit.source_url} target="_blank" rel="noreferrer"
+    title={`${credit.attribution}. ${credit.license}`}>Borders: Cliopatria, modified · {credit.license}</a>;
+}
+
+export function TimelinePanel({ onPickCSV, onAddCSV, onDownloadTemplate, onClose, readOnly = false, curated = false, detail, credit = null }) {
   const { timeline, playing, frameIndex } = useStore((s) => s);
   const loaded = hasTimeline(timeline);
   const index = clampIndex(timeline, frameIndex);
@@ -151,7 +158,7 @@ export function TimelinePanel({ onPickCSV, onAddCSV, onDownloadTemplate, onClose
             // leaving the switcher pointing at nothing.
             updateTimeline(next
               ? { series, label: next, years: series[next].years, values: series[next].values }
-              : { series, years: [], values: {} });
+              : { series, years: [], values: {}, borders: undefined });
           }}>Clear</button>
         )}
         {onClose && <button className="icon-btn" onClick={onClose} title="Close timeline" aria-label="Close timeline">✕</button>}
@@ -197,6 +204,14 @@ export function TimelinePanel({ onPickCSV, onAddCSV, onDownloadTemplate, onClose
               onChange={(e) => updateTimeline({ lockScale: e.target.checked })} />
             Lock color scale
           </label>
+          {!curated && !readOnly && bordersAvailable(timeline, detail) && (
+            <label className="check" title={`Draw countries with each year's own borders, ${BORDERS_FROM} to ${BORDERS_TO}. Other years keep today's.`}>
+              <input type="checkbox" checked={!!timeline.borders}
+                onChange={(e) => updateTimeline({ borders: e.target.checked || undefined })} />
+              Historical borders
+            </label>
+          )}
+          {credit && <BordersCredit credit={credit} />}
         </> : <span className="dim">
           {readOnly
             ? 'This shared visualization has no timeline.'

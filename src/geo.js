@@ -1,7 +1,8 @@
-import { feature } from 'topojson-client';
+import { feature, merge } from 'topojson-client';
 import { geoArea, geoCentroid } from 'd3-geo';
 import { DATA_FILES, normalizeDataset } from './datasets.js';
 import { COUNTRY_ALIASES } from './regionNames.js';
+import { isPast } from './borders/former.js';
 
 // ---------------------------------------------------------------------------
 // Geometry loading + normalization into the internal region format:
@@ -114,6 +115,12 @@ export async function loadRegions(detail) {
   return toRegions(await loadRaw(id), id);
 }
 
+/** Present-day land as one geometry, with no country lines in it. */
+export async function loadLand() {
+  const topology = await loadData('countries');
+  return rewindFeature({ type: 'Feature', properties: {}, geometry: merge(topology, topology.objects.geography.geometries) }).geometry;
+}
+
 /** The country a subdivision belongs to, or null for a region that is a country. */
 export function parentCountry(region) {
   const p = region.feature?.properties;
@@ -184,7 +191,8 @@ export function regionCodes(region) {
     seen.add(text.toLowerCase());
     codes.push(text);
   }
-  return codes.length ? codes : [region.key];
+  // A former state has a key of the app's own and no code to show.
+  return codes.length ? codes : isPast(region.key) ? [] : [region.key];
 }
 
 /** Search regions by name / ISO / admin code. */

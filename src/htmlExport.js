@@ -1,4 +1,5 @@
 import { isBoxFocus } from './focus.js';
+import { showsBorders } from './workspace.js';
 import { decodeState, encodeState, gzip } from './share.js';
 
 // ---------------------------------------------------------------------------
@@ -38,8 +39,9 @@ export function dataLoaderScript(payloads) {
 }
 
 /** Only the detail level on screen travels; Explore also needs its country guides. */
-export function exportAssets({ detail, destination }) {
-  return [detail, 'rivers', 'lakes', ...(destination === 'explore' ? ['country-profiles', 'world-bank-wdi'] : [])];
+export function exportAssets(state) {
+  const { detail, destination } = state;
+  return [detail, 'rivers', 'lakes', ...(showsBorders(state) ? ['borders'] : []), ...(destination === 'explore' ? ['country-profiles', 'world-bank-wdi'] : [])];
 }
 
 const escapeHTML = (text) => text.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);

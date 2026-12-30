@@ -40,6 +40,8 @@ export async function exportPixelPNG(scene, options, { cancelled=()=>false, onPr
   const colors=[[0,0,0],...['land','water','borders'].map(key=>o[key].slice(1).match(/../g).map(h=>parseInt(h,16))),[0,0,0]];
   const palette=new Map(colors.slice(1).map((rgb,i)=>[(rgb[0]<<16)|(rgb[1]<<8)|rgb[2],i+1]));
   const chunks=pngHeader(width,height,colors);
+  // The picture has no room for words, so a credit its data requires goes in the file.
+  if(o.credit) chunks.push(pngChunk('iTXt',new TextEncoder().encode(`Copyright\0\0\0\0\0${o.credit}`)));
   const tileWidth=2048, stripHeight=128, pad=Math.max(1,Math.min(20,Math.round(Number(o.borderWidth)||1)))+1;
   let y=0;
   const stream=new ReadableStream({

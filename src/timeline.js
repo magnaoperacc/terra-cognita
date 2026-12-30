@@ -1,4 +1,5 @@
 import { parseNumeric } from './choropleth.js';
+import { isPast } from './borders/former.js';
 
 // ---------------------------------------------------------------------------
 // The timeline is one wide CSV: region code down the first column, year across
@@ -7,6 +8,9 @@ import { parseNumeric } from './choropleth.js';
 // choropleth control — ramp, scale, clamps, custom range, legend — applies to
 // it unchanged. Only the year being folded in differs between frames.
 // ---------------------------------------------------------------------------
+
+/** A series' rows, less those for former states unless historical borders are on to show them. */
+const rowsOf = (timeline, series = timeline) => Object.entries(series.values || {}).filter(([key]) => timeline.borders || !isPast(key));
 
 export function hasTimeline(timeline) {
   return !!timeline && Array.isArray(timeline.years) && timeline.years.length > 0;
@@ -33,7 +37,7 @@ export function timelineFrame(data, timeline, index, derived = []) {
   const year = yearAt(timeline, index);
   const label = timeline.label || 'Value';
   const merged = { ...data };
-  for (const [key, byYear] of Object.entries(timeline.values || {})) {
+  for (const [key, byYear] of rowsOf(timeline)) {
     const v = byYear?.[year];
     if (v == null || v === '') continue;
     const entry = merged[key] || {};
@@ -46,7 +50,7 @@ export function timelineFrame(data, timeline, index, derived = []) {
   for (const label of operands) {
     const series = timeline.series?.[label];
     if (!series || label === timeline.label) continue;
-    for (const [key, byYear] of Object.entries(series.values || {})) {
+    for (const [key, byYear] of rowsOf(timeline, series)) {
       const entry = merged[key] || {};
       const fields = (entry.fields || []).filter(field => field.k !== label);
       const value = byYear?.[year];
@@ -64,7 +68,7 @@ export function timelineFrame(data, timeline, index, derived = []) {
 export function timelineExtent(timeline) {
   if (!hasTimeline(timeline)) return null;
   let min = Infinity, max = -Infinity, count = 0;
-  for (const byYear of Object.values(timeline.values || {})) {
+  for (const [, byYear] of rowsOf(timeline)) {
     for (const year of timeline.years) {
       const n = parseNumeric(byYear?.[year]);
       if (n == null) continue;
@@ -81,7 +85,7 @@ export function coverageAt(timeline, index) {
   if (!hasTimeline(timeline)) return 0;
   const year = yearAt(timeline, index);
   let n = 0;
-  for (const byYear of Object.values(timeline.values || {})) {
+  for (const [, byYear] of rowsOf(timeline)) {
     const v = byYear?.[year];
     if (v != null && v !== '') n++;
   }
