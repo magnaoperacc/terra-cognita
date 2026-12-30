@@ -44,11 +44,17 @@ export async function fetchWorldBankMeasure(entry, countries, { fetcher = fetch,
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         return await response.json();
       } catch (error) {
-        if (attempt >= tries) throw new Error('The World Bank did not answer. Check your connection, or try again in a moment.', { cause: error });
+        if (attempt >= tries || error.message === 'HTTP 400') throw new Error('The World Bank did not answer. Check your connection, or try again in a moment.', { cause: error });
       }
     }
   };
-  const page = (n) => ask(worldBankUrl(entry, `&footnote=y&per_page=20000&page=${n}`));
+  // Some databases refuse a request for footnotes, so those go without.
+  let notes = '&footnote=y';
+  const page = (n) => ask(worldBankUrl(entry, `${notes}&per_page=20000&page=${n}`)).catch((error) => {
+    if (!notes || error.cause?.message !== 'HTTP 400') throw error;
+    notes = '';
+    return page(n);
+  });
   // The description is worth having, and the map is worth having without it.
   const [first, info] = await Promise.all([page(1), ask(`${WB_API}indicator/${encodeURIComponent(entry.id)}?source=${entry.sourceId}&format=json`).catch(() => null)]);
   const rows = [...(first?.[1] || [])];

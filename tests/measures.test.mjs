@@ -79,6 +79,13 @@ const preset = { destination: 'explore', detail: 'countries', timeline: { ...nor
 assert.ok(showsBorders(preset)); assert.ok(!showsBorders({ ...preset, timeline: normalizeTimeline(un) }));
 assert.equal(atlasDocument({ indicators: { a: un.source } }, { a: 'a', b: '', mode: 'single' }, preset.timeline, () => un).timeline.borders, true, 'the choice survives picking another measure');
 assert.equal(destinationFor({ sources: { series: { a: un.source } } }), 'explore');
+// --- databases that refuse footnotes ---------------------------------------------------------
+const requests = [], plain = await fetchWorldBankMeasure({ id: 'A9ii', name: 'Exports', sourceId: '30', source: 'Exporters', license: 'CC BY 4.0' }, [['FRA', 'FR', 'France']], { fetcher: async (url) => {
+  requests.push(url);
+  return url.includes('footnote=y') ? new Response('', { status: 400 }) : Response.json([{ pages: 1 }, [{ countryiso3code: 'FRA', country: { id: 'FR', value: 'France' }, date: '2010', value: 3 }]]);
+} });
+assert.equal(plain.values.FRA['2010'], 3); assert.equal(requests.filter((url) => url.includes('footnote=y')).length, 1, 'a refusal is not repeated');
+
 // --- a measure opens where most countries report --------------------------------------------
 assert.equal(openingYear({ years: ['2000', '2010', '2020'], values: { A: { 2000: 1, 2010: 1 }, B: { 2000: 1, 2010: 1 }, C: { 2000: 1, 2010: 1, 2020: 1 } } }), '2010');
 assert.equal(openingYear({ years: ['2000', '2020'], values: { A: { 2000: 1 }, B: { 2020: 1 } } }), '2020');

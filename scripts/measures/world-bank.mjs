@@ -4,7 +4,7 @@
 //   node scripts/measures/world-bank.mjs <folder for downloads>
 //
 // Asks for the latest figures of every measure, a few at a time, which takes
-// hours. Run it again with the same folder to pick up where it stopped. Run
+// up to an hour. Run it again with the same folder to pick up where it stopped. Run
 // united-nations.mjs with that folder first: its left-out list is merged in.
 import { readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
@@ -19,9 +19,9 @@ const QUARTERLY = 'Published by quarter or month, not by year', REGIONS = 'Figur
 // By database id. Read from each database's own list of dimensions and periods.
 const SKIP = { 20: QUARTERLY, 22: QUARTERLY, 23: QUARTERLY, 54: QUARTERLY, 5: REGIONS, 38: REGIONS, 41: REGIONS, 45: REGIONS, 50: REGIONS, 57: 'Old versions of World Development Indicators',
   67: CLASSED, 68: CLASSED, 71: CLASSED, 78: CLASSED, 79: CLASSED, 80: CLASSED, 81: CLASSED, 88: CLASSED, 91: CLASSED, 93: CLASSED };
-// These refuse the query for latest figures, so their whole series are read.
-const WHOLE = new Set(['86', '87', '92']);
-const REUSABLE = /^(Open|CC[ -]BY[ -]?4\.0|CC[ -]BY[ -]3\.0 IGO|CC0.*|Creative Commons Attribution 4\.0.*|Attribution 4\.0 International.*)$/i;
+// These refuse the query for latest figures, so their whole series are read. Any other that does is read whole after it refuses.
+const WHOLE = new Set(['82', '83', '86', '87', '92']);
+const REUSABLE = /^(Open|CC[ -]BY[ -]?4\.0|CC[ -]BY[ -]3\.0( IGO)?|CC0.*|Creative Commons Attribution 4\.0.*|Attribution 4\.0 International.*)$/i;
 const DEFAULT = 'CC BY 4.0 (World Bank default)';
 
 const list = downloader(join(folder, 'wb-list'), { timeout: 60000, tries: 2 });
@@ -40,18 +40,28 @@ const all = new Map();
 for (const one of pages.flatMap((page) => page[1])) if (!all.has(one.id) || one.source.id === '2') all.set(one.id, one);
 const databases = new Map([...all.values()].map((one) => [one.source.id, one.source.value.trim()]));
 
-const licenses = new Map();
-await pool([...databases.keys()].filter((id) => !SKIP[id]), 6, async (id) => {
-  for (let page = 1, last = 1; page <= last; page++) {
-    const answer = await list(`${API}sources/${id}/series/all/metadata?format=json&per_page=5000&page=${page}`).catch(() => null);
-    if (!answer?.source) { console.log(`No license details from ${databases.get(id)}; its default terms are used.`); break; }
-    last = answer.pages;
-    for (const variable of answer.source[0].concept[0].variable) {
-      const license = variable.metatype.find((one) => /^license_type$/i.test(one.id))?.value?.trim();
-      if (license) licenses.set(`${id}|${variable.id}`, license);
-    }
+// Some databases cannot give all their details at once, so those are asked for in parts.
+const licenses = new Map(), series = (id, which, page) => list(`${API}sources/${id}/series/${which}/metadata?format=json&per_page=5000&page=${page}`);
+const keep = (id, answer) => {
+  for (const variable of answer.source[0].concept[0].variable) {
+    const license = variable.metatype.find((one) => /^license_type$/i.test(one.id))?.value?.trim();
+    if (license) licenses.set(`${id}|${variable.id}`, license);
   }
-});
+};
+await pool([...databases.keys()].filter((id) => !SKIP[id]), 6, async (id) => {
+  const name = databases.get(id), first = await series(id, 'all', 1).catch(() => null);
+  if (first?.source) {
+    keep(id, first);
+    for (let page = 2; page <= first.pages; page++) keep(id, await series(id, 'all', page));
+    return;
+  }
+  const codes = [...all.values()].filter((one) => one.source.id === id).map((one) => one.id), parts = [];
+  for (let i = 0; i < codes.length; i += 40) parts.push(codes.slice(i, i + 40));
+  const answers = await pool(parts, 3, (part) => series(id, part.map(encodeURIComponent).join(';'), 1));
+  const missing = answers.filter((answer) => !answer?.source).length;
+  answers.filter((answer) => answer?.source).forEach((answer) => keep(id, answer));
+  if (missing) console.log(`No license details for ${missing} of ${parts.length} parts of ${name}; its default terms are used there.`);
+}).then((done) => { const bad = done.find((one) => one?.error); if (bad) throw new Error(`Licenses could not be read: ${bad.error.message || bad.error}`); });
 
 const wb = JSON.parse(await readFile(join(root, 'public/data/world-bank/wdi-snapshot.json'), 'utf8'));
 const mapped = new Set(wb.crosswalk.entries.map((entry) => entry.worldBankId));
@@ -65,7 +75,8 @@ for (const one of all.values()) if (SKIP[one.source.id]) {
   entry.measures++;
 }
 let failed = 0;
-const results = await pool(wanted, 8, (one) => latest(`${API}country/all/indicator/${encodeURIComponent(one.id)}?source=${one.source.id}&format=json&${WHOLE.has(one.source.id) ? 'per_page=20000' : 'mrnev=1&per_page=400'}`),
+const read = (one, whole) => latest(`${API}country/all/indicator/${encodeURIComponent(one.id)}?source=${one.source.id}&format=json&${whole ? 'per_page=20000' : 'mrnev=1&per_page=400'}`);
+const results = await pool(wanted, 8, async (one) => (WHOLE.has(one.source.id) ? read(one, true) : read(one, false).catch(() => read(one, true))),
   (done, total) => { if (done % 1000 === 0) console.log(`${done} of ${total}`); });
 wanted.forEach((one, i) => {
   const answer = results[i], name = one.name.replace(/\s+/g, ' ').trim(), out = (reason) => singly.push({ id: one.id, name, source: `World Bank: ${databases.get(one.source.id)}`, reason });

@@ -185,7 +185,7 @@ Runtime data is in `public/data/`:
 - `ne_50m_rivers_lake_centerlines.topo.json`: rivers.
 - `ne_10m_lakes_ranked.topo.json`: Natural Earth lake polygons ranked by spherical area.
 - `borders/since-1900.json`: historical borders, written from a checkout of [Terra Historica](https://github.com/magnaoperacc/terra-historica) by `node scripts/prepare-borders.mjs ../terra-historica`. Its terms are in [DATA-LICENSES.md](DATA-LICENSES.md).
-- `measures/`: the list of World Bank measures (`world-bank.json`), the UN measures with their figures (`un.json`, `un/`), and what was left out and why (`left-out.json`). Refresh with `node scripts/measures/united-nations.mjs FOLDER`, then `node scripts/measures/world-bank.mjs FOLDER`. Each takes hours the first time and resumes from FOLDER. The app reads World Bank figures from `api.worldbank.org` when a measure is chosen, except the four in `world-bank/`.
+- `measures/`: the list of World Bank measures (`world-bank.json`), the UN measures with their figures (`un.json`, `un/`), and what was left out and why (`left-out.json`). Refresh with `node scripts/measures/united-nations.mjs FOLDER`, then `node scripts/measures/world-bank.mjs FOLDER`. Each takes up to an hour the first time and resumes from FOLDER. The app reads World Bank figures from `api.worldbank.org` when a measure is chosen, except the four in `world-bank/`.
 
 Build-only source files live in `data/source/`. The preparation script uses shared TopoJSON arcs and a common one-millionth-degree quantization grid so borders and layers stay aligned. Recheck microstates and arc sharing when changing this grid.
 
