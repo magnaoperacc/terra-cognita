@@ -2,6 +2,16 @@
 
 What changed in Terra Cognita and the Terra Suite MCP, newest first. The Terra Suite MCP was called the Terra Cognita MCP until December 30, 2026. Dates are Las Vegas time. Entries before December 28, 2026 were written afterwards from the project's commit history.
 
+## December 31, 2026
+
+### Added
+
+- Each public page has its own title, description and address for search results and shared links, and its text can be read before the app loads. There is a sitemap and a robots.txt.
+
+### Fixed
+
+- An address that does not exist now says so to search engines. It still opens the app.
+
 ## December 30, 2026
 
 ### Added
