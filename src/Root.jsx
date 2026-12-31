@@ -1,12 +1,7 @@
 import Workspace from './worlds/Workspace.jsx';
-import Home from './site/Home.jsx';
-import About from './site/About.jsx';
-import Support from './site/Support.jsx';
-import McpDocs from './site/McpDocs.jsx';
+import { PAGES } from './site/pages.js';
 import { usePath } from './router.js';
 import { usePageKind, useThemeSync } from './theme.js';
-
-const PAGES = { '/': Home, '/about': About, '/support': Support, '/docs/mcp': McpDocs };
 
 /**
  * Public pages and the workspace share one bundle. Anything that is not a known

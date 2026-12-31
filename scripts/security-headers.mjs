@@ -31,6 +31,7 @@ export function securityHeaders(html) {
 # Read by the page an AI assistant shows, from an address of its own: worker/mapView.js.
 /viewer-shell*
   Access-Control-Allow-Origin: *
+  X-Robots-Tag: noindex
 
 /data/*
   Access-Control-Allow-Origin: *
