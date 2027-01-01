@@ -2,14 +2,15 @@ import { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { RAMPS, formatNumber } from '../src/choropleth.js';
 import { DATASETS } from '../src/datasets.js';
-import { buildMatcher, isTimelineCSV } from '../src/parsers.js';
+import { buildMatcher } from '../src/parsers.js';
+import { PIXEL_LAYERS } from '../src/pixelMap.js';
 import { foldName } from '../src/regionNames.js';
-import { MAX_CSV, MapError, OPERATIONS, buildMap, describe, drawnIn, formerIndex, restyleMap } from './buildMap.js';
+import { MAX_CSV, MapError, OPERATIONS, buildMap, describe, drawnIn, formerIndex, mergeSpec, readMap, readProject, restyleMap } from './buildMap.js';
 import { ICON } from './icon.js';
 import { HISTORICA, historyClient, isHistoryLink, registerHistoryTools } from './historyTools.js';
 import { HISTORY_VIEW, MAP_VIEW, MAP_VIEW_TYPE, mapView } from './mapView.js';
 import { mapIdFrom, openMap } from './maps.js';
-import { listMeasures } from './measures.js';
+import { listMeasures, readMeasure } from './measures.js';
 
 const PROJECTIONS = ['naturalEarth', 'robinson', 'winkel3', 'mercator', 'equirectangular', 'vanDerGrinten'];
 const COLORS = Object.keys(RAMPS).filter((id) => !['categories', 'custom'].includes(id));
@@ -54,7 +55,7 @@ const mapFields = {
   min: z.number().optional().describe('Low end of the color scale.'),
   max: z.number().optional().describe('High end of the color scale.'),
   midpoint: z.number().optional().describe('Middle of a diverging ramp, such as 0.'),
-  unit_prefix: z.string().max(5).optional().describe('Put before numbers, such as $.'),
+  unit_prefix: z.union([z.string().max(8), z.record(z.string(), z.string().max(8))]).optional().describe('Put before numbers, such as $. For several columns, one for each: {"GDP": "$"}.'),
   show_numbers: z.boolean().optional().describe('Write each place\'s value on the map.'),
   short_numbers: z.boolean().optional().describe('Default true: 1.2M. false: 1,200,000.'),
   seconds_per_frame: z.number().min(0.05).max(60).optional().describe('Timeline speed. Default 1.'),
@@ -77,6 +78,12 @@ const mapFields = {
     name: z.string().max(200).optional().describe('What to call the area, such as "Mediterranean". Default: its coordinates.')
   }).optional().describe('Instead of focus: a rectangle to frame and highlight, in degrees, for an area that is not one place, such as the Mediterranean: {"west": -6, "south": 30, "east": 37, "north": 46}. '
     + 'It is outlined, and regions whose center lies outside it are dimmed. To cross the date line, make west greater than east. Works on the flat map and the globe.')
+};
+
+const projectField = z.string().max(MAX_CSV).optional().describe('Instead of csv or measure: the text of a Terra Cognita project file (.json) the user has, to open it as a map. Other settings sent with it replace its own.');
+const editFields = {
+  set_values: z.record(z.string(), z.record(z.string(), z.union([z.string().max(1000), z.number(), z.null()]))).optional().describe('Add or correct single values without sending the data again, by place and column: {"France": {"Coffee (kg)": 5.1}}. null removes one. A new column name adds a column. For yearly measures, use more_csv.'),
+  drop_columns: z.array(z.string().max(200)).max(50).optional().describe('Columns, calculated fields or yearly measures to take out of the map.')
 };
 
 /** A tool's answer: text, or `{ text, data, images }` when the assistant's map view or eyes need more. */
@@ -126,14 +133,14 @@ const label = (region) => `${region.name}${region.countryName ? `, ${region.coun
 export function createServer({ store, origin, waitUntil, loadRegions, loadFormer, loadMeasure, loadMeasures, loadCatalog, readData, loadGuides, allowSave, saveMap, exportFile, historica, historyOrigin = HISTORICA }) {
   let calls = 0;
   const guarded = guardedBy(() => { if (++calls > MAX_CALLS) throw new MapError(`Send at most ${MAX_CALLS} calls in one request.`); });
-  const server = new McpServer({ name: 'terra-suite', title: 'Terra Suite', version: '2.0.0', websiteUrl: origin,
+  const server = new McpServer({ name: 'terra-suite', title: 'Terra Suite', version: '2.1.0', websiteUrl: origin,
     // Claude reads only the inline one. Others may fetch a file.
     icons: [{ src: ICON, mimeType: 'image/png', sizes: ['128x128'] }, { src: `${origin}/logo-256.png`, mimeType: 'image/png', sizes: ['256x256'] }] }, {
     instructions: 'Terra Suite makes interactive world maps with two apps. Terra Cognita maps data: use create_map with the user\'s own data as csv, or with one of thousands of World Bank and UN measures, which list_indicators finds. '
-      + 'Terra Historica is an atlas of the world\'s states and borders in every year from 0 AD to 2026: use create_history_map, and find_historical_states for names and dates. '
+      + 'Terra Historica is an atlas of the world\'s states and borders in every year from 0 AD to 2026: use create_history_map, and find_historical_states and find_historical_events for names, dates and events. '
       + 'For the user\'s own numbers over changing borders, from 1900 to 2026, use create_map with a yearly csv and historical_borders: true. '
       + 'After making or changing a map, it opens beside the chat where the assistant supports it. If it does not, and you have a tool that opens pages in the app\'s own browser, open the link there without being asked. '
-      + 'Always give the user the link exactly as returned too. To get an image, animation or data file, use export_map. Report any places that were not recognized. Never invent data: say where numbers come from in source.'
+      + 'Always give the user the link exactly as returned too. To get an image, animation or data file, use export_map. To see what is in a map the user gives you, use read_map, and for the numbers of a World Bank or UN measure, read_measure. Report any places that were not recognized. Never invent data: say where numbers come from in source.'
   });
 
   const save = async (make) => {
@@ -146,7 +153,13 @@ export function createServer({ store, origin, waitUntil, loadRegions, loadFormer
     // Some assistants show the model only the structured part, so it says everything too.
     return { data: { id, url, summary }, text: `${url}\n\n${summary}\n\nThe map and its data are saved on Terra Cognita's server. Anyone with the link can open the map and make an editable copy. It is deleted after at least a year without being opened.` };
   };
-  const create = (spec) => save(async () => ({ ...await buildMap(spec, { loadRegions, loadMeasure, loadFormer }), spec }));
+  const sources = { loadRegions, loadMeasure, loadFormer };
+  // Without a request beside it, a map is changed from what it holds.
+  const create = ({ project, ...spec }) => save(async () => {
+    if (!project) return { ...await buildMap(spec, sources), spec };
+    if (spec.csv || spec.measure) throw new MapError('Give one of csv, measure or project.');
+    return restyleMap(await readProject(project), spec, [], sources);
+  });
   const history = historyClient(historica);
   /** A saved map of either app. `site` is the app that keeps it. */
   const find = async (map) => {
@@ -169,7 +182,7 @@ export function createServer({ store, origin, waitUntil, loadRegions, loadFormer
 
   server.registerTool('find_regions', {
     title: 'Check place names',
-    description: 'Check which country or subdivision names Terra Cognita recognizes, and get suggestions for the rest. With only a country, lists its states or provinces with their codes. create_map checks names too, so this is only needed for long or unusual lists.',
+    description: 'Check which country or subdivision names Terra Cognita recognizes, and get suggestions for the rest. With only a country, lists its states or provinces with their codes. With nothing, lists every country. create_map checks names too, so this is only needed for long or unusual lists.',
     inputSchema: z.object({
       names: z.array(z.string().max(200)).max(5000).optional().describe('Names or codes to check.'),
       detail: detail.default('countries'),
@@ -187,6 +200,7 @@ export function createServer({ store, origin, waitUntil, loadRegions, loadFormer
       regions = regions.filter((region) => region.country === key);
     }
     if (!names?.length) {
+      if (!country && level === 'countries') return `${regions.length} countries:\n${regions.map(label).join('\n')}`;
       if (!country) throw new MapError('Give names to check, or a country to list its subdivisions.');
       return `${regions.length} subdivisions:\n${regions.map(label).join('\n')}`;
     }
@@ -223,21 +237,34 @@ export function createServer({ store, origin, waitUntil, loadRegions, loadFormer
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
   }, guarded((args) => listMeasures(args, { loadCatalog, loadMeasures, readData })));
 
+  server.registerTool('read_measure', {
+    title: 'Read a World Bank or UN measure',
+    description: 'The numbers of a World Bank or UN measure, with its definition, source and license, to answer a question or check a map. Lists every country for one year, highest first, or every year for the places you name.',
+    inputSchema: z.object({
+      measure: z.string().max(200).describe('A code from list_indicators.'),
+      places: z.array(z.string().max(200)).min(1).max(50).optional().describe('Countries to give every year of, with the source\'s notes.'),
+      year: year.optional().describe('Without places: the year to list. Default: the latest most countries report.'),
+      from_year: year.optional().describe('With places: first year.'),
+      to_year: year.optional().describe('With places: last year.')
+    }),
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
+  }, guarded((args) => readMeasure(args, { loadMeasure, loadRegions, loadGuides })));
+
   server.registerTool('create_map', {
     title: 'Create a map',
     description: 'Make a Terra Cognita map: an interactive map of data by country, subdivision or point, with a link to it. Supply data as csv, or name a World Bank or UN measure. Good for "map this", "show this by country" and "how did this change over time". '
       + 'A timeline can draw each year with the borders of that year (historical_borders). For history without data, such as who ruled what in 1500, use create_history_map.',
-    inputSchema: z.object(mapFields),
+    inputSchema: z.object({ ...mapFields, project: projectField }),
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     _meta: shown
   }, guarded(create));
 
   server.registerTool('update_map', {
     title: 'Change a map',
-    description: 'Make a changed copy of a Terra Cognita map and get a new link. Works on maps from create_map, and on maps shared from the app, whose data stays as it is. Send only what changes; the rest is kept. The old link keeps showing the old map.',
+    description: 'Make a changed copy of a Terra Cognita map and get a new link. Works on maps from create_map, and on maps shared from the app. Send only what changes; the rest is kept. New data replaces the old, more_csv adds yearly measures, and set_values corrects single numbers. The old link keeps showing the old map.',
     inputSchema: z.object({
       map: z.string().max(500).describe('The link of the map to change.'),
-      ...mapFields, title: mapFields.title.optional(),
+      ...mapFields, title: mapFields.title.optional(), ...editFields,
       remove: z.array(z.enum(Object.keys(mapFields).filter((key) => !['title', 'csv', 'measure'].includes(key)))).optional().describe('Settings to put back to their defaults.')
     }),
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
@@ -245,27 +272,26 @@ export function createServer({ store, origin, waitUntil, loadRegions, loadFormer
   }, guarded(async ({ map, remove = [], ...changes }) => {
     const saved = await find(map);
     if (saved.isHistory) throw new MapError('That map shows the historical atlas. Change it with update_history_map.');
-    if (!saved.spec) return save(() => restyleMap(saved.state, changes, remove, { loadRegions, loadFormer }));
-    const spec = { ...saved.spec };
-    // New data makes settings tied to the old columns or years meaningless.
-    if (changes.csv || changes.measure) {
-      for (const key of ['csv', 'measure', 'more_csv', 'calculated_fields', 'compare_with', 'comparison', 'operation', 'source', 'year', 'from_year', 'to_year', 'detail', 'color_by', 'scale', 'min', 'max', 'midpoint', 'category_colors', 'unit_prefix']) {
-        // Corrected rows of the same dataset keep its source.
-        if (key !== 'source' || changes.measure || saved.spec.measure) delete spec[key];
-      }
-    }
-    // The borders carry over to newer numbers, when those have years to draw them for.
-    if ((changes.csv && !isTimelineCSV(changes.csv)) || (changes.compare_with && changes.comparison !== 'calculate')) delete spec.historical_borders;
-    for (const key of remove) delete spec[key];
-    if (changes.colors) delete spec.custom_colors;
-    if (changes.editable) delete spec.hide_timeline;
-    if (changes.hide_timeline) delete spec.editable;
-    if (changes.focus) delete spec.focus_area;
-    if (changes.focus_area) delete spec.focus;
-    return create({ ...spec, ...changes });
+    // These change what the map holds, which its old request would no longer describe.
+    const edited = changes.set_values || changes.drop_columns || (changes.more_csv && !changes.csv && !changes.measure && !remove.includes('more_csv'));
+    if (!saved.spec || edited) return save(() => restyleMap(saved.state, changes, remove, sources));
+    return create(mergeSpec(saved.spec, changes, remove));
   }));
 
   registerHistoryTools(server, { guarded, history, origin: historyOrigin, shared: mapFields, shown: { ui: { resourceUri: HISTORY_VIEW } }, allowSave, idOf: mapIdFrom });
+
+  server.registerTool('read_map', {
+    title: 'Read a map',
+    description: 'See what is in a Terra Cognita or Terra Historica map from its link: its title, settings, columns, years and source, and with data its numbers. Use it on a map the user shares, before changing it, or to answer questions about it. The settings have the names the other tools take.',
+    inputSchema: z.object({
+      map: z.string().max(500).describe('The link of the map.'),
+      data: z.boolean().optional().describe('Include the numbers as csv that create_map can take, or for a history map the states of its year. Default false.')
+    }),
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
+  }, guarded(async ({ map, data }) => {
+    const { id, state, isHistory } = await find(map);
+    return isHistory ? (await history.read(id, { data: !!data })).text : readMap(state, { data }, sources);
+  }));
 
   server.registerTool('export_map', {
     title: 'Export a map',
@@ -285,15 +311,18 @@ export function createServer({ store, origin, waitUntil, loadRegions, loadFormer
       year_step: z.number().int().min(1).max(500).optional().describe('For gif and webm of a history map: years between frames. Default 1, or more for long spans.'),
       pixel: z.object({
         land: hex.optional(), water: hex.optional(), borders: hex.optional(), borderWidth: z.number().int().min(1).max(20).optional(),
-        rivers: z.boolean().optional(), lakes: z.boolean().optional(), km2PerPixel: z.number().int().min(20).max(1000).optional().describe('Detail. 20 (default) is finest.'),
-        centralMeridian: z.number().min(-180).max(180).optional(), output: z.enum(['composite', 'land', 'water', 'rivers', 'lakes', 'borders']).optional().describe('The whole map (default) or one layer.')
+        rivers: z.boolean().optional(), lakes: z.boolean().optional(), km2PerPixel: z.number().int().min(20).max(1000).optional().describe('Detail. 20 (default) is finest here; the app itself goes to 1.'),
+        centralMeridian: z.number().min(-180).max(180).optional(), output: z.enum(['composite', 'land', 'water', 'rivers', 'lakes', 'borders']).optional().describe('The whole map (default) or one layer.'),
+        order: z.array(z.enum(PIXEL_LAYERS)).length(PIXEL_LAYERS.length).optional().describe('All five layers, bottom to top. Default: land, water, rivers, lakes, borders.'),
+        outlines: z.array(z.enum(PIXEL_LAYERS)).optional().describe('Layers to draw a black outline around.')
       }).optional().describe('For pixel.')
     }),
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false }
   }, guarded(async ({ map, format, ...options }) => {
     const { id, site, isHistory } = await find(map), app = site === origin ? 'Terra Cognita' : 'Terra Historica';
     if (!isHistory && ['from_year', 'to_year', 'year_step'].some((key) => options[key] != null)) throw new MapError('from_year, to_year and year_step are for history maps. An animation of this map has every year it holds; make one with fewer years with update_map.');
-    if (format === 'csv' && site !== origin && !isHistory) throw new MapError('The CSV of this map can be exported in Terra Historica itself. Here, use json.');
+    if (options.pixel?.order && new Set(options.pixel.order).size < PIXEL_LAYERS.length) throw new MapError(`pixel.order needs each layer once: ${PIXEL_LAYERS.join(', ')}.`);
+    if (options.pixel?.outlines) options.pixel = { ...options.pixel, outlines: Object.fromEntries(options.pixel.outlines.map((layer) => [layer, true])) };
     if (format === 'csv' || format === 'json') return `${site}/api/maps/${id}.${format}\n\nThe link downloads the map's ${format === 'csv' ? isHistory ? 'states, for the year it opens on, as a CSV' : 'data as a CSV' : `project file, which ${app} can import`}.`;
     if (!await allowSave()) throw new MapError('Too many files were made in the last minute. Wait a minute, then try again.');
     const file = await exportFile(`${site}/app?export=1#m=${id}`, { format, ...options });

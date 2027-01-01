@@ -3,9 +3,11 @@ import { buildMatcher, csvToData, csvToTimeline, isTimelineCSV, parseCSV } from 
 import { formerStates, isPast } from '../src/borders/former.js';
 import { BORDERS_FROM, BORDERS_TO, bordersAvailable } from '../src/borders/model.js';
 import { focusForBox } from '../src/focus.js';
-import { decodeState, encodeState } from '../src/share.js';
+import { PROJECTIONS } from '../src/mapProjections.js';
+import { decodeState, encodeState, sanitizePayload } from '../src/share.js';
 import { hasTimeline, openingYear, timelineFrame } from '../src/timeline.js';
-import { atlasDocument, comparisonInfo } from '../src/worldBank.js';
+import { atlasDocument, comparisonInfo, isMeasure } from '../src/worldBank.js';
+import { destinationFor, hasUserContent } from '../src/workspace.js';
 
 // Far more than a map can show, and few enough to analyze quickly: the work grows with columns times places.
 const MAX_COLUMNS = 300;
@@ -106,7 +108,7 @@ function readPoints(csv, name) {
 /** Further yearly measures for the same places, which the viewer can switch between. */
 function addTimelines(found, csvs, former) {
   if (!found.series) throw new MapError('more_csv adds yearly measures to a yearly csv. Put years in the header of csv too, or put plain columns in csv itself.');
-  const taken = new Set([found.series.label]);
+  const taken = new Set([found.series.label].filter(Boolean));
   return csvs.map((csv, i) => {
     const name = `more_csv number ${i + 1}`;
     readRows(csv, name);
@@ -268,7 +270,7 @@ function chooseColors(spec, state) {
     reverse: !!spec.reverse_colors,
     min: spec.min ?? null, max: spec.max ?? null, midpoint: spec.midpoint ?? null,
     categoryColors: spec.category_colors || {},
-    prefixes: { ...state.choropleth?.prefixes, ...(spec.unit_prefix ? { [field]: spec.unit_prefix } : {}) },
+    prefixes: { ...state.choropleth?.prefixes, ...(typeof spec.unit_prefix === 'string' ? { [field]: spec.unit_prefix } : spec.unit_prefix) },
     ...(spec.custom_colors ? { customColors: { mid: '', ...spec.custom_colors } } : {})
   });
 }
@@ -395,25 +397,136 @@ function specOf(map) {
     color_by: c.field, colors: RAMPS[c.ramp] && !['categories', 'custom'].includes(c.ramp) ? c.ramp : null,
     custom_colors: c.ramp === 'custom' ? present(c.customColors || {}) : null, category_colors: c.categoryColors,
     reverse_colors: c.reverse || null, scale: c.scale, min: c.min, max: c.max, midpoint: c.midpoint, unit_prefix: c.prefixes?.[c.field],
-    projection: map.projection, view: map.view || 'globe', theme: map.themePreference || map.theme, map_colors: Object.keys(colors).length ? colors : null,
+    // Terra Historica has projections this app lacks.
+    projection: PROJECTIONS[map.projection] ? map.projection : 'naturalEarth', view: map.view || 'globe', theme: map.themePreference || map.theme, map_colors: Object.keys(colors).length ? colors : null,
     rotation: map.rotationsPerMinute, layers: { rivers: layers.rivers !== false, lakes: layers.lakes !== false, grid: !!layers.graticule },
     seconds_per_frame: timeline.secondsPerFrame, lock_scale: timeline.lockScale === false ? false : null, historical_borders: timeline.borders || null, show_numbers: timeline.showValues || null, short_numbers: timeline.compactValues === false ? false : null,
     hide_timeline: map.staticTimeline || null, editable: !map.viewOnly || null
   });
 }
 
-/** The settings that belong to a map's data, and so cannot be changed on a map made in the app. */
-export const DATA_KEYS = ['csv', 'more_csv', 'measure', 'compare_with', 'comparison', 'operation', 'from_year', 'to_year', 'detail'];
+/** The settings tied to a map's data, which mean nothing for other data. */
 const COLOR_KEYS = ['color_by', 'colors', 'custom_colors', 'category_colors', 'reverse_colors', 'scale', 'min', 'max', 'midpoint', 'unit_prefix'];
+const COLUMN_KEYS = ['color_by', 'scale', 'min', 'max', 'midpoint', 'category_colors', 'unit_prefix'];
+const DATA_KEYS = ['csv', 'measure', 'more_csv', 'calculated_fields', 'compare_with', 'comparison', 'operation', 'source', 'year', 'from_year', 'to_year', 'detail', ...COLUMN_KEYS];
+const MEASURE_KEYS = ['compare_with', 'comparison', 'operation', 'from_year', 'to_year'];
 
-/** A changed copy of a map shared from the app: its data stays and its settings change. */
-export async function restyleMap(encoded, changes, remove, { loadRegions, loadFormer }) {
-  const given = DATA_KEYS.filter((key) => changes[key] !== undefined || remove.includes(key));
-  if (given.length) throw new MapError(`That map was shared from the app, so its data cannot be replaced here (${given.join(', ')}). Its other settings can be changed. For other data, make a new map with create_map.`);
-  const map = await decodeState(encoded), spec = specOf(map);
+/** One request with the changes of another: what the changes make meaningless goes. */
+export function mergeSpec(old, changes, remove) {
+  const spec = { ...old };
+  if (changes.csv || changes.measure) {
+    // Corrected rows of the same dataset keep its source.
+    for (const key of DATA_KEYS) if (key !== 'source' || changes.measure || old.measure) delete spec[key];
+  }
+  // Another comparison is another column, which the old one's name and limits do not fit.
+  if (['compare_with', 'comparison', 'operation'].some((key) => changes[key] !== undefined || remove.includes(key))) for (const key of COLUMN_KEYS) delete spec[key];
+  // The borders carry over to newer numbers, when those have years to draw them for.
+  if ((changes.csv && !isTimelineCSV(changes.csv)) || (changes.compare_with && changes.comparison !== 'calculate')) delete spec.historical_borders;
+  for (const key of remove) delete spec[key];
+  if (changes.colors) delete spec.custom_colors;
+  if (changes.editable) delete spec.hide_timeline;
+  if (changes.hide_timeline) delete spec.editable;
+  if (changes.focus) delete spec.focus_area;
+  if (changes.focus_area) delete spec.focus;
+  return { ...spec, ...changes };
+}
+
+/** The area of focus in this server's terms. */
+const focusOf = (focus) => !focus ? {} : focus.kind === 'box'
+  ? { focus_area: { west: focus.west, south: focus.south, east: focus.east, north: focus.north, ...(focus.name ? { name: focus.name } : {}) } }
+  : { focus: focus.name || focus.key };
+
+/** The measures behind a World Bank or UN map, as the request that would make it, or null for any other map. */
+function measureSpec({ atlas, timeline, sources, data, points, derived, frameIndex }) {
+  const years = timeline?.years || [], source = sources?.series?.[timeline?.label];
+  const code = atlas?.a || (!derived?.length && isMeasure(source) ? source.code : null);
+  if (!code || Object.keys(data || {}).length || points?.length) return null;
+  const compared = atlas?.b && atlas.mode !== 'single';
+  return { measure: code, ...(compared ? { compare_with: atlas.b, comparison: atlas.mode, operation: atlas.op } : {}),
+    ...(years.length > 1 ? { from_year: Number(years[0]), to_year: Number(years.at(-1)) } : {}), ...(years.length ? { year: Number(years[frameIndex || 0]) } : {}) };
+}
+
+/** What the app's Data panel does to a map: new values for places, and columns or measures taken out. */
+function editData(state, { set_values: values = {}, drop_columns: drop = [] }, regions, former) {
+  const { timeline } = state, data = structuredClone(state.data), missed = [], columns = Object.values(values).flatMap(Object.keys);
+  const yearly = columns.find((column) => timeline.series[column]);
+  if (yearly) throw new MapError(`"${yearly}" is a yearly measure. To change it, send all its years in more_csv under the same name.`);
+  const names = Object.keys(values), match = buildMatcher(regions, names);
+  for (const name of names) {
+    const key = match(name) || (timeline.borders && former.keyOf(name));
+    if (!key) { missed.push(name); continue; }
+    const entry = data[key] || { fields: [] }, fields = (entry.fields || []).map((field) => ({ ...field }));
+    for (const [column, value] of Object.entries(values[name])) {
+      const at = fields.findIndex((field) => field.k === column), field = { k: column, v: String(value) };
+      if (value === null) { if (at >= 0) fields.splice(at, 1); } else if (at >= 0) fields[at] = field; else fields.push(field);
+    }
+    data[key] = { ...entry, fields };
+  }
+  if (names.length && missed.length === names.length) throw new MapError(`No place name was recognized in set_values (${list(missed, 10)}). Check them with find_regions.`);
+  const has = new Set([...Object.keys(timeline.series), ...state.derived.map((one) => one.name), ...Object.values(data).flatMap((entry) => (entry.fields || []).map((field) => field.k))]);
+  const unknown = drop.filter((name) => !has.has(name));
+  if (unknown.length) throw new MapError(`There is no column "${unknown[0]}" to drop. Columns: ${list([...has])}.`);
+  const gone = new Set(drop);
+  for (const [key, entry] of Object.entries(data)) {
+    entry.fields = (entry.fields || []).filter((field) => !gone.has(field.k));
+    if (!entry.fields.length && !entry.color) delete data[key];
+  }
+  state.data = data;
+  state.derived = state.derived.filter((one) => ![one.name, one.a, one.b].some((name) => gone.has(name)));
+  if (drop.some((name) => timeline.series[name])) {
+    const series = Object.fromEntries(Object.entries(timeline.series).filter(([name]) => !gone.has(name)));
+    state.timeline = { ...timeline, series };
+    state.sources = { ...state.sources, series: Object.fromEntries(Object.entries(state.sources?.series || {}).filter(([name]) => !gone.has(name))) };
+    if (!series[timeline.label]) {
+      const [next] = Object.keys(series);
+      if (next) showMeasure(state, next); else { state.timeline = { ...state.timeline, label: 'Value', years: [], values: {}, borders: false }; state.frameIndex = 0; }
+    }
+  }
+  return missed;
+}
+
+/** A project file the app wrote, or the bare region values its Data panel takes, as an encoded map. */
+export async function readProject(text) {
+  let json;
+  try { json = JSON.parse(text); } catch { throw new MapError('project is not valid JSON. Send the whole project file.'); }
+  if (!json || typeof json !== 'object' || Array.isArray(json)) throw new MapError('project is not a Terra Cognita project file.');
+  if (json.destination === 'history') throw new MapError('That project shows the historical atlas. Open it with create_history_map.');
+  if (json.v > 1) throw new MapError('That project was made by a newer version of Terra Cognita.');
+  const whole = json.v || json.data || json.timeline || json.choropleth;
+  let map;
+  try { map = sanitizePayload(whole ? json : { data: json }); } catch (error) { throw new MapError(`The project could not be read: ${error.message}`); }
+  if (!hasUserContent(map)) throw new MapError('There is no data in that project.');
+  // Bare values have no look of their own. A project that shows none was saved that way.
+  if (!whole) { map.timeline = { series: {}, years: [], values: {}, ...map.timeline }; if (analyzeFields(map.data).length) map.choropleth = chooseColors({}, { ...map, derived: [] }); }
+  const { title, ...credits } = map.meta || map.shareMeta || {};
+  // Opens as a view-only map, like any other made here, unless editable is asked for.
+  return encodeState({ ...map, view: map.view || 'map', layers: map.layers || { rivers: false, lakes: true }, destination: destinationFor(map) }, { viewOnly: true, meta: { author: 'Made with an AI assistant', title: title || map.name || '', ...credits } });
+}
+
+/** A changed copy of a map that has no request beside it, such as one shared from the app. Its data can be edited or replaced. */
+export async function restyleMap(encoded, { set_values, drop_columns, ...changes }, remove, { loadRegions, loadFormer, loadMeasure }) {
+  const map = await decodeState(encoded), edits = Object.keys(set_values || {}).length || drop_columns?.length;
+  const gone = ['more_csv'].filter((key) => remove.includes(key));
+  if (gone.length) throw new MapError('To take a yearly measure out of this map, name it in drop_columns.');
+  if (edits && (changes.csv || changes.measure)) throw new MapError('Give either new data (csv or measure), or set_values and drop_columns.');
+  const spec = specOf(map), measured = measureSpec(map);
+  const rebuild = changes.csv || changes.measure || (measured && MEASURE_KEYS.some((key) => changes[key] !== undefined || remove.includes(key)));
+  if (rebuild) {
+    if (edits) throw new MapError('Change the measures first, then edit the map that makes with set_values or drop_columns.');
+    // The player was only hidden because there was nothing to play.
+    if (map.timeline?.years?.length === 1) delete spec.hide_timeline;
+    const old = { ...spec, ...focusOf(map.focus), ...measured };
+    // Its own source describes the old numbers, and a measure brings its own.
+    delete old.source;
+    const next = mergeSpec(old, changes, remove);
+    if (!changes.measure && !changes.csv && changes.year === undefined && (next.year < next.from_year || next.year > next.to_year)) delete next.year;
+    return buildMap(next, { loadRegions, loadFormer, loadMeasure });
+  }
+  const given = [...MEASURE_KEYS, 'detail'].filter((key) => changes[key] !== undefined || remove.includes(key));
+  if (given.length) throw new MapError(`That cannot be changed on this map without new data (${given.join(', ')}). Send csv or measure too.`);
   const touched = (keys) => keys.some((key) => changes[key] !== undefined || remove.includes(key));
   // Another column's limits and unit mean nothing for this one.
-  if (changes.color_by && changes.color_by !== spec.color_by) for (const key of ['scale', 'min', 'max', 'midpoint', 'category_colors', 'unit_prefix']) delete spec[key];
+  if (changes.color_by && changes.color_by !== spec.color_by) for (const key of COLUMN_KEYS) delete spec[key];
   for (const key of remove) delete spec[key];
   if (changes.colors) delete spec.custom_colors;
   if (changes.editable) delete spec.hide_timeline;
@@ -430,18 +543,40 @@ export async function restyleMap(encoded, changes, remove, { loadRegions, loadFo
   };
   const former = formerIndex(await loadFormer()), missed = [];
   setBorders(state, spec.historical_borders);
+  if (remove.includes('unit_prefix')) state.choropleth = { ...state.choropleth, prefixes: {} };
+  if (changes.more_csv?.length) {
+    const more = addTimelines({ series: hasTimeline(state.timeline) && {}, regions, detail }, changes.more_csv, former);
+    state.timeline = { ...state.timeline, series: { ...state.timeline.series, ...Object.fromEntries(more.map(({ label, years, values }) => [label, { years, values }])) } };
+    state.sources = { ...state.sources, series: { ...state.sources?.series, ...Object.fromEntries(more.map(({ label, matched, missed: lost, years }) =>
+      [label, { kind: 'mcp', name: changes.source || 'Data from an AI assistant', matching: { matched, missed: lost, years: years.length } }])) } };
+    missed.push(...more.flatMap((one) => one.missed));
+    // A measure sent again under its own name replaces the one on screen.
+    if (more.some(({ label }) => label === state.timeline.label)) showMeasure(state, state.timeline.label);
+  }
+  if (edits) {
+    missed.push(...editData(state, { set_values, drop_columns }, regions, former));
+    if (!state.timeline.borders) delete spec.historical_borders;
+  }
+  // Explore shows one measure as its source gave it, so a map with other data leaves it, as "Save as a map" does.
+  if ((edits || changes.more_csv?.length) && state.destination === 'explore') { state.destination = 'create'; state.atlas = null; }
   if (touched(['points_csv'])) {
     const extra = changes.points_csv ? readPoints(changes.points_csv, 'points_csv') : { points: [], missed: [] };
     state.points = extra.points; missed.push(...extra.missed);
   }
   if (touched(['calculated_fields'])) state.derived = calculate(changes.calculated_fields || [], state);
+  if (remove.includes('place_colors')) state.data = Object.fromEntries(Object.entries(state.data).map(([key, { color, ...entry }]) => [key, entry]).filter(([, entry]) => entry.fields?.length));
   if (touched(['place_colors'])) missed.push(...paintPlaces(state, changes.place_colors || {}, regions, former));
   if (changes.color_by && state.timeline.series[changes.color_by]) showMeasure(state, changes.color_by);
   if (changes.year != null) {
     state.frameIndex = state.timeline.years.indexOf(String(changes.year));
     if (state.frameIndex < 0) throw new MapError(state.timeline.years.length ? `The map covers ${state.timeline.years[0]} to ${state.timeline.years.at(-1)}, not ${changes.year}.` : 'The map has no years.');
   }
-  if (touched([...COLOR_KEYS, 'calculated_fields', 'historical_borders'])) state.choropleth = chooseColors(spec, state);
+  // A map that colors nothing by its data keeps it so, until asked.
+  if ((edits && state.choropleth?.field) || touched([...COLOR_KEYS, 'calculated_fields', 'historical_borders', 'more_csv'])) {
+    // The column on screen may be gone, or have never been chosen.
+    if (!changes.color_by && spec.color_by && !analyzeFields(everyYear(state)).some(({ field }) => field === spec.color_by)) for (const key of COLOR_KEYS) if (changes[key] === undefined) delete spec[key];
+    state.choropleth = chooseColors(spec, state);
+  }
   if (touched(['focus', 'focus_area'])) state.focus = changes.focus || changes.focus_area ? chooseFocus(changes, { detail, regions, former: spec.historical_borders && former }, await loadRegions('countries')) : null;
   applyLook(state, spec);
   const keys = [...new Set([...Object.keys(state.data), ...Object.keys(state.timeline.values)])], places = keys.filter((key) => !isPast(key)).length;
@@ -475,5 +610,50 @@ export function describe({ count, noun, missed, choropleth, legend, years, year,
   else if (year) lines.push(`Shows ${year} only, with nothing to play. For an animated timeline of a World Bank or UN measure, call update_map with from_year and to_year.`);
   if (focus) lines.push(`Framed on ${focus.name}.`);
   lines.push(source ? `Source shown: ${source}` : 'No source was given, so the map says "Source: not given". Tell the user, and add one with update_map if you have it.');
+  return lines.join('\n');
+}
+
+/** The text of a saved map's data, in the form create_map takes: one CSV for its columns, one for each yearly measure and one for its points. */
+function dataOf(map, regions, former) {
+  const match = buildMatcher(regions), byKey = new Map(regions.map((region) => [region.key, region]));
+  const cell = (value) => (/[",\n\r]/.test(value) ? `"${String(value).replace(/"/g, '""')}"` : String(value ?? ''));
+  const table = (rows) => rows.map((row) => row.map(cell).join(',')).join('\n');
+  // A name two places share is no use to send back.
+  const nameOf = (key) => { const region = byKey.get(key); return region ? (match(region.name) === key ? region.name : region.uniqueCode) : former.byKey.get(key)?.names[0] || key; };
+  const { data = {}, timeline = {}, points = [] } = map, parts = [], entries = Object.entries(data).filter(([, entry]) => entry.fields?.length);
+  if (entries.length) {
+    const columns = [...new Set(entries.flatMap(([, entry]) => entry.fields.map((field) => field.k)))];
+    parts.push(['Columns', table([['place', ...columns], ...entries.map(([key, { fields }]) => { const of = new Map(fields.map((field) => [field.k, field.v])); return [nameOf(key), ...columns.map((column) => of.get(column) ?? '')]; })])]);
+  }
+  const series = { ...timeline.series, ...(timeline.years?.length && !timeline.series?.[timeline.label] ? { [timeline.label]: timeline } : {}) };
+  for (const [label, { years, values }] of Object.entries(series)) parts.push([label, table([[label, ...years], ...Object.entries(values).map(([key, byYear]) => [nameOf(key), ...years.map((y) => byYear[y] ?? '')])])]);
+  if (points.length) parts.push(['Points', table([['name', 'latitude', 'longitude', 'size', 'color'], ...points.map(({ name, lat, lng, size, color }) => [name, lat, lng, size, color])])]);
+  return parts;
+}
+
+const MAX_TEXT = 60_000;
+
+/** A saved map in words: its settings under the names the tools take, and what it holds. `data` adds the numbers. */
+export async function readMap(encoded, { data = false } = {}, { loadRegions, loadFormer }) {
+  const map = await decodeState(encoded), detail = map.detail === 'provinces' ? 'provinces' : 'countries';
+  const regions = await loadRegions(detail), former = formerIndex(await loadFormer()), { title, ...settings } = specOf(map);
+  const names = new Map(regions.map((region) => [region.key, region.name])), { derived = [], points = [], timeline = {} } = map, entries = Object.entries(map.data || {});
+  const painted = entries.filter(([, entry]) => entry.color).map(([key, entry]) => [names.get(key) || former.byKey.get(key)?.names[0] || key, entry.color]);
+  const back = Object.fromEntries(Object.entries(OPERATIONS).map(([name, id]) => [id, name]));
+  Object.assign(settings, { detail }, measureSpec(map), focusOf(map.focus), painted.length ? { place_colors: Object.fromEntries(painted) } : {},
+    derived.length && !map.atlas ? { calculated_fields: derived.map(({ name, a, b, op }) => ({ name, a, ...(b ? { b } : {}), operation: back[op] || op })) } : {});
+  const columns = [...new Set(entries.flatMap(([, entry]) => (entry.fields || []).map((field) => field.k)))], years = timeline.years || [];
+  const places = new Set([...entries.map(([key]) => key), ...Object.keys(timeline.values || {})]).size;
+  const lines = [title, '', `Settings: ${JSON.stringify(settings)}`, '', `${places} ${detail === 'provinces' ? 'subdivisions' : 'countries'} with data or a color${points.length ? `, and ${points.length} points` : ''}.`];
+  if (columns.length) lines.push(`Columns: ${list(columns)}.`);
+  for (const [label, one] of Object.entries(timeline.series || {})) lines.push(`Yearly measure: ${label}, ${one.years[0]} to ${one.years.at(-1)}${label === timeline.label ? `, on screen at ${years[map.frameIndex || 0]}` : ''}.`);
+  if (data) {
+    let room = MAX_TEXT;
+    for (const [label, csv] of dataOf(map, regions, former)) {
+      const whole = csv.length <= room, shown = whole ? csv : csv.slice(0, Math.max(0, csv.lastIndexOf('\n', room)));
+      lines.push('', `${label}:`, shown, ...(whole ? [] : ['(Cut off here. export_map with format csv has all of it.)']));
+      room = Math.max(0, room - shown.length);
+    }
+  }
   return lines.join('\n');
 }

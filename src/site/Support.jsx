@@ -376,12 +376,19 @@ CHN,14687744000000,17820460000000,17881782000000`}</pre>
               The assistant can map data you give it, or any World Bank
               or UN measure in <strong>Explore</strong>, and can set colors, labels, timelines, calculated
               fields, comparisons, layers, the globe and an area of focus. It can also look up a
-              country&rsquo;s guide and check which place names Terra Cognita recognizes.
+              country&rsquo;s guide, read the figures of any World Bank or UN measure, and check which
+              place names Terra Cognita recognizes.
             </p>
+            <h3>Working on a map you have</h3>
+            <ul>
+              <li><strong>Ask about it</strong>: give the assistant a share link and ask what the map shows, or for its numbers.</li>
+              <li><strong>Change it</strong>: ask for another look, a corrected number, another column or year, or new data. You get a new link, and the old one keeps showing the old map.</li>
+              <li><strong>Send a project file</strong>: give the assistant a project you downloaded, and it opens it as a map.</li>
+            </ul>
             <h3>Changing borders and history</h3>
             <ul>
               <li>Ask for a timeline &ldquo;with the borders of each year&rdquo; and it is drawn with <strong>Historical borders</strong> on, from 1900 to 2026. Your data can name former states such as USSR.</li>
-              <li>Ask for a year or an empire, such as &ldquo;the world in 1500&rdquo; or &ldquo;the Ottoman Empire at its height&rdquo;, and you get a Terra Historica map. It covers 0 AD to 2026 and needs no data.</li>
+              <li>Ask for a year or an empire, such as &ldquo;the world in 1500&rdquo; or &ldquo;the Ottoman Empire at its height&rdquo;, and you get a Terra Historica map. It covers 0 AD to 2026 and needs no data. You can also ask what happened in a year or a century.</li>
             </ul>
             <h3>Seeing the map</h3>
             <p>
@@ -389,10 +396,6 @@ CHN,14687744000000,17820460000000,17881782000000`}</pre>
               and app support it. The assistant always gives you a link as well. In Gemini, and anywhere
               else the map does not appear, select that link. It opens the map view-only. Choose <strong>Make
               an editable copy</strong> to work on it yourself, or ask the assistant for an editable link.
-            </p>
-            <p>
-              Ask for a change and you get a new link; the old one keeps showing the old map. You can also
-              give the assistant a share link you copied from the app and ask it to change how that map looks.
             </p>
             <h3>Getting files</h3>
             <p>

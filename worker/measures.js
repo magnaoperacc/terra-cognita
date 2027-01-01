@@ -3,6 +3,10 @@ import { FEATURED, PROVIDERS, isBundled } from '../src/measures/featured.js';
 import { measureParts } from '../src/measures/names.js';
 import { unSeries } from '../src/measures/un.js';
 import { fetchWorldBankMeasure } from '../src/measures/worldBank.js';
+import { formatNumber } from '../src/choropleth.js';
+import { buildMatcher } from '../src/parsers.js';
+import { foldName } from '../src/regionNames.js';
+import { openingYear } from '../src/timeline.js';
 import { MapError } from './buildMap.js';
 
 /**
@@ -57,4 +61,36 @@ export async function listMeasures({ search, provider, splits_of: id }, { loadCa
     ...FEATURED.filter((one) => one.provider === 'un' && byId.has(one.id)).map((one) => line(byId.get(one.id))),
     `These are the most used of ${measures.length.toLocaleString('en-US')} World Bank and UN measures. Give search to find others.`
   ].join('\n\n');
+}
+
+/** The text of read_measure: what the app shows about a measure, its table and its trends. */
+export async function readMeasure({ measure, places, year, from_year: from, to_year: to }, { loadMeasure, loadRegions, loadGuides }) {
+  const { label, years, values, source } = await loadMeasure(measure), countries = await loadRegions('countries');
+  if (places && year != null) throw new MapError('year lists every country for one year. With places, use from_year and to_year.');
+  if (!places && (from != null || to != null)) throw new MapError('from_year and to_year need places. Without places, give one year.');
+  if (!years.length) throw new MapError(`${label} has no figures.`);
+  const check = (wanted) => { if (wanted != null && !years.includes(String(wanted))) throw new MapError(`${label} has data for ${years[0]} to ${years.at(-1)}, not ${wanted}.`); return wanted == null ? null : String(wanted); };
+  const lines = [`${label} (${source.code})`, ...(source.definition ? [source.definition] : []), ''];
+  if (places) {
+    if (from != null && to != null && from > to) throw new MapError('from_year must not be after to_year.');
+    const shown = years.filter((one) => (from == null || Number(one) >= from) && (to == null || Number(one) <= to)), match = buildMatcher(countries, places), missed = [];
+    if (!shown.length) throw new MapError(`${label} has data for ${years[0]} to ${years.at(-1)}.`);
+    // Only the bundled World Bank measures come with its groups, such as World.
+    const groups = isBundled(measure) ? Object.values((await loadGuides()).groups) : [];
+    for (const place of places) {
+      const key = match(place), group = !key && groups.find(({ name }) => foldName(name) === foldName(place));
+      if (!key && !group) { missed.push(place); continue; }
+      const figures = key ? values[key] : group.values[measure], notes = (key && source.notes?.[key]) || {};
+      const row = shown.filter((one) => figures?.[one] != null).map((one) => `${one}: ${figures[one]}${notes[one]?.status ? ` [${notes[one].status}]` : ''}`);
+      lines.push(`${key ? countries.find((region) => region.key === key).name : `${group.name} (World Bank group)`}: ${row.join(', ') || 'no figures'}`);
+      for (const footnote of new Set(shown.map((one) => notes[one]?.footnote).filter(Boolean))) lines.push(`  Note, ${shown.filter((one) => notes[one]?.footnote === footnote).join(', ')}: ${footnote}`);
+    }
+    if (missed.length) lines.push('', `Not recognized: ${missed.join(', ')}. Check them with find_regions.`);
+  } else {
+    const shown = check(year) || openingYear({ years, values }), names = new Map(countries.map((region) => [region.key, region.name]));
+    const rows = Object.entries(values).filter(([, byYear]) => byYear[shown] != null).sort(([, a], [, b]) => b[shown] - a[shown]);
+    lines.push(`${shown}, ${rows.length} countries, highest first. Data for ${years[0]} to ${years.at(-1)}.`, ...rows.map(([key, byYear], i) => `${i + 1}. ${names.get(key) || key}: ${formatNumber(byYear[shown])}`));
+  }
+  lines.push('', `Source: ${source.source || 'World Bank: World Development Indicators'}. Providers: ${String(source.sourceOrganization).replace(/\.+$/, '')}. Retrieved ${source.retrievedAt.slice(0, 10)}. ${source.license}. ${source.url || ''}`.trim(), 'Missing years and countries have no figure at the source.');
+  return lines.join('\n');
 }
