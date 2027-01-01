@@ -104,6 +104,7 @@ export default function McpDocs({ path }) {
           </p>
 
           <Section id="overview" title="What the MCP does">
+            <img src="/mcp-logo.svg" width="72" height="72" alt="The Terra Suite MCP logo: a globe with a bot" />
             <p>
               The Terra Suite MCP is a remote Model Context Protocol server for two apps. An
               assistant that supports MCP can call its tools to make maps, read and change them, and

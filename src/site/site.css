@@ -433,7 +433,7 @@
 }
 
 /* --- support ---------------------------------------------------------------- */
-.support-layout { display: grid; grid-template-columns: 15rem 1fr; gap: var(--cu-space-7); }
+.support-layout { display: grid; grid-template-columns: 15rem minmax(0, 1fr); gap: var(--cu-space-7); }
 .support-toc { position: sticky; top: 6rem; align-self: start; }
 .support-toc ul { margin: var(--cu-space-3) 0 0; padding: 0; list-style: none; display: grid; gap: var(--cu-space-2); }
 .support-toc a { color: var(--cd-text-muted); font-size: var(--cu-text-sm); text-decoration: none; }
