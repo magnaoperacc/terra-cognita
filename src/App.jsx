@@ -33,6 +33,8 @@ import { formerStates } from './borders/former.js';
 import formerStateNames from './borders/former-states.json';
 import { BordersCredit } from './ui/timeline/TimelinePanel.jsx';
 import { HelpLink } from './ui/common/HelpLink.jsx';
+import { CopyableBlock } from './ui/common/CopyButton.jsx';
+import { copyText } from './ui/common/copyText.js';
 import { CountryExplorer, ExplorerCountryDetail } from './ui/panels/CountryExplorer.jsx';
 import { creditLines } from './provenance.js';
 import { observationCSV, sourceCredits, sourceLine } from './worldBank.js';
@@ -527,8 +529,8 @@ export default function App({ file = null, message = '', problem = '', fellBack 
         meta: shareOptions.viewOnly ? shownMeta() : { title: worldName() },
         interactiveTimeline: shareOptions.interactiveTimeline !== false
       });
-      await navigator.clipboard.writeText(url);
-      say(`${shareOptions.viewOnly ? 'View-only link' : 'Share link'} copied.`);
+      if (await copyText(url)) say(`${shareOptions.viewOnly ? 'View-only link' : 'Share link'} copied.`);
+      else setPendingShare(url);
     } catch (e) {
       // Saving can outlast the moment in which a browser allows copying.
       if (url) setPendingShare(url);
@@ -1223,10 +1225,11 @@ export default function App({ file = null, message = '', problem = '', fellBack 
         onImportFile({ name, text: async () => text }, mode, true);
       }} />}
       {featureFlags.export_to_url && pendingShare && <WorkPanel title="Your share link is ready" onClose={() => setPendingShare(null)} className="share-warning">
-        <label className="control-label">Share link<input readOnly value={pendingShare} onFocus={event => event.target.select()} /></label>
+        <p className="control-label">Share link</p>
+        <CopyableBlock as="code" text={pendingShare} />
         <button className="btn primary" onClick={async () => {
-          try { await navigator.clipboard.writeText(pendingShare); setPendingShare(null); say('Share link copied.'); }
-          catch { say('Could not copy automatically. Select the link and copy it.'); }
+          if (await copyText(pendingShare)) { setPendingShare(null); say('Share link copied.'); }
+          else say('Could not copy automatically. Select the link and copy it.');
         }}>Copy link</button>
       </WorkPanel>}
 

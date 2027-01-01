@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { CopyableBlock } from '../ui/common/CopyButton.jsx';
 import { SitePage, SiteLink } from './SiteChrome.jsx';
 
 const ENDPOINT = 'https://terracognita.magnaopera.cc/mcp';
@@ -120,12 +121,12 @@ export default function McpDocs({ path }) {
               the Terra Cognita MCP until 30 December 2026.
             </p>
             <ul>
-              <li>Endpoint: <code>{ENDPOINT}</code></li>
+              <li>Endpoint: <CopyableBlock as="code" text={ENDPOINT} /></li>
               <li>Transport: Streamable HTTP. Clients send JSON-RPC with <code>POST</code>. A successful reply is an event stream.</li>
               <li>Authentication: none. Leave the key and token fields empty.</li>
               <li>Account: none.</li>
               <li>Server name: <code>terra-suite</code>. Current server version: <code>2.1.0</code>.</li>
-              <li><code>https://terrahistorica.magnaopera.cc/mcp</code> reaches the same server and has the same tools. Connect one address, not both.</li>
+              <li><CopyableBlock as="code" text="https://terrahistorica.magnaopera.cc/mcp" /> reaches the same server and has the same tools. Connect one address, not both.</li>
             </ul>
             <p>
               Opening the endpoint in a browser redirects to the Support page. A plain{' '}
@@ -153,7 +154,7 @@ export default function McpDocs({ path }) {
             <p>
               Use this address in every client:
             </p>
-            <p><code>{ENDPOINT}</code></p>
+            <CopyableBlock as="code" text={ENDPOINT} />
             <p>
               Choose no authentication, or the equivalent “no sign-in” option. If a form asks for
               an icon, use <a href="/logo-256.png" download>this logo file</a>. Client menus change.
@@ -204,19 +205,19 @@ export default function McpDocs({ path }) {
 
           <Section id="claude-code" title="Claude Code">
             <p>In a terminal, add the remote server with Streamable HTTP:</p>
-            <pre>{`claude mcp add --transport http terra-suite ${ENDPOINT}`}</pre>
+            <CopyableBlock>{`claude mcp add --transport http terra-suite ${ENDPOINT}`}</CopyableBlock>
             <p>
               Check it with <code>claude mcp list</code>. Then start <code>claude</code> and ask
               for a map. To share the server with a project, put this in <code>.mcp.json</code>:
             </p>
-            <pre>{`{
+            <CopyableBlock>{`{
   "mcpServers": {
     "terra-suite": {
       "type": "http",
       "url": "${ENDPOINT}"
     }
   }
-}`}</pre>
+}`}</CopyableBlock>
             <p>
               See <a href="https://code.claude.com/docs/en/mcp" target="_blank" rel="noopener noreferrer">Claude Code’s MCP documentation</a>.
             </p>
@@ -227,13 +228,13 @@ export default function McpDocs({ path }) {
               Add a remote server in <code>.cursor/mcp.json</code> for one project, or in{' '}
               <code>~/.cursor/mcp.json</code> for every project:
             </p>
-            <pre>{`{
+            <CopyableBlock>{`{
   "mcpServers": {
     "terra-suite": {
       "url": "${ENDPOINT}"
     }
   }
-}`}</pre>
+}`}</CopyableBlock>
             <p>
               Save the file. If the server does not appear, reload Cursor. Then ask the agent for
               a map. See <a href="https://cursor.com/docs/mcp" target="_blank" rel="noopener noreferrer">Cursor’s MCP documentation</a>.
@@ -246,14 +247,14 @@ export default function McpDocs({ path }) {
               put this in <code>~/.copilot/mcp-config.json</code> for a personal setup, or in a
               workspace-root <code>.mcp.json</code> when that option is available:
             </p>
-            <pre>{`{
+            <CopyableBlock>{`{
   "mcpServers": {
     "terra-suite": {
       "type": "http",
       "url": "${ENDPOINT}"
     }
   }
-}`}</pre>
+}`}</CopyableBlock>
             <p>
               Older Local harness setups used <code>.vscode/mcp.json</code> with a top-level{' '}
               <code>servers</code> object. That format is deprecated. See{' '}
@@ -281,13 +282,13 @@ export default function McpDocs({ path }) {
               <code>httpUrl</code> in <code>settings.json</code>, as described in{' '}
               <a href="https://google-gemini.github.io/gemini-cli/docs/tools/mcp-server.html" target="_blank" rel="noopener noreferrer">the Gemini CLI MCP documentation</a>:
             </p>
-            <pre>{`{
+            <CopyableBlock>{`{
   "mcpServers": {
     "terra-suite": {
       "httpUrl": "${ENDPOINT}"
     }
   }
-}`}</pre>
+}`}</CopyableBlock>
             <p>
               Gemini’s public docs for custom apps describe tool use. Use the link the assistant
               returns to open the map.
@@ -303,8 +304,8 @@ export default function McpDocs({ path }) {
             <p>
               Developers can run the same server locally. Build the app, then start Wrangler:
             </p>
-            <pre>{`npm run build
-npx wrangler dev`}</pre>
+            <CopyableBlock>{`npm run build
+npx wrangler dev`}</CopyableBlock>
             <p>
               The local address is the Wrangler URL with <code>/mcp</code> added. Saving maps
               needs the Worker bindings. Preview deployments omit those bindings, so saving is off
@@ -356,8 +357,8 @@ npx wrangler dev`}</pre>
               ['former_states', 'boolean', 'false', 'List the states since 1900 that no longer exist, and the years each is drawn, for a map with historical_borders.']
             ]} />
             <p>With <code>detail</code> set to provinces, give <code>names</code> or a <code>country</code>.</p>
-            <pre>{`{ "names": ["USA", "Korea", "Czech Republic"] }`}</pre>
-            <pre>{`{ "country": "Canada" }`}</pre>
+            <CopyableBlock>{`{ "names": ["USA", "Korea", "Czech Republic"] }`}</CopyableBlock>
+            <CopyableBlock>{`{ "country": "Canada" }`}</CopyableBlock>
             <p>
               The reply starts with how many names were recognized. Unrecognized names are listed
               with up to five suggestions each, and at most 50 unrecognized names are shown. Former
@@ -376,7 +377,7 @@ npx wrangler dev`}</pre>
               <li><code>provider</code>: <code>world_bank</code> or <code>united_nations</code>.</li>
               <li><code>splits_of</code>: the code of a UN measure, to list its splits, such as by sex or age. Each has its own code, like <code>sdg:SG_GEN_PARL~1</code>.</li>
             </ul>
-            <pre>{`{ "search": "co2 per capita" }`}</pre>
+            <CopyableBlock>{`{ "search": "co2 per capita" }`}</CopyableBlock>
             <p>Without parameters it lists the most used. These four World Bank codes are stored with the app, and others from the World Bank are read live:</p>
             <ul>
               <li><code>NY.GDP.MKTP.CD</code>: GDP, current US$</li>
@@ -399,7 +400,7 @@ npx wrangler dev`}</pre>
               ['from_year', 'integer', 'first year', 'With places: first year.'],
               ['to_year', 'integer', 'last year', 'With places: last year.']
             ]} />
-            <pre>{`{ "measure": "SP.DYN.LE00.IN", "places": ["Japan", "World"], "from_year": 2000 }`}</pre>
+            <CopyableBlock>{`{ "measure": "SP.DYN.LE00.IN", "places": ["Japan", "World"], "from_year": 2000 }`}</CopyableBlock>
             <p>Years and countries without a figure at the source are left out. They are never filled in.</p>
           </Section>
 
@@ -456,25 +457,25 @@ npx wrangler dev`}</pre>
               ['focus', 'string', 'none', 'One place to frame and highlight. Maps of one country’s subdivisions are framed already. "none" turns that off.'],
               ['focus_area', 'object', 'none', 'Instead of focus: west, south, east, north in degrees, optional name. To cross the date line, make west greater than east.']
             ]} />
-            <pre>{`{
+            <CopyableBlock>{`{
   "title": "Coffee consumption",
   "csv": "country,Coffee (kg)\\nFinland,12\\nBrazil,5.8\\nUnited States,4.2",
   "source": "Example figures for illustration",
   "colors": "blues",
   "unit_prefix": ""
-}`}</pre>
-            <pre>{`{
+}`}</CopyableBlock>
+            <CopyableBlock>{`{
   "title": "Life expectancy",
   "measure": "SP.DYN.LE00.IN",
   "from_year": 1960,
   "to_year": 2024
-}`}</pre>
-            <pre>{`{
+}`}</CopyableBlock>
+            <CopyableBlock>{`{
   "title": "Population of selected states",
   "csv": "Population (millions),1980,2000\\nUSSR,265,\\nRussia,,147\\nFrance,54,59",
   "source": "Example figures for illustration",
   "historical_borders": true
-}`}</pre>
+}`}</CopyableBlock>
             <p>
               The text reply starts with the link, then a summary: how many places matched, any
               names that were not recognized, the field and scale, the timeline, the focus, and
@@ -522,16 +523,16 @@ npx wrangler dev`}</pre>
               data, and go when the new data has no years. For a history map, use{' '}
               <a href="#update-history-map">update_history_map</a>.
             </p>
-            <pre>{`{
+            <CopyableBlock>{`{
   "map": "https://terracognita.magnaopera.cc/app#m=abcdefghijklmnopqrst",
   "view": "globe",
   "colors": "warm"
-}`}</pre>
-            <pre>{`{
+}`}</CopyableBlock>
+            <CopyableBlock>{`{
   "map": "https://terracognita.magnaopera.cc/app#m=abcdefghijklmnopqrst",
   "set_values": { "Finland": { "Coffee (kg)": 11.8 }, "Brazil": { "Coffee (kg)": null } },
   "drop_columns": ["Population"]
-}`}</pre>
+}`}</CopyableBlock>
             <p>
               If the map is missing or expired, the call fails and asks for a new map.
             </p>
@@ -547,7 +548,7 @@ npx wrangler dev`}</pre>
               ['map', 'string', 'required', 'The link of the map, or its id.'],
               ['data', 'boolean', 'false', 'Include the numbers, as CSV that create_map can take. For a history map, the states of the year it opens on.']
             ]} />
-            <pre>{`{ "map": "https://terracognita.magnaopera.cc/app#m=abcdefghijklmnopqrst", "data": true }`}</pre>
+            <CopyableBlock>{`{ "map": "https://terracognita.magnaopera.cc/app#m=abcdefghijklmnopqrst", "data": true }`}</CopyableBlock>
             <p>
               The settings have the names the other tools take, so they can be sent back to make a
               similar map. At most about 60,000 characters of a Terra Cognita map’s numbers are
@@ -578,11 +579,11 @@ npx wrangler dev`}</pre>
               ['spin', 'number', 'none', 'For gif and webm of a globe: degrees to turn each frame. From 0 to 12.'],
               ['pixel', 'object', 'pixel defaults', 'For pixel: land, water, borders, borderWidth 1 to 20, rivers, lakes, km2PerPixel 20 to 1000, centralMeridian, output composite or one layer, order of all five layers from bottom to top, and outlines, the layers to outline in black.']
             ]} />
-            <pre>{`{
+            <CopyableBlock>{`{
   "map": "https://terracognita.magnaopera.cc/app#m=abcdefghijklmnopqrst",
   "format": "png",
   "size": 2
-}`}</pre>
+}`}</CopyableBlock>
             <p>
               An animation of a history map has at most 300 frames, and a WebM video of one at most 45
               seconds. An animation of a Terra Cognita timeline has every year the map holds, with
@@ -608,7 +609,7 @@ npx wrangler dev`}</pre>
               ['place', 'string', 'required', 'A country, subdivision, or World Bank group. 1 to 200 characters.'],
               ['history', 'boolean', 'false', 'Include every year of each figure.']
             ]} />
-            <pre>{`{ "place": "Japan", "history": true }`}</pre>
+            <CopyableBlock>{`{ "place": "Japan", "history": true }`}</CopyableBlock>
             <p>
               If the place is not recognized, the call fails and suggests using{' '}
               <code>find_regions</code>.
@@ -648,7 +649,7 @@ npx wrangler dev`}</pre>
               ['about', 'boolean', 'false', 'Include the atlas’s sources and licenses, what was changed in them, and its limits.']
             ]} />
             <p>Give at least one of them.</p>
-            <pre>{`{ "query": "Prussia", "year": 1800 }`}</pre>
+            <CopyableBlock>{`{ "query": "Prussia", "year": 1800 }`}</CopyableBlock>
           </Section>
 
           <Section id="find-historical-events" title="find_historical_events">
@@ -663,8 +664,8 @@ npx wrangler dev`}</pre>
               ['from_year', 'integer', '0', 'First year, from 0 to 2026. Alone, only that year.'],
               ['to_year', 'integer', '2026', 'Last year.']
             ]} />
-            <pre>{`{ "from_year": 1910, "to_year": 1920 }`}</pre>
-            <pre>{`{ "search": "Constantinople" }`}</pre>
+            <CopyableBlock>{`{ "from_year": 1910, "to_year": 1920 }`}</CopyableBlock>
+            <CopyableBlock>{`{ "search": "Constantinople" }`}</CopyableBlock>
             <p>At most 120 events are returned. Search, or give fewer years, to see the rest.</p>
           </Section>
 
@@ -692,17 +693,17 @@ npx wrangler dev`}</pre>
               ['projection', 'the create_map list, equalEarth, or mollweide', 'naturalEarth', '2D projection.'],
               ['focus_area, view, theme, map_colors, layers, rotation, author, date, editable', 'as in create_map', 'as in create_map', 'The same as in create_map.']
             ]} />
-            <pre>{`{
+            <CopyableBlock>{`{
   "title": "Empires in 1914",
   "year": 1914,
   "color_by": "empire_colonies",
   "view": "globe"
-}`}</pre>
-            <pre>{`{
+}`}</CopyableBlock>
+            <CopyableBlock>{`{
   "title": "The Mongol Empire at its height",
   "focus": "Mongol Empire",
   "color_by": "distinct"
-}`}</pre>
+}`}</CopyableBlock>
             <p>
               The reply gives the year, the period, how many states are on the map, the largest groups
               in the legend, the focus, and the events of the year. If a focus could mean several
@@ -723,11 +724,11 @@ npx wrangler dev`}</pre>
             <p>
               Every <code>create_history_map</code> parameter except <code>project</code> can be sent. Send only what changes.
             </p>
-            <pre>{`{
+            <CopyableBlock>{`{
   "map": "https://terrahistorica.magnaopera.cc/app#m=abcdefghijklmnopqrst",
   "year": 1939,
   "highlight_changes": true
-}`}</pre>
+}`}</CopyableBlock>
           </Section>
 
           <Section id="data" title="Data sources and licenses">
@@ -831,7 +832,7 @@ npx wrangler dev`}</pre>
           <Section id="troubleshooting" title="Troubleshooting">
             <dl className="faq">
               <dt>The client cannot connect.</dt>
-              <dd>Use <code>{ENDPOINT}</code> with Streamable HTTP or HTTP, and no authentication. A browser visit to that address opens the Support page. Confirm the client can reach a public HTTPS URL on port 443.</dd>
+              <dd>Use <CopyableBlock as="code" text={ENDPOINT} /> with Streamable HTTP or HTTP, and no authentication. A browser visit to that address opens the Support page. Confirm the client can reach a public HTTPS URL on port 443.</dd>
 
               <dt>ChatGPT opens this site instead of connecting.</dt>
               <dd>The address was pasted into a chat. Add it as a custom MCP server from Plugins, then turn the plugin on in a new chat.</dd>

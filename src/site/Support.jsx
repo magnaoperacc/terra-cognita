@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { CopyableBlock } from '../ui/common/CopyButton.jsx';
 import { SitePage, SiteLink } from './SiteChrome.jsx';
 import { CONTACT_LINKS } from './contact.js';
 
@@ -147,10 +148,10 @@ export default function Support({ path }) {
 
           <Section id="importing" title="CSV and JSON import">
             <p>Open <strong>Data</strong> and choose <strong>Import CSV or JSON</strong>, drop a file on the map, or use <strong>Paste data</strong>. A simple file has one row per region:</p>
-            <pre>{`code,GDP
+            <CopyableBlock>{`code,GDP
 USA,29298013000000
 CAN,2242182000000
-Japan,4204494000000`}</pre>
+Japan,4204494000000`}</CopyableBlock>
             <h3>Check the columns</h3>
             <p>
               A CSV opens a preview first, with the number of rows that matched and a role for
@@ -197,10 +198,10 @@ Japan,4204494000000`}</pre>
               here again as a map of its own. You can also write region
               data by hand, using codes rather than names:
             </p>
-            <pre>{`{
+            <CopyableBlock>{`{
   "USA": { "fields": [{ "k": "GDP", "v": "$27.4T" }] },
   "CAN": { "color": "#c0392b" }
-}`}</pre>
+}`}</CopyableBlock>
             <p>
               Hand-written data replaces the region data of the map you have open. Undo brings the
               previous data back. A project file never replaces anything: it is added to your maps.
@@ -209,9 +210,9 @@ Japan,4204494000000`}</pre>
 
           <Section id="points" title="Latitude and longitude points">
             <p>A CSV with latitude and longitude columns adds dots to the map and the globe:</p>
-            <pre>{`name,lat,lng,size,color
+            <CopyableBlock>{`name,lat,lng,size,color
 Nairobi,-1.29,36.82,8,#1f77b4
-Lima,-12.05,-77.04,5,#e76f51`}</pre>
+Lima,-12.05,-77.04,5,#e76f51`}</CopyableBlock>
             <ul>
               <li>The coordinates must be decimal degrees, in columns named <code>lat</code> or <code>latitude</code> and <code>lng</code>, <code>lon</code>, or <code>longitude</code>. Columns with other names can be given the role in the preview.</li>
               <li><code>name</code>, <code>size</code> (2 to 30), and <code>color</code> (a six-digit hex code) are optional.</li>
@@ -260,9 +261,9 @@ Lima,-12.05,-77.04,5,#e76f51`}</pre>
 
           <Section id="timelines" title="Timelines">
             <p>A timeline is one wide CSV: the region down the first column, the year across the top row.</p>
-            <pre>{`GDP (current US$),2020,2021,2022
+            <CopyableBlock>{`GDP (current US$),2020,2021,2022
 USA,21375281000000,23725645000000,26054614000000
-CHN,14687744000000,17820460000000,17881782000000`}</pre>
+CHN,14687744000000,17820460000000,17881782000000`}</CopyableBlock>
             <ul>
               <li>Import it like any other CSV. A header row that is mostly four-digit years, with at least two of them, is read as a timeline.</li>
               <li>The top-left cell names the series. A general heading such as <code>Country Code</code> is ignored, and the series is called “Value”.</li>
@@ -366,7 +367,7 @@ CHN,14687744000000,17820460000000,17881782000000`}</pre>
               in <a href="https://terrahistorica.magnaopera.cc/">Terra Historica</a>. Add a custom
               connector with this address, then ask for a map:
             </p>
-            <p><code>https://terracognita.magnaopera.cc/mcp</code></p>
+            <CopyableBlock as="code" text="https://terracognita.magnaopera.cc/mcp" />
             <p>
               No account or key is needed. Setup for Claude, Claude Code, Cursor, VS Code, Gemini,
               and other clients, plus a reference for every tool, is on

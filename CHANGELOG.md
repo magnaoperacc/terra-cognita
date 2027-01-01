@@ -2,6 +2,12 @@
 
 What changed in Terra Cognita and the Terra Suite MCP, newest first. The Terra Suite MCP was called the Terra Cognita MCP until December 30, 2026. Dates are Las Vegas time. Entries before December 28, 2026 were written afterwards from the project's commit history.
 
+## January 1, 2027
+
+### Added
+
+- Copy buttons on the MCP address, setup commands, example requests, Support examples, admin configuration, and a share link that could not be copied automatically.
+
 ## December 31, 2026
 
 ### Added
