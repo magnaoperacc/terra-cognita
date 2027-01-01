@@ -6,10 +6,19 @@ What changed in Terra Cognita and the Terra Suite MCP, newest first. The Terra S
 
 ### Added
 
+- **Assistants can read a map.** Give one a link from either app and it can say what the map shows, list its settings and give its numbers.
+- **Assistants can change a map's data.** They can correct single numbers, add or take out columns and yearly measures, or replace all the data, on any map, including one shared from the app. Before, the data of a shared map could not change. A shared World Bank or UN map can also get other years or another comparison.
+- **Assistants can open project files** from Terra Cognita and Terra Historica.
+- **Figures without a map.** Assistants can read any World Bank or UN measure, by country or by year, with its definition, source and notes.
+- **Historical events.** Assistants can look up landmark events, periods and the years when most borders changed, the territories a state owned, and the atlas's sources.
+- Assistants can put a different unit before each column, order and outline the layers of a pixel map, and list every country.
+
 - Each public page has its own title, description and address for search results and shared links, and its text can be read before the app loads. There is a sitemap and a robots.txt.
 
 ### Fixed
 
+- Through an assistant, putting place colors or a unit back to the default on a shared map now works.
+- Assistants can change the comparison on a map whose color column was set, which used to fail.
 - An address that does not exist now says so to search engines. It still opens the app.
 
 ## December 30, 2026

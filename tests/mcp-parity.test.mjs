@@ -2,6 +2,7 @@
 // map shown beside the chat, the logo, country guides and files.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { mcpData } from '../scripts/mcp-data.mjs';
 import { decodeState, encodeState, sanitizePayload } from '../src/share.js';
@@ -169,8 +170,82 @@ const csv = 'c,GDP,People\nFrance,10,2\nSpain,20,5\nItaly,30,3', yearly = 'Popul
   assert.deepEqual(map.timeline.values, original.map.timeline.values); assert.deepEqual(map.choropleth, shared.choropleth, 'untouched colors stay exactly as they were');
   const again = (await make({ map: url, colors: 'blues', calculated_fields: [{ name: 'Growth', a: 'Population', operation: 'year_over_year' }], year: 2021, focus: 'France', remove: ['theme'] }, 'update_map')).map;
   assert.equal(again.choropleth.ramp, 'blues'); assert.equal(again.choropleth.min, 1); assert.equal(again.derived.length, 1); assert.equal(again.frameIndex, 1); assert.equal(again.focus.key, 'FRA'); assert.equal(again.themePreference, 'system'); assert.equal(again.meta.title, 'New');
-  await refuse({ map: link, csv }, /data cannot be replaced/, 'update_map');
+  const swapped = (await make({ map: link, csv, focus_area: { west: 0, south: 0, east: 20, north: 60 } }, 'update_map')).map;
+  assert.deepEqual(swapped.data.FRA.fields.map(({ k, v }) => [k, v]), [['GDP', '10'], ['People', '2']]); assert.equal(swapped.view, 'globe'); assert.equal(swapped.choropleth.ramp, 'spectral'); assert.equal(swapped.focus.kind, 'box'); assert.equal(swapped.timeline.years.length, 0);
+  assert.equal(swapped.choropleth.min, null, 'limits of the old numbers do not fit the new ones');
+  const more = (await make({ map: link, more_csv: ['Visitors,2020,2021\nFrance,7,8\nSpain,5,6'], source: 'Tourist board' }, 'update_map')).map;
+  assert.deepEqual(Object.keys(more.timeline.series), ['Population', 'Visitors']); assert.equal(more.timeline.label, 'Population'); assert.equal(more.sources.series.Visitors.name, 'Tourist board');
+  const replaced = (await make({ map: link, more_csv: ['Population,2020,2021\nFrance,70,80\nSpain,50,60'] }, 'update_map')).map;
+  assert.deepEqual(replaced.timeline.years, ['2020', '2021']); assert.equal(Number(replaced.timeline.values.FRA['2021']), 80);
+  await refuse({ map: link, compare_with: 'SP.POP.TOTL' }, /without new data/, 'update_map');
+  await refuse({ map: link, set_values: { France: { x: 1 } }, csv }, /Give either new data/, 'update_map');
   console.log('PASS maps shared from the app can be changed');
+}
+{
+  const { url } = await make({ csv, place_colors: { Norway: '#ff0000' }, unit_prefix: { GDP: '$', People: '~' }, calculated_fields: [{ name: 'Each', a: 'GDP', b: 'People', operation: 'ratio' }] });
+  const change = (args) => make({ map: url, ...args }, 'update_map');
+  const values = ({ map }, key) => Object.fromEntries((map.data[key]?.fields || []).map(({ k, v }) => [k, v]));
+  const set = await change({ set_values: { france: { GDP: 11.5, Note: 'new' }, Spain: { People: null }, Germany: { GDP: 50 }, Narnia: { GDP: 1 } } });
+  assert.deepEqual(values(set, 'FRA'), { GDP: '11.5', People: '2', Note: 'new' }); assert.deepEqual(values(set, 'ESP'), { GDP: '20' }); assert.deepEqual(values(set, 'DEU'), { GDP: '50' });
+  assert.match(set.text, /Narnia/); assert.equal(set.map.choropleth.prefixes.GDP, '$'); assert.equal(set.map.choropleth.prefixes.People, '~'); assert.equal(set.map.viewOnly, true);
+  const dropped = await change({ drop_columns: ['GDP'] });
+  assert.deepEqual(values(dropped, 'FRA'), { People: '2' }); assert.equal(dropped.map.derived.length, 0, 'what was calculated from it goes too'); assert.equal(dropped.map.choropleth.field, 'People');
+  await refuse({ map: url, drop_columns: ['Gold'] }, /no column "Gold"/, 'update_map'); await refuse({ map: url, set_values: { Narnia: { GDP: 1 } } }, /No place name/, 'update_map');
+  // The copy has no request beside it, and can still be changed and cleared.
+  const bare = await make({ map: set.url, remove: ['place_colors', 'unit_prefix'] }, 'update_map');
+  assert.equal(Object.values(bare.map.data).some((entry) => entry.color), false); assert.equal(bare.map.data.NOR, undefined); assert.deepEqual(Object.values(bare.map.choropleth.prefixes || {}).filter(Boolean), []);
+
+  const timed = await make({ csv: yearly, more_csv: ['Visitors,2020,2021\nFrance,7,8\nSpain,5,6'] });
+  const third = await make({ map: timed.url, more_csv: ['Hotels,2020,2021\nFrance,1,2\nSpain,3,4'] }, 'update_map');
+  assert.deepEqual(Object.keys(third.map.timeline.series), ['Population', 'Visitors', 'Hotels'], 'added to the ones already there');
+  const fewer = await make({ map: timed.url, drop_columns: ['Population'] }, 'update_map');
+  assert.deepEqual(Object.keys(fewer.map.timeline.series), ['Visitors']); assert.equal(fewer.map.timeline.label, 'Visitors'); assert.deepEqual(fewer.map.timeline.years, ['2020', '2021']);
+  await refuse({ map: timed.url, set_values: { France: { Population: 3 } } }, /yearly measure/, 'update_map');
+  console.log('PASS single values and columns can be changed');
+}
+{
+  const settings = (text) => JSON.parse(text.match(/^Settings: (.*)$/m)[1]), read = async (args) => { const result = await call('read_map', args); assert(!result.isError, result.text); return result.text; };
+  const made = await make({ title: 'Read me', csv: 'c,GDP,Note\nFrance,10,"a, ""b"" c"\nGeorgia,20,x\nSpain,30,y', colors: 'warm', theme: 'dark', view: 'globe', focus: 'France', place_colors: { Norway: '#ff0000' }, calculated_fields: [{ name: 'Twice', a: 'GDP', b: 'GDP', operation: 'difference' }], points_csv: 'name,lat,lon\nParis,48.9,2.35' });
+  const text = await read({ map: made.url, data: true }), found = settings(text);
+  assert.match(text, /^Read me\n/); assert.equal(found.colors, 'warm'); assert.equal(found.theme, 'dark'); assert.equal(found.focus, 'France'); assert.deepEqual(found.place_colors, { Norway: '#ff0000' }); assert.deepEqual(found.calculated_fields, [{ name: 'Twice', a: 'GDP', b: 'GDP', operation: 'difference' }]);
+  assert.match(text, /Paris,48\.9,2\.35/); assert(!/Columns:\nplace/.test(await read({ map: made.url })), 'the numbers only when asked for');
+  // What is read back makes the same map.
+  const again = (await make({ title: 'Read me', csv: text.match(/^Columns:\n(place[^]*?)\n\n/m)[1], ...found, points_csv: text.match(/^Points:\n([^]*)$/m)[1] })).map;
+  assert.deepEqual(again.data, made.map.data); assert.deepEqual(again.choropleth, made.map.choropleth); assert.deepEqual(again.derived, made.map.derived); assert.deepEqual(again.focus, made.map.focus);
+  const old = await make({ csv: 'GDP,1980,2000\nUSSR,5,\nRussia,,7\nFrance,1,2', historical_borders: true });
+  const past = await read({ map: old.url, data: true }); assert.equal(settings(past).historical_borders, true);
+  assert.deepEqual((await make({ csv: past.match(/^GDP:\n([^]*)$/m)[1], historical_borders: true })).map.timeline.values, old.map.timeline.values);
+  const bank = await make({ measure: 'SP.POP.TOTL', compare_with: 'NY.GDP.MKTP.CD', comparison: 'calculate', operation: 'ratio', from_year: 2000, to_year: 2010 });
+  const shown = settings(await read({ map: bank.url })); assert.deepEqual([shown.measure, shown.compare_with, shown.operation, shown.from_year, shown.to_year], ['SP.POP.TOTL', 'NY.GDP.MKTP.CD', 'ratio', 2000, 2010]);
+  const cut = await read({ map: (await make({ measure: 'SP.POP.TOTL', from_year: 1960, to_year: 2020 })).url, data: true }); assert(cut.length < 70_000); assert.match(cut, /Cut off here/);
+  await refuse({ map: 'a'.repeat(20) }, /not found/, 'read_map');
+  console.log('PASS a map can be read back');
+
+  // A World Bank map shared from the app keeps its measures changeable.
+  const id = 'd'.repeat(20); stored.set(id, { value: JSON.stringify({ state: await encodeState(bank.map) }), metadata: { renewed: 9e9 } });
+  const next = (await make({ map: id, to_year: 2005, compare_with: 'NY.GDP.PCAP.CD', colors: 'warm' }, 'update_map')).map;
+  assert.equal(next.atlas.a, 'SP.POP.TOTL'); assert.equal(next.atlas.b, 'NY.GDP.PCAP.CD'); assert.equal(next.timeline.years.at(-1), '2005'); assert.equal(next.timeline.years[0], '2000'); assert.equal(next.choropleth.ramp, 'warm');
+  const single = (await make({ map: id, remove: ['compare_with', 'comparison', 'operation'] }, 'update_map')).map; assert.equal(single.atlas.mode, 'single');
+  console.log('PASS the measures of a shared map can be changed');
+}
+{
+  const { url, map } = await make({ csv, colors: 'warm', title: 'Mine' }), project = await (await send(`/api/maps/${url.split('#m=')[1]}.json`)).text();
+  const opened = (await make({ project, title: 'Theirs', theme: 'dark' })).map;
+  assert.deepEqual(opened.data, map.data); assert.equal(opened.choropleth.ramp, 'warm'); assert.equal(opened.meta.title, 'Theirs'); assert.equal(opened.themePreference, 'dark'); assert.equal(opened.viewOnly, true);
+  assert.equal((await make({ project, editable: true })).map.viewOnly, undefined);
+  const regions = (await make({ project: JSON.stringify({ FRA: { color: '#00ff00', fields: [{ k: 'GDP', v: '3' }] }, ESP: { fields: [{ k: 'GDP', v: '4' }] } }) })).map;
+  assert.equal(regions.data.FRA.color, '#00ff00'); assert.equal(regions.choropleth.field, 'GDP');
+  await refuse({ project, csv }, /one of csv, measure or project/); await refuse({ project: 'nope' }, /not valid JSON/); await refuse({ project: '{"destination":"history","atlasYear":1500}' }, /create_history_map/); await refuse({ project: '{}' }, /no data/);
+  console.log('PASS a project file opens as a map');
+}
+{
+  const ask = async (args) => { const result = await call('read_measure', args); assert(!result.isError, result.text); return result.text; };
+  const all = await ask({ measure: 'SP.POP.TOTL', year: 2000 }); assert.match(all, /^2000, \d+ countries, highest first/m); assert.match(all, /^1\. China: /m); assert.match(all, /CC BY 4\.0/);
+  const some = await ask({ measure: 'SP.POP.TOTL', places: ['france', 'World', 'Narnia'], from_year: 2000, to_year: 2002 });
+  assert.match(some, /^France: 2000: \d+, 2001: \d+, 2002: \d+$/m); assert.match(some, /^World \(World Bank group\): 2000: 6\d+/m); assert.match(some, /Not recognized: Narnia/);
+  await refuse({ measure: 'SP.POP.TOTL', year: 1700 }, /has data for/, 'read_measure'); await refuse({ measure: 'SP.POP.TOTL', places: ['France'], year: 2000 }, /from_year/, 'read_measure'); await refuse({ measure: 'NOPE' }, /NOPE/, 'read_measure');
+  assert.match((await call('find_regions')).text, /^251 countries:\n/);
+  console.log('PASS the numbers of a measure can be read');
 }
 {
   const { url } = await make({ csv, title: 'My map' }), id = url.split('#m=')[1];
@@ -191,6 +266,9 @@ const csv = 'c,GDP,People\nFrance,10,2\nSpain,20,5\nItaly,30,3', yearly = 'Popul
   const page = await send(new URL((await call('export_map', { map: url, format: 'html' })).text.split('\n')[0]).pathname);
   assert.match(page.headers.get('content-disposition'), /^attachment/); assert.match(page.headers.get('content-security-policy'), /sandbox/);
   await refuse({ map: `${ORIGIN}/app#m=${'a'.repeat(20)}`, format: 'png' }, /not found/, 'export_map');
+  const order = ['water', 'land', 'lakes', 'rivers', 'borders'];
+  await call('export_map', { map: url, format: 'pixel', pixel: { order, outlines: ['land'] } }); assert.deepEqual(rendered.at(-1).options.pixel, { order, outlines: { land: true } });
+  await refuse({ map: url, format: 'pixel', pixel: { order: ['land', 'land', 'water', 'rivers', 'lakes'] } }, /each layer once/, 'export_map');
   console.log('PASS files from a map');
 }
 {

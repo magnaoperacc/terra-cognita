@@ -16,12 +16,15 @@ const SECTIONS = [
   ['using', 'Using the tools'],
   ['find-regions', 'find_regions'],
   ['list-indicators', 'list_indicators'],
+  ['read-measure', 'read_measure'],
   ['create-map', 'create_map'],
   ['update-map', 'update_map'],
+  ['read-map', 'read_map'],
   ['export-map', 'export_map'],
   ['country-guide', 'country_guide'],
   ['changing-borders', 'Changing borders'],
   ['find-historical-states', 'find_historical_states'],
+  ['find-historical-events', 'find_historical_events'],
   ['create-history-map', 'create_history_map'],
   ['update-history-map', 'update_history_map'],
   ['data', 'Data sources and licenses'],
@@ -81,7 +84,7 @@ export default function McpDocs({ path }) {
     <SitePage
       path={path}
       title="Terra Suite MCP"
-      lead="Connect an AI assistant to Terra Cognita and Terra Historica, then ask it to make, change, or export a map."
+      lead="Connect an AI assistant to Terra Cognita and Terra Historica, then ask it to make, read, change, or export a map."
     >
       <div className="site-shell support-layout">
         <nav className="support-toc" aria-label="On this page">
@@ -103,8 +106,9 @@ export default function McpDocs({ path }) {
           <Section id="overview" title="What the MCP does">
             <p>
               The Terra Suite MCP is a remote Model Context Protocol server for two apps. An
-              assistant that supports MCP can call its tools to make maps, change them, and export
-              files.
+              assistant that supports MCP can call its tools to make maps, read and change them, and
+              export files. It can do nearly everything the two apps can. What it cannot do is listed
+              under <a href="#limits">Limits</a>.
             </p>
             <ul>
               <li><strong>Terra Cognita</strong> maps numbers: your own data, or any of thousands of World Bank and UN measures. A timeline can draw each year with the <a href="#changing-borders">borders of that year</a>.</li>
@@ -119,7 +123,7 @@ export default function McpDocs({ path }) {
               <li>Transport: Streamable HTTP. Clients send JSON-RPC with <code>POST</code>. A successful reply is an event stream.</li>
               <li>Authentication: none. Leave the key and token fields empty.</li>
               <li>Account: none.</li>
-              <li>Server name: <code>terra-suite</code>. Current server version: <code>2.0.0</code>.</li>
+              <li>Server name: <code>terra-suite</code>. Current server version: <code>2.1.0</code>.</li>
               <li><code>https://terrahistorica.magnaopera.cc/mcp</code> reaches the same server and has the same tools. Connect one address, not both.</li>
             </ul>
             <p>
@@ -129,7 +133,7 @@ export default function McpDocs({ path }) {
             </p>
             <p>
               The server keeps no session between requests. Each request is handled on its own.
-              It exposes nine tools and two resources, the map views of the two apps that some
+              It exposes twelve tools and two resources, the map views of the two apps that some
               assistants show beside the chat.
             </p>
             <p>
@@ -320,6 +324,9 @@ npx wrangler dev`}</pre>
               <li>“Color California, Oregon, and Washington, and frame the map on the United States.”</li>
               <li>“Look up Japan’s country guide, including every year of GDP.”</li>
               <li>“Change that map to a globe, then export a PNG.”</li>
+              <li>“Here is a link to my map. What is in it, and which country is highest?”</li>
+              <li>“In that map, change Finland to 11.8 and take out the population column.”</li>
+              <li>“What happened to the borders of Europe between 1910 and 1920?”</li>
             </ul>
             <p>
               Tool results are text. The four tools that make or change a map also
@@ -338,7 +345,7 @@ npx wrangler dev`}</pre>
             <p>
               Checks which country or subdivision names Terra Cognita recognizes, and suggests
               matches for the rest. With only a country, it lists that country’s states or
-              provinces and their codes. <code>create_map</code> checks names too, so this tool is
+              provinces and their codes. With nothing, it lists all 251 countries. <code>create_map</code> checks names too, so this tool is
               for long or unusual lists. Read-only.
             </p>
             <ParamTable rows={[
@@ -347,7 +354,7 @@ npx wrangler dev`}</pre>
               ['country', 'string', 'none', 'List or search only this country’s subdivisions. At most 200 characters.'],
               ['former_states', 'boolean', 'false', 'List the states since 1900 that no longer exist, and the years each is drawn, for a map with historical_borders.']
             ]} />
-            <p>Give <code>names</code>, or <code>country</code>, or <code>former_states</code>. Otherwise the call fails.</p>
+            <p>With <code>detail</code> set to provinces, give <code>names</code> or a <code>country</code>.</p>
             <pre>{`{ "names": ["USA", "Korea", "Czech Republic"] }`}</pre>
             <pre>{`{ "country": "Canada" }`}</pre>
             <p>
@@ -378,18 +385,36 @@ npx wrangler dev`}</pre>
             </ul>
           </Section>
 
+          <Section id="read-measure" title="read_measure">
+            <p>
+              Returns the numbers of a World Bank or UN measure, with its definition, unit, source,
+              providers, license and retrieval date. Use it to answer a question without a map, or to
+              check one. Read-only.
+            </p>
+            <ParamTable rows={[
+              ['measure', 'string', 'required', 'A World Bank or UN code from list_indicators.'],
+              ['places', 'array of strings', 'none', 'Up to 50 countries to give every year of, with the source’s notes, such as estimated. The four measures stored with the app also take World Bank groups, such as World.'],
+              ['year', 'integer', 'latest most countries report', 'Without places: lists every country for this year, highest first.'],
+              ['from_year', 'integer', 'first year', 'With places: first year.'],
+              ['to_year', 'integer', 'last year', 'With places: last year.']
+            ]} />
+            <pre>{`{ "measure": "SP.DYN.LE00.IN", "places": ["Japan", "World"], "from_year": 2000 }`}</pre>
+            <p>Years and countries without a figure at the source are left out. They are never filled in.</p>
+          </Section>
+
           <Section id="create-map" title="create_map">
             <p>
               Makes a map and returns a link of the form{' '}
               <code>https://terracognita.magnaopera.cc/app#m=…</code>. Give either{' '}
-              <code>csv</code> or <code>measure</code>. A map of colored places or points alone
-              can omit both if <code>place_colors</code> or <code>points_csv</code> is set.
+              <code>csv</code>, <code>measure</code>, or <code>project</code>. A map of colored places or points alone
+              can omit all three if <code>place_colors</code> or <code>points_csv</code> is set.
             </p>
             <ParamTable rows={[
               ['title', 'string', 'required', 'Shown above the map. 1 to 200 characters.'],
               ['description', 'string', 'none', 'One or two sentences. At most 1,000 characters.'],
               ['csv', 'string', 'none', 'Place data. First column: names or codes. Other columns: numbers or categories. For a timeline, put the measure name in the first header cell and years in the rest. For points, use name, latitude, and longitude. size and color are optional.'],
               ['measure', 'string', 'none', 'A World Bank or UN code from list_indicators. Give csv or measure.'],
+              ['project', 'string', 'none', 'The text of a project file (.json) from Terra Cognita, to open it as a map. Region values in the JSON form the Data panel takes also work. Other settings sent with it replace its own. A project that shows the historical atlas goes to create_history_map.'],
               ['more_csv', 'array of strings', 'none', 'Up to 5 extra yearly CSVs for the same places. Needs a yearly csv. Each needs its own name in the first header cell.'],
               ['points_csv', 'string', 'none', 'Points to put on top of a place map. name, latitude, longitude. size and color optional.'],
               ['place_colors', 'object of hex colors', 'none', 'A color for single places by name. Wins over the data. Works without csv or measure.'],
@@ -411,7 +436,7 @@ npx wrangler dev`}</pre>
               ['min', 'number', 'data minimum', 'Low end of the color scale.'],
               ['max', 'number', 'data maximum', 'High end of the color scale.'],
               ['midpoint', 'number', 'none', 'Middle of a diverging ramp, such as 0.'],
-              ['unit_prefix', 'string', 'none', 'Put before numbers, such as $. At most 5 characters.'],
+              ['unit_prefix', 'string, or object of strings', 'none', 'Put before numbers, such as $. At most 8 characters. For several columns, give one for each by name.'],
               ['show_numbers', 'boolean', 'false', 'Write each place’s value on the map.'],
               ['short_numbers', 'boolean', 'true', 'true: 1.2M. false: 1,200,000.'],
               ['seconds_per_frame', 'number', '1', 'Timeline speed. From 0.05 to 60.'],
@@ -466,20 +491,30 @@ npx wrangler dev`}</pre>
             <p>
               Makes a changed copy of a map and returns a new link. The old link keeps showing
               the old map. Works on maps from <code>create_map</code>, and on maps shared from
-              the app. On a map shared from the app, the data stays as it is. Settings can change.
+              the app.
             </p>
             <ParamTable rows={[
               ['map', 'string', 'required', 'The link of the map to change, or its id. At most 500 characters.'],
               ['title', 'string', 'kept', 'Optional on update. Same limits as create_map.'],
+              ['set_values', 'object of objects', 'none', 'Add or correct single values, by place and then column. null removes one. A new column name adds a column. Not for yearly measures.'],
+              ['drop_columns', 'array of strings', 'none', 'Up to 50 columns, calculated fields, or yearly measures to take out. Fields calculated from them go too.'],
               ['remove', 'array of setting names', 'none', 'Settings to put back to their defaults. title, csv, and measure stay unless you send a new value.']
             ]} />
             <p>
-              Every other <code>create_map</code> parameter can be sent. Send only what changes.
+              Every other <code>create_map</code> parameter can be sent, except <code>project</code>. Send only what changes.
               New <code>csv</code> or <code>measure</code> clears settings tied to the old columns
               or years. Setting <code>colors</code> clears <code>custom_colors</code>. Setting{' '}
               <code>focus</code> clears <code>focus_area</code>, and the reverse. Setting{' '}
               <code>editable</code> clears <code>hide_timeline</code>, and the reverse.
             </p>
+            <h3>Changing the data</h3>
+            <ul>
+              <li><strong>All of it:</strong> send a new <code>csv</code> or <code>measure</code>. The look of the map stays. On a map shared from the app, send the <code>source</code> of the new numbers too.</li>
+              <li><strong>A few numbers:</strong> use <code>set_values</code>. The rest of the data need not be sent again.</li>
+              <li><strong>A yearly measure:</strong> send it in <code>more_csv</code>. One with a new name is added, and one with the same name replaces the old one.</li>
+              <li><strong>Less of it:</strong> use <code>drop_columns</code>.</li>
+              <li><strong>A World Bank or UN map:</strong> change <code>from_year</code>, <code>to_year</code>, <code>compare_with</code>, <code>comparison</code>, or <code>operation</code>, and it is made again from the source. On other maps these need a <code>measure</code>.</li>
+            </ul>
             <p>
               Send <code>historical_borders: true</code> to add changing borders to a timeline that
               has none, including one shared from the app. They stay on when you send newer yearly
@@ -491,10 +526,32 @@ npx wrangler dev`}</pre>
   "view": "globe",
   "colors": "warm"
 }`}</pre>
+            <pre>{`{
+  "map": "https://terracognita.magnaopera.cc/app#m=abcdefghijklmnopqrst",
+  "set_values": { "Finland": { "Coffee (kg)": 11.8 }, "Brazil": { "Coffee (kg)": null } },
+  "drop_columns": ["Population"]
+}`}</pre>
             <p>
-              If the map is missing or expired, the call fails and asks for a new map. A map
-              shared from the app keeps its data. To map other data, make a new map with{' '}
-              <code>create_map</code>.
+              If the map is missing or expired, the call fails and asks for a new map.
+            </p>
+          </Section>
+
+          <Section id="read-map" title="read_map">
+            <p>
+              Says what is in a saved map of either app: its title, its settings, and its columns,
+              years, and places. Use it on a map someone shares, before changing it, or to answer
+              questions about it. Read-only.
+            </p>
+            <ParamTable rows={[
+              ['map', 'string', 'required', 'The link of the map, or its id.'],
+              ['data', 'boolean', 'false', 'Include the numbers, as CSV that create_map can take. For a history map, the states of the year it opens on.']
+            ]} />
+            <pre>{`{ "map": "https://terracognita.magnaopera.cc/app#m=abcdefghijklmnopqrst", "data": true }`}</pre>
+            <p>
+              The settings have the names the other tools take, so they can be sent back to make a
+              similar map. At most about 60,000 characters of a Terra Cognita map’s numbers are
+              returned. When they are cut off, the reply says so, and <code>export_map</code> with
+              format csv has all of them.
             </p>
           </Section>
 
@@ -507,7 +564,7 @@ npx wrangler dev`}</pre>
             </p>
             <ParamTable rows={[
               ['map', 'string', 'required', 'The link of the map, or its id.'],
-              ['format', 'png, jpeg, gif, webm, pixel, html, csv, json', 'required', 'png or jpeg image; gif or webm animation of a timeline; pixel, a flat-colored world without data; html, the interactive map in one file; csv, the data, or for a history map the states of the year it opens on; json, a project file the app can open.'],
+              ['format', 'png, jpeg, gif, webm, pixel, html, csv, json', 'required', 'png or jpeg image; gif or webm animation of a timeline; pixel, a flat-colored world without data; html, the interactive map in one file; csv, the data, or for a history map the states of the year it opens on; json, a project file the app, or the project parameter here, can open.'],
               ['size', 'integer 1 to 3', '2', 'For png and jpeg. 1 screen, 2 print, 3 poster.'],
               ['legend', 'boolean', 'true', 'Draw the legend.'],
               ['year_label', 'boolean', 'true', 'Write the year on the file.'],
@@ -518,7 +575,7 @@ npx wrangler dev`}</pre>
               ['to_year', 'integer', '100 years after from_year', 'For gif and webm of a history map: last year.'],
               ['year_step', 'integer 1 to 500', '1, or more for long spans', 'For gif and webm of a history map: years between frames.'],
               ['spin', 'number', 'none', 'For gif and webm of a globe: degrees to turn each frame. From 0 to 12.'],
-              ['pixel', 'object', 'pixel defaults', 'For pixel: land, water, borders, borderWidth 1 to 20, rivers, lakes, km2PerPixel 20 to 1000, centralMeridian, output composite or one layer.']
+              ['pixel', 'object', 'pixel defaults', 'For pixel: land, water, borders, borderWidth 1 to 20, rivers, lakes, km2PerPixel 20 to 1000, centralMeridian, output composite or one layer, order of all five layers from bottom to top, and outlines, the layers to outline in black.']
             ]} />
             <pre>{`{
   "map": "https://terracognita.magnaopera.cc/app#m=abcdefghijklmnopqrst",
@@ -586,10 +643,28 @@ npx wrangler dev`}</pre>
             </p>
             <ParamTable rows={[
               ['query', 'string', 'none', 'Name or part of one, in English. At most 200 characters.'],
-              ['year', 'integer', 'none', 'From 0 to 2026. Alone, lists every state of the year. With query, says what the state was in that year.']
+              ['year', 'integer', 'none', 'From 0 to 2026. Alone, lists every state of the year. With query, says what the state was in that year, and lists the territories it owned.'],
+              ['about', 'boolean', 'false', 'Include the atlas’s sources and licenses, what was changed in them, and its limits.']
             ]} />
             <p>Give at least one of them.</p>
             <pre>{`{ "query": "Prussia", "year": 1800 }`}</pre>
+          </Section>
+
+          <Section id="find-historical-events" title="find_historical_events">
+            <p>
+              Lists what Terra Historica’s atlas notes about a span of years: landmark events, large
+              states that appear or disappear, the periods, and the years when the most borders
+              changed. For one year, it also names the states whose borders changed. Use it to choose
+              the year or span of a history map. Read-only. All parameters are optional.
+            </p>
+            <ParamTable rows={[
+              ['search', 'string', 'none', 'Words an event must contain. At most 200 characters.'],
+              ['from_year', 'integer', '0', 'First year, from 0 to 2026. Alone, only that year.'],
+              ['to_year', 'integer', '2026', 'Last year.']
+            ]} />
+            <pre>{`{ "from_year": 1910, "to_year": 1920 }`}</pre>
+            <pre>{`{ "search": "Constantinople" }`}</pre>
+            <p>At most 120 events are returned. Search, or give fewer years, to see the rest.</p>
           </Section>
 
           <Section id="create-history-map" title="create_history_map">
@@ -602,14 +677,15 @@ npx wrangler dev`}</pre>
             <ParamTable rows={[
               ['title', 'string', 'required', 'Shown above the map. 1 to 200 characters.'],
               ['description', 'string', 'none', 'One or two sentences. At most 1,000 characters.'],
-              ['year', 'integer', 'with focus, the year that state was largest', 'Year to open on, from 0 to 2026. Needed without focus.'],
+              ['year', 'integer', 'with focus, the year that state was largest', 'Year to open on, from 0 to 2026. Needed without focus or project.'],
+              ['project', 'string', 'none', 'The text of a project file (.json) from Terra Historica, to open it as a map. Other settings sent with it replace its own.'],
               ['color_by', 'form, empire_colonies, empire, core_colony, area, distinct, or blank', 'form', 'form of state, such as kingdom or republic; empire_colonies, each empire with its colonies in a lighter shade; empire, only the major empires; core_colony, states against colonies; area, size; distinct, a color for each state; blank, borders only.'],
               ['territories', 'lighter, merged, or separate', 'lighter', 'Colonies and other possessions: a lighter shade of their owner, merged into it, or separate states.'],
               ['show_only', 'string', 'none', 'One group of the legend to keep in full color, such as “British Empire” with color_by empire.'],
               ['highlight_changes', 'boolean', 'false', 'Highlight the borders that changed that year.'],
               ['show_names', 'boolean', 'true', 'Write the names of states on the map.'],
               ['color_seed', 'integer 1 to 9999', 'none', 'Another number gives other colors, where color_by has a color for each state.'],
-              ['seconds_per_year', 'number', '0.22', 'Timeline speed. From 0.05 to 60.'],
+              ['seconds_per_year', 'number', '0.22', 'Timeline speed. From 0.02, which is 50 years a second, to 60.'],
               ['hide_timeline', 'boolean', 'false', 'Show one year without playback controls. View-only maps only.'],
               ['focus', 'string', 'none', 'A state of that year to frame and highlight, such as “Ottoman Empire”.'],
               ['projection', 'the create_map list, equalEarth, or mollweide', 'naturalEarth', '2D projection.'],
@@ -644,7 +720,7 @@ npx wrangler dev`}</pre>
               ['remove', 'array of setting names', 'none', 'Settings to put back to their defaults. title and year stay unless you send a new value.']
             ]} />
             <p>
-              Every <code>create_history_map</code> parameter can be sent. Send only what changes.
+              Every <code>create_history_map</code> parameter except <code>project</code> can be sent. Send only what changes.
             </p>
             <pre>{`{
   "map": "https://terrahistorica.magnaopera.cc/app#m=abcdefghijklmnopqrst",
@@ -679,7 +755,7 @@ npx wrangler dev`}</pre>
                   <tr><td>Requests to <code>/mcp</code></td><td>120 per address per minute. 600 for each address Claude uses.</td></tr>
                   <tr><td>Requests to <code>/api/</code> and <code>/mcp</code> together</td><td>100 per address per 10 seconds, at the Cloudflare edge.</td></tr>
                   <tr><td>Tool calls in one request</td><td>5</td></tr>
-                  <tr><td>CSV in one request</td><td>1 MB across every CSV field, 300 columns in one CSV</td></tr>
+                  <tr><td>CSV in one request</td><td>1 MB across every CSV and project field, 300 columns in one CSV</td></tr>
                   <tr><td>Maps saved</td><td>20 per address per minute. 300 for each address Claude uses.</td></tr>
                   <tr><td>Maps saved each day</td><td>100 maps or 40 MB per address. 3,000 maps or 250 MB for everyone, with a separate allowance of that size for Claude. Counted separately in each app.</td></tr>
                   <tr><td>Rendered files each day</td><td>20 per address. 100 files or 400 MB for everyone, with a separate allowance of that size for Claude.</td></tr>
@@ -695,6 +771,11 @@ npx wrangler dev`}</pre>
               already saved still open. When a rendered export is refused, open the map and use
               its Export panel.
             </p>
+            <p>These need the apps themselves:</p>
+            <ul>
+              <li>Pixel maps with more detail than 20 km² a pixel. The app goes to 1.</li>
+              <li>Your own list of maps, and undo. They are kept in your browser, and the server cannot see them. To give an assistant one of those maps, share a link to it or send its project file.</li>
+            </ul>
           </Section>
 
           <Section id="privacy" title="Privacy">
@@ -702,7 +783,8 @@ npx wrangler dev`}</pre>
               The server needs no account. The assistant sends the tool arguments you asked for,
               including any CSV, title, and source. The app stores the saved map and its data. Terra Cognita
               also stores the request used to make it, so <code>update_map</code> can change it later.
-              Opening the map returns the map itself.
+              Opening the map returns the map itself, and <code>read_map</code> describes the map, not
+              the request. A project file or values you send are saved as part of the map.
             </p>
             <p>
               Anyone with a map link can open the map and download its data. A view-only link
@@ -720,7 +802,7 @@ npx wrangler dev`}</pre>
 
           <Section id="versioning" title="Versioning">
             <p>
-              The server reports version <code>2.0.0</code> in its MCP <code>serverInfo</code>.
+              The server reports version <code>2.1.0</code> in its MCP <code>serverInfo</code>.
               Saved maps stay at share format <code>v: 1</code>. New optional fields are omitted
               when empty, so an older map still opens.
             </p>
@@ -728,6 +810,10 @@ npx wrangler dev`}</pre>
               Tool names have stayed the same as tools were added. A client that cached an older
               tool list should refresh it. In ChatGPT, a workspace admin may need to refresh the
               plugin’s tools after a server change.
+            </p>
+            <p>
+              Version 2.1.0 added <code>read_map</code>, <code>read_measure</code>, and{' '}
+              <code>find_historical_events</code>, project files, and changes to the data of any map.
             </p>
             <p>
               Version 2.0.0 renamed the Terra Cognita MCP to the Terra Suite MCP, and added the three
@@ -762,7 +848,7 @@ npx wrangler dev`}</pre>
               <dd>The source does not draw it in those years. Call <code>find_regions</code> with <code>former_states: true</code> to see the years of each one.</dd>
 
               <dt>Some places are missing from the map.</dt>
-              <dd>The names were not recognized, or a name could mean more than one place. Call <code>find_regions</code>, fix the names, then call <code>update_map</code> with the corrected CSV.</dd>
+              <dd>The names were not recognized, or a name could mean more than one place. Call <code>find_regions</code>, fix the names, then call <code>update_map</code> with the corrected CSV, or with only those places in <code>set_values</code>.</dd>
 
               <dt>The assistant says it cannot save a map or make a file.</dt>
               <dd>A per-minute or daily limit was reached. Wait a minute, or try again tomorrow. For a file, open the map and use Export.</dd>

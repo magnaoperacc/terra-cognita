@@ -64,7 +64,8 @@ export default {
         // Terra Historica counts what this caller saves against its own daily budget.
         historica: env.HISTORICA && {
           create: (spec) => env.HISTORICA.create(spec, caller), change: (id, changes, remove) => env.HISTORICA.change(id, changes, remove, caller),
-          lookUp: (query) => env.HISTORICA.lookUp(query), open: (id) => env.HISTORICA.open(id)
+          lookUp: (query) => env.HISTORICA.lookUp(query), events: (query) => env.HISTORICA.events(query),
+          read: (id, options) => env.HISTORICA.read(id, options), open: (id) => env.HISTORICA.open(id)
         },
         historyOrigin: env.HISTORICA_ORIGIN
       }), { onerror: (error) => console.error(error) });

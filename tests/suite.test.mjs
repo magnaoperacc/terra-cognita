@@ -27,6 +27,8 @@ const env = {
     create: async (...args) => { calls.push(['create', ...args]); return args[0].focus === 'Narnia' ? { error: 'No state called "Narnia"' } : { id: made, summary: 'Opens on 1914' }; },
     change: async (...args) => { calls.push(['change', ...args]); return { id: made, summary: 'Changed' }; },
     lookUp: async (query) => ({ text: JSON.stringify(query) }),
+    events: async (query) => ({ text: `events ${JSON.stringify(query)}` }),
+    read: async (id, options) => ({ text: `map ${id} ${JSON.stringify(options)}` }),
     open: async (id) => states[id] || { error: 'That map was not found.' }
   }
 };
@@ -41,7 +43,7 @@ const refuse = async (name, args, pattern) => { const { isError, text } = await 
   assert.deepEqual([client.getServerVersion().name, client.getServerVersion().title], ['terra-suite', 'Terra Suite']);
   assert.match(client.getInstructions(), /Terra Cognita[^]*Terra Historica/); assert.match(client.getInstructions(), /historical_borders: true/);
   const { tools } = await client.listTools();
-  assert.deepEqual(tools.map(({ name }) => name).sort(), ['country_guide', 'create_history_map', 'create_map', 'export_map', 'find_historical_states', 'find_regions', 'list_indicators', 'update_history_map', 'update_map']);
+  assert.deepEqual(tools.map(({ name }) => name).sort(), ['country_guide', 'create_history_map', 'create_map', 'export_map', 'find_historical_events', 'find_historical_states', 'find_regions', 'list_indicators', 'read_map', 'read_measure', 'update_history_map', 'update_map']);
   for (const name of ['create_history_map', 'update_history_map']) assert.equal(tools.find((tool) => tool.name === name)._meta.ui.resourceUri, 'ui://terra-historica/map.html');
   const { contents: [page] } = await client.readResource({ uri: 'ui://terra-historica/map.html' });
   assert.deepEqual(page._meta.ui.csp, { connectDomains: [HISTORY], resourceDomains: [HISTORY] });
@@ -58,6 +60,10 @@ const refuse = async (name, args, pattern) => { const { isError, text } = await 
   await call('update_history_map', { map: `${HISTORY}/app#m=${old}`, year: 1920, remove: ['focus'] });
   calls.splice(0, calls.length - 1); assert.deepEqual(calls.pop().slice(0, 4), ['change', old, { year: 1920 }, ['focus']]);
   assert.equal((await call('find_historical_states', { query: 'Rome', year: 100 })).text, '{"query":"Rome","year":100}');
+  assert.equal((await call('find_historical_states', { about: true })).text, '{"about":true}');
+  assert.equal((await call('find_historical_events', { search: 'Rome', from_year: 400, to_year: 500 })).text, 'events {"search":"Rome","from_year":400,"to_year":500}');
+  assert.equal((await call('read_map', { map: `${HISTORY}/app#m=${made}`, data: true })).text, `map ${made} {"data":true}`);
+  await call('create_history_map', { title: 'T', project: '{"destination":"history"}', seconds_per_year: 0.02 }); assert.deepEqual(calls.pop()[1], { title: 'T', project: '{"destination":"history"}', seconds_per_year: 0.02 });
   console.log('PASS history maps are made, changed and looked up by Terra Historica');
 }
 {
@@ -75,7 +81,8 @@ const refuse = async (name, args, pattern) => { const { isError, text } = await 
   assert.match(text, /^https:\/\/maps\.example\/api\/exports\//); assert.deepEqual(rendered.pop(), { url: `${HISTORY}/app?export=1#m=${made}`, options: { format: 'gif', from_year: 1900, to_year: 1920, year_step: 5 } });
   assert.equal((await call('export_map', { map: link, format: 'csv' })).text.split('\n')[0], `${HISTORY}/api/maps/${made}.csv`);
   const data = (await call('create_map', { title: 'T', csv: 'c,v\nFrance,1\nSpain,2' })).structuredContent.url;
-  await refuse('export_map', { map: data, format: 'gif', from_year: 1900 }, /history maps/); await refuse('export_map', { map: `${HISTORY}/app#m=${present}`, format: 'csv' }, /json/);
+  await refuse('export_map', { map: data, format: 'gif', from_year: 1900 }, /history maps/);
+  assert.equal((await call('export_map', { map: `${HISTORY}/app#m=${present}`, format: 'csv' })).text.split('\n')[0], `${HISTORY}/api/maps/${present}.csv`);
   await call('export_map', { map: data, format: 'png' }); assert(rendered.pop().url.startsWith(`${ORIGIN}/app?export=1#m=`));
   console.log('PASS files from maps of either app');
 }

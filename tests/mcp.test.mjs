@@ -53,12 +53,18 @@ const refuse = async (args, pattern, tool = 'create_map') => { const { text, fai
 
 {
   const { tools } = await client.listTools();
-  assert.deepEqual(tools.map((tool) => tool.name).sort(), ['country_guide', 'create_history_map', 'create_map', 'export_map', 'find_historical_states', 'find_regions', 'list_indicators', 'update_history_map', 'update_map']);
+  assert.deepEqual(tools.map((tool) => tool.name).sort(), ['country_guide', 'create_history_map', 'create_map', 'export_map', 'find_historical_events', 'find_historical_states', 'find_regions', 'list_indicators', 'read_map', 'read_measure', 'update_history_map', 'update_map']);
   for (const tool of tools) {
     assert(tool.title && tool.description, tool.name);
     assert.equal(typeof tool.annotations.readOnlyHint, 'boolean'); assert.equal(tool.annotations.destructiveHint, false);
   }
-  console.log('PASS a real MCP client connects and lists nine titled, annotated tools');
+  const docs = await readFile(new URL('../src/site/McpDocs.jsx', import.meta.url), 'utf8');
+  for (const { name, inputSchema } of tools) {
+    assert(docs.includes(`title="${name}"`), `${name} has no section in the docs`);
+    for (const key of Object.keys(inputSchema.properties)) assert(new RegExp(`\\b${key}\\b`).test(docs), `${name}: ${key} is not in the docs`);
+  }
+  assert.equal(docs.split(`<code>${client.getServerVersion().version}</code>`).length, 3, 'the docs give another version');
+  console.log('PASS a real MCP client connects and lists twelve titled, annotated tools');
 }
 {
   const { text, map } = await make({ title: 'Coffee', csv: 'country,Coffee (kg),Tea (kg)\nFinland,12,1\nUnited States,4.2,0.2\nUK,2.8,1.9\nAtlantis,9,9', source: 'Survey' });
