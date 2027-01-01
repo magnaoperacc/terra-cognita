@@ -11,6 +11,7 @@ What changed in Terra Cognita and the Terra Suite MCP, newest first. The Terra S
 - **Assistants can open project files** from Terra Cognita and Terra Historica.
 - **Figures without a map.** Assistants can read any World Bank or UN measure, by country or by year, with its definition, source and notes.
 - **Historical events.** Assistants can look up landmark events, periods and the years when most borders changed, the territories a state owned, and the atlas's sources.
+- The Terra Suite MCP has its own logo, the globe with a bot. It used Terra Cognita's. Connect it again to see it, in assistants that show one.
 - Assistants can put a different unit before each column, order and outline the layers of a pixel map, and list every country.
 
 - Each public page has its own title, description and address for search results and shared links, and its text can be read before the app loads. There is a sitemap and a robots.txt.
@@ -19,6 +20,7 @@ What changed in Terra Cognita and the Terra Suite MCP, newest first. The Terra S
 
 - Through an assistant, putting place colors or a unit back to the default on a shared map now works.
 - Assistants can change the comparison on a map whose color column was set, which used to fail.
+- The MCP documentation is no longer cut off at the right in medium-width windows.
 - An address that does not exist now says so to search engines. It still opens the app.
 
 ## December 30, 2026
