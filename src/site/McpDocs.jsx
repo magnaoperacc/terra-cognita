@@ -787,10 +787,11 @@ npx wrangler dev`}</CopyableBlock>
               also stores the request used to make it, so <code>update_map</code> can change it later.
               Opening the map returns the map itself, and <code>read_map</code> describes the map, not
               the request. A project file or values you send are saved as part of the map.
+              Rows whose place was not recognized are kept in that request too, although the map does not show them.
             </p>
             <p>
               Anyone with a map link can open the map and download its data. A view-only link
-              hides editing controls. Saved maps stay until they expire.
+              hides editing controls. Saved maps stay until they expire, and cannot be deleted sooner.
             </p>
             <p>
               To count daily limits, the server keeps the caller’s address until the next day.

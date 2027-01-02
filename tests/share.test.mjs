@@ -31,3 +31,11 @@ assert.deepEqual(oldExport.workspaceScenes, {}); assert.equal(oldExport.retiredH
 const ordinary = sanitizePayload({ destination: 'create', detail: 'provinces', dataset_id: 'provinces', as_of: null, frameIndex: 2, data: {} });
 assert.equal(ordinary.detail, 'provinces'); assert.equal(ordinary.frameIndex, 2); assert(!('retiredHistory' in ordinary));
 console.log('PASS retired History links');
+
+// Links come with the map, so anyone can write one. Only web addresses may be opened.
+const linked = (url) => sanitizePayload({ sources: { series: { GDP: { kind: 'world-bank', code: 'X', url, termsUrl: url, apiUrl: url, licenseUrl: url } } } }).sources.series.GDP;
+for (const bad of ['javascript:alert(1)', ' JavaScript:alert(1)', 'java\nscript:alert(1)', 'data:text/html,x', 'file:///etc/passwd', 'http://a.example', '//a.example', 'https://', 7, {}]) {
+  assert.deepEqual(linked(bad), { kind: 'world-bank', code: 'X', name: '' }, String(bad));
+}
+assert.equal(linked('https://data.worldbank.org/indicator/X').url, 'https://data.worldbank.org/indicator/X');
+console.log('PASS addresses in a map that are not web addresses are dropped');
