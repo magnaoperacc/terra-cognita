@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { FEATURE_FLAGS } from '../../featureFlagDefinitions.js';
 import { applyFeatureFlags } from '../../features.js';
 import { SearchSelect } from '../common/SearchSelect.jsx';
+import { CopyableBlock } from '../common/CopyButton.jsx';
 import './adminPortal.css';
 
 export default function AdminPortal() {
@@ -82,7 +83,7 @@ export default function AdminPortal() {
       </form><h2>Pending changes</h2><button className="btn" disabled={busy} onClick={() => run(refresh)}>Refresh</button>
       {!staged.items.length && <p>No pending changes.</p>}
       {staged.items.map(item => <article key={item.id}><h3>{item.key}</h3><p>{item.kind} · {new Date(item.stagedAt).toLocaleString()}</p>
-        {item.kind === 'config' && <pre>{JSON.stringify(item.value, null, 2)}</pre>}
+        {item.kind === 'config' && <CopyableBlock text={JSON.stringify(item.value, null, 2)} />}
         <button className="btn primary" disabled={busy} onClick={() => run(async () => { await api('push', { ids: [item.id] }); await refresh(); setMessage(`${item.key} pushed to production.`); })}>Push to Production</button>
       </article>)}<h2>Production releases</h2>
       {!staged.pushes.length && <p>No releases yet.</p>}
