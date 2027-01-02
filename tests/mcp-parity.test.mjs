@@ -207,7 +207,7 @@ const csv = 'c,GDP,People\nFrance,10,2\nSpain,20,5\nItaly,30,3', yearly = 'Popul
   const settings = (text) => JSON.parse(text.match(/^Settings: (.*)$/m)[1]), read = async (args) => { const result = await call('read_map', args); assert(!result.isError, result.text); return result.text; };
   const made = await make({ title: 'Read me', csv: 'c,GDP,Note\nFrance,10,"a, ""b"" c"\nGeorgia,20,x\nSpain,30,y', colors: 'warm', theme: 'dark', view: 'globe', focus: 'France', place_colors: { Norway: '#ff0000' }, calculated_fields: [{ name: 'Twice', a: 'GDP', b: 'GDP', operation: 'difference' }], points_csv: 'name,lat,lon\nParis,48.9,2.35' });
   const text = await read({ map: made.url, data: true }), found = settings(text);
-  assert.match(text, /^Read me\n/); assert.equal(found.colors, 'warm'); assert.equal(found.theme, 'dark'); assert.equal(found.focus, 'France'); assert.deepEqual(found.place_colors, { Norway: '#ff0000' }); assert.deepEqual(found.calculated_fields, [{ name: 'Twice', a: 'GDP', b: 'GDP', operation: 'difference' }]);
+  assert.match(text, /^\(What follows [^\n]*\)\n\nRead me\n/); assert.equal(found.colors, 'warm'); assert.equal(found.theme, 'dark'); assert.equal(found.focus, 'France'); assert.deepEqual(found.place_colors, { Norway: '#ff0000' }); assert.deepEqual(found.calculated_fields, [{ name: 'Twice', a: 'GDP', b: 'GDP', operation: 'difference' }]);
   assert.match(text, /Paris,48\.9,2\.35/); assert(!/Columns:\nplace/.test(await read({ map: made.url })), 'the numbers only when asked for');
   // What is read back makes the same map.
   const again = (await make({ title: 'Read me', csv: text.match(/^Columns:\n(place[^]*?)\n\n/m)[1], ...found, points_csv: text.match(/^Points:\n([^]*)$/m)[1] })).map;

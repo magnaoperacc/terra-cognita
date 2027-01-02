@@ -62,7 +62,7 @@ const refuse = async (name, args, pattern) => { const { isError, text } = await 
   assert.equal((await call('find_historical_states', { query: 'Rome', year: 100 })).text, '{"query":"Rome","year":100}');
   assert.equal((await call('find_historical_states', { about: true })).text, '{"about":true}');
   assert.equal((await call('find_historical_events', { search: 'Rome', from_year: 400, to_year: 500 })).text, 'events {"search":"Rome","from_year":400,"to_year":500}');
-  assert.equal((await call('read_map', { map: `${HISTORY}/app#m=${made}`, data: true })).text, `map ${made} {"data":true}`);
+  assert.equal((await call('read_map', { map: `${HISTORY}/app#m=${made}`, data: true })).text.split('\n\n')[1], `map ${made} {"data":true}`);
   await call('create_history_map', { title: 'T', project: '{"destination":"history"}', seconds_per_year: 0.02 }); assert.deepEqual(calls.pop()[1], { title: 'T', project: '{"destination":"history"}', seconds_per_year: 0.02 });
   console.log('PASS history maps are made, changed and looked up by Terra Historica');
 }

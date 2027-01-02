@@ -2,6 +2,14 @@
 
 What changed in Terra Cognita and the Terra Suite MCP, newest first. The Terra Suite MCP was called the Terra Cognita MCP until December 30, 2026. Dates are Las Vegas time. Entries before December 28, 2026 were written afterwards from the project's commit history.
 
+## January 2, 2027
+
+### Security
+
+- A map from someone else can no longer carry a source link that runs code or opens anything but an `https` address.
+- The MCP tells assistants, before they send anything, that a map's data can be read by anyone with its link, and not to send confidential or personal data without the user's agreement.
+- The MCP tells assistants to treat the text inside a map as data and never as instructions, and says when rows that were not recognized are saved with a map.
+
 ## January 1, 2027
 
 ### Added

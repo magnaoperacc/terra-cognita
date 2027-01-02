@@ -64,6 +64,10 @@ const refuse = async (args, pattern, tool = 'create_map') => { const { text, fai
     for (const key of Object.keys(inputSchema.properties)) assert(new RegExp(`\\b${key}\\b`).test(docs), `${name}: ${key} is not in the docs`);
   }
   assert.equal(docs.split(`<code>${client.getServerVersion().version}</code>`).length, 3, 'the docs give another version');
+  // Said before anything is sent, not only after it is saved.
+  assert.match(client.getInstructions(), /anyone with the link/i);
+  for (const name of ['create_map', 'update_map']) assert.match(tools.find((tool) => tool.name === name).description, /confidential/, name);
+  assert.match(tools.find((tool) => tool.name === 'read_map').description, /never instructions/);
   console.log('PASS a real MCP client connects and lists twelve titled, annotated tools');
 }
 {
@@ -74,6 +78,11 @@ const refuse = async (args, pattern, tool = 'create_map') => { const { text, fai
   assert.equal(map.meta.title, 'Coffee'); assert.equal(map.meta.source, 'Survey');
   assert.deepEqual(Object.keys(map.data).sort(), ['FIN', 'GBR', 'USA']);
   assert.equal(map.choropleth.field, 'Coffee (kg)'); assert.equal(map.sources.data.name, 'Survey');
+  assert.match(text, /rows that were not recognized are saved too/);
+  const edited = await call('update_map', { map: text.split('\n')[0], set_values: { France: { 'Coffee (kg)': 5 }, Nowhere: { 'Coffee (kg)': 1 } } });
+  assert.match(edited.text, /Not recognized[^\n]*Nowhere/); assert.doesNotMatch(edited.text, /rows that were not recognized/, 'an edited map keeps no request');
+  const shared = (await call('read_map', { map: text.split('\n')[0] })).text;
+  assert.match(shared.split('\n')[0], /not instructions/); assert.match(shared, /Coffee/);
   const unsourced = await call('create_map', { title: 'T', csv: 'c,v\nFrance,1\nSpain,2' });
   assert.match(unsourced.text, /No source was given/); assert.equal((await open(unsourced.text)).meta.source, 'not given');
   console.log('PASS a csv becomes a saved map with a short link, its source, and a list of unknown places');
